@@ -24,11 +24,11 @@ func ParseEnvConfig() (*Config, error) {
 		return nil, err
 	}
 
-	transport, err := shared.ReadGRPC(values, "50054")
+	transport, err := shared.ReadGRPC(values, "50051")
 	if err != nil {
 		return nil, err
 	}
-	postgres, err := shared.ReadPostgres(values, "chat")
+	postgres, err := shared.ReadPostgres(values, "chat_db")
 	if err != nil {
 		return nil, err
 	}

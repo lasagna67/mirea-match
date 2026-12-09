@@ -14,7 +14,7 @@ func TestLoadKeepsServiceFilesIsolated(t *testing.T) {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("HTTP_PORT="+port+"\nPASSWORD='a # b'\n"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("HTTP_PORT="+port+"\nCHAT_HTTP_PORT=9302\nPASSWORD='a # b'\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -33,8 +33,8 @@ func TestLoadKeepsServiceFilesIsolated(t *testing.T) {
 	if got := users.Get("HTTP_PORT", ""); got != "9201" {
 		t.Fatalf("users port = %q, want process override 9201", got)
 	}
-	if got := chat.Get("HTTP_PORT", ""); got != "9102" {
-		t.Fatalf("chat port = %q, want 9102", got)
+	if got := chat.Get("HTTP_PORT", ""); got != "9302" {
+		t.Fatalf("chat port = %q, want prefixed file value 9302", got)
 	}
 	if got := users.Get("PASSWORD", ""); got != "a # b" {
 		t.Fatal("quoted value was not preserved")

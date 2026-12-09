@@ -44,9 +44,13 @@ func Load(service string) (Values, error) {
 	return values, nil
 }
 
-// Get applies the service-specific process override before consulting its file.
+// Get prefers the service-specific process value, then checks the service file.
 func (v Values) Get(key, fallback string) string {
-	if value, ok := os.LookupEnv(v.prefix + key); ok {
+	prefixedKey := v.prefix + key
+	if value, ok := os.LookupEnv(prefixedKey); ok {
+		return value
+	}
+	if value, ok := v.file[prefixedKey]; ok {
 		return value
 	}
 	if value, ok := v.file[key]; ok {

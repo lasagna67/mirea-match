@@ -1,0 +1,5 @@
+syntax = "proto3";
+
+package profile.v1;
+
+option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/profile/v1;profilev1";
