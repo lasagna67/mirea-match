@@ -25,7 +25,10 @@ GOOSE = $(COMPOSE) run --rm \
 .PHONY: help pull infra-up up down logs \
 	migrate-up migrate-down migrate-status \
 	migrate-create migrate-all check-service check-password \
-	proto-gen proto-lint proto-format proto-build proto-deps
+	proto-gen proto-lint proto-format proto-build proto-deps \
+	fmt fmt-check vet test build \
+	proto-lint proto-build check-go check-proto check
+        
 
 help:
 	@echo "make infra-up"
@@ -110,3 +113,34 @@ proto-build:
 
 proto-deps:
 	cd $(API_DIR) && buf dep update
+
+# Code quality
+
+fmt:
+	go fmt ./...
+
+fmt-check:
+	@files="$$(gofmt -l .)" || exit 1; \
+	if [ -n "$$files" ]; then \
+		echo "Unformatted Go files:"; \
+		echo "$$files"; \
+		exit 1; \
+	fi
+
+vet:
+	go vet ./...
+
+test:
+	go test -race -count=1 ./...
+
+build:
+	go build ./...
+
+
+# CI checks
+
+check-go: fmt-check vet test build
+
+check-proto: proto-lint proto-build
+
+check: check-go check-proto
