@@ -1,35 +1,91 @@
+import { Blend } from 'lucide-react'
 import { NavLink } from 'react-router'
 
 import type { Role } from '@/entities/session'
+import { cn } from '@/shared/lib/cn'
 
 import { navigationItems } from '../config/navigation'
 
 type NavigationProps = {
   role: Role
+  unread?: string[]
 }
 
-export function Navigation({ role }: NavigationProps) {
+export function Navigation({ role, unread = [] }: NavigationProps) {
   const items = navigationItems.filter((item) => item.roles.includes(role))
+
+  const isStudent = role === 'student'
 
   return (
     <nav
       aria-label="Основная навигация"
-      className="flex border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:w-60 md:flex-col md:border-t-0 md:border-r md:p-4"
+      className={cn(
+        'shrink-0 border-t border-border bg-background',
+        'pb-[env(safe-area-inset-bottom)]',
+        'md:order-first md:w-60 md:border-t-0 md:border-r md:p-4',
+      )}
     >
-      {items.map(({ label, path, icon: Icon }) => (
-        <NavLink
-          key={path}
-          to={path}
-          className={({ isActive }) =>
-            `flex flex-1 flex-col items-center justify-center gap-1 px-2 py-3 text-xs md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-button md:text-sm ${
-              isActive ? 'bg-selected text-blue-700' : 'text-muted'
-            }`
-          }
-        >
-          <Icon size={22} />
-          <span>{label}</span>
-        </NavLink>
-      ))}
+      <div className="mb-8 hidden items-center gap-2 px-3 py-2 md:flex">
+        <Blend size={28} className="text-primary" strokeWidth={2.5} />
+
+        <span className="text-xl font-extrabold text-foreground">Matcher</span>
+      </div>
+
+      <div className="flex h-[62px] gap-1 px-1.5 md:h-auto md:flex-col md:gap-1.5 md:px-0">
+        {items.map(({ id, label, path, icon: Icon }) => {
+          const hasUnread = unread.includes(id)
+
+          return (
+            <NavLink
+              key={id}
+              to={path}
+              aria-label={hasUnread ? `${label}, есть новые уведомления` : label}
+              className={({ isActive }) =>
+                cn(
+                  'relative flex min-w-0 flex-1 flex-col items-center',
+                  'gap-[5px] pt-[9px] text-[11px] leading-4',
+                  'transition-colors',
+                  'focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
+                  'md:h-11 md:flex-none md:flex-row md:gap-3',
+                  'md:rounded-button md:px-3 md:pt-0 md:text-sm',
+
+                  !isStudent && 'my-1 rounded-md pt-[5px] md:my-0',
+
+                  isActive
+                    ? 'font-bold text-primary md:bg-selected'
+                    : 'font-medium text-secondary md:hover:bg-surface',
+
+                  isActive && !isStudent && 'bg-selected',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {isActive && isStudent && (
+                    <span
+                      className="absolute -top-px h-[3px] w-7 rounded-full bg-primary md:hidden"
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  <span className="relative">
+                    <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+
+                    {hasUnread && (
+                      <span
+                        className="absolute -top-0.5 -right-2 size-1.5 rounded-full bg-primary"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+
+                  <span>{label}</span>
+                </>
+              )}
+            </NavLink>
+          )
+        })}
+      </div>
     </nav>
   )
 }
