@@ -9,7 +9,7 @@ import eslintConfigPrettier from 'eslint-config-prettier/flat'
 export default defineConfig([
   globalIgnores(['dist']),
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{ts,tsx}', 'src/shared/api/generated/**'],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
