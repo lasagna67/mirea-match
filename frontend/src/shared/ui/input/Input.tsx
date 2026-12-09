@@ -1,0 +1,55 @@
+import { useId } from 'react'
+import type { ComponentProps } from 'react'
+
+import { cn } from '@/shared/lib/cn'
+
+type InputProps = ComponentProps<'input'> & {
+  label?: string
+  error?: string
+}
+
+export function Input({
+  label,
+  error,
+  className,
+  id,
+  'aria-describedby': describedBy,
+  ...props
+}: InputProps) {
+  const generatedId = useId()
+  const inputId = id ?? generatedId
+  const errorId = `${inputId}-error`
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {label && (
+        <label htmlFor={inputId} className="text-sm font-semibold text-foreground">
+          {label}
+        </label>
+      )}
+
+      <input
+        {...props}
+        id={inputId}
+        aria-invalid={Boolean(error)}
+        aria-describedby={
+          [describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined
+        }
+        className={cn(
+          'h-11 w-full rounded-button border bg-background px-3 text-sm text-foreground transition-colors outline-none',
+          'placeholder:text-muted',
+          'focus:border-primary focus:ring-2 focus:ring-primary/10',
+          'disabled:opacity-50',
+          error ? 'border-error' : 'border-input-border',
+          className,
+        )}
+      />
+
+      {error && (
+        <span id={errorId} className="text-xs text-error">
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}

@@ -1,15 +1,33 @@
 @import 'tailwindcss';
+@import './theme.css';
 
-html {
-  min-height: 100%;
-}
+@layer base {
+  html {
+    min-height: 100%;
+    color-scheme: light;
+  }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100dvh;
-}
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
 
-#root {
-  min-height: 100dvh;
+    margin: 0;
+    min-width: 320px;
+    min-height: 100dvh;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    @apply bg-selected text-primary;
+  }
 }
