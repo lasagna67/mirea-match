@@ -9,7 +9,7 @@ type AppLayoutProps = {
 
 export function AppLayout({ role }: AppLayoutProps) {
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-white md:flex-row">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto md:order-2">
         <Outlet />
       </main>

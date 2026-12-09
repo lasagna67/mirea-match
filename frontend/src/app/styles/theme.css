@@ -1,0 +1,38 @@
+@theme {
+  /* Brand */
+  --color-primary: #2447d8;
+  --color-accent: #1e3cc6;
+
+  /* Text */
+  --color-foreground: #14274b;
+  --color-secondary: #4c607a;
+  --color-muted: #586b87;
+
+  /* Surfaces */
+  --color-background: #ffffff;
+  --color-surface: #f6f8fc;
+  --color-tag: #edf1f8;
+  --color-selected: #eaf0ff;
+
+  /* Borders */
+  --color-border: #e0e7f2;
+  --color-input-border: #cad5e7;
+
+  /* States */
+  --color-success: #176449;
+  --color-error: #a21d3d;
+  --color-error-background: #fff4f6;
+
+  /* Events */
+  --color-today: #7691eb;
+  --color-cover-dark: #172f59;
+  --color-cover-light: #e8edfe;
+
+  /* Typography */
+  --font-sans: 'Manrope Variable', sans-serif;
+
+  /* Border radius */
+  --radius-button: 10px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+}
