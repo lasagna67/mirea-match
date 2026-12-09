@@ -14,6 +14,6 @@ WORKDIR /app
 
 COPY --from=builder /out/chat ./chat
 
-EXPOSE 50054
+EXPOSE 50051
 
 ENTRYPOINT ["./chat"]
