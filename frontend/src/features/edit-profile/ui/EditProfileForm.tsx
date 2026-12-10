@@ -20,9 +20,13 @@ import { Input } from '@/shared/ui/input'
 
 import { TagEditor } from './TagEditor'
 
+import { getProfileCompletion } from '@/entities/profile'
+import { ProfileProgress } from './ProfileProgress'
+
 type EditProfileFormProps = {
   profile: Profile
   onSaved: () => void
+  mode?: 'edit' | 'onboarding'
 }
 
 function readPhoto(file: File): Promise<string> {
@@ -37,7 +41,7 @@ function readPhoto(file: File): Promise<string> {
   })
 }
 
-export function EditProfileForm({ profile, onSaved }: EditProfileFormProps) {
+export function EditProfileForm({ profile, onSaved, mode = 'edit' }: EditProfileFormProps) {
   const queryClient = useQueryClient()
 
   const [draft, setDraft] = useState<ProfileDraft>({
@@ -73,6 +77,12 @@ export function EditProfileForm({ profile, onSaved }: EditProfileFormProps) {
       [key]: value,
     }))
   }
+
+  const isOnboarding = mode === 'onboarding'
+
+  const completion = getProfileCompletion(draft)
+
+  const canSubmit = profile.role !== 'student' || completion.isComplete
 
   async function handlePhotos(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
@@ -117,7 +127,9 @@ export function EditProfileForm({ profile, onSaved }: EditProfileFormProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (mutation.isPending || isReadingPhotos) return
+    if (mutation.isPending || isReadingPhotos || !canSubmit) {
+      return
+    }
 
     mutation.mutate({
       ...draft,
@@ -129,6 +141,7 @@ export function EditProfileForm({ profile, onSaved }: EditProfileFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {isOnboarding && <ProfileProgress draft={draft} />}
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         {/* Основная информация */}
         <section className="space-y-5 bg-background lg:rounded-card lg:border lg:border-border lg:p-5">
@@ -253,18 +266,26 @@ export function EditProfileForm({ profile, onSaved }: EditProfileFormProps) {
         </p>
       )}
 
-      <div className="border-t border-border pt-4">
+      <div className="space-y-3 border-t border-border pt-4">
+        {!canSubmit && (
+          <p className="text-sm text-muted">
+            Добавьте фотографию, описание, интересы и hard skills.
+          </p>
+        )}
+
         <Button
           type="submit"
           size="lg"
-          disabled={mutation.isPending || isReadingPhotos}
+          disabled={!canSubmit || mutation.isPending || isReadingPhotos}
           className="w-full md:w-auto md:min-w-48"
         >
           {isReadingPhotos
             ? 'Загрузка фотографий...'
             : mutation.isPending
               ? 'Сохранение...'
-              : 'Сохранить изменения'}
+              : isOnboarding
+                ? 'Завершить заполнение'
+                : 'Сохранить изменения'}
         </Button>
       </div>
     </form>

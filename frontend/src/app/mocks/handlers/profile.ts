@@ -1,11 +1,14 @@
 import { delay, http, HttpResponse } from 'msw'
 
-import type { ProfileDraft } from '@/entities/profile'
 import type { Role } from '@/entities/session'
+
+import type { Profile, ProfileDraft } from '@/entities/profile'
 
 import { env } from '@/shared/config/env'
 
 import { mockProfiles } from '../data/profiles'
+
+import { getProfileCompletion } from '@/entities/profile'
 
 const mockConfig = {
   failGet: false,
@@ -37,9 +40,33 @@ function unauthorized() {
   )
 }
 
+function getProfileResponse(role: Role): Profile {
+  const profile = mockProfiles[role]
+
+  const completion = getProfileCompletion(profile)
+
+  return {
+    ...profile,
+
+    state: role !== 'student' || completion.isComplete ? 'COMPLETE' : 'INCOMPLETE',
+  }
+}
+
 export const profileHandlers = [
   http.get(endpoint, async ({ request }) => {
     await delay(400)
+
+    if (mockConfig.failGet) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'SERVICE_UNAVAILABLE',
+            message: 'Сервис профилей временно недоступен',
+          },
+        },
+        { status: 503 },
+      )
+    }
 
     const role = getRole(request)
 
@@ -47,7 +74,7 @@ export const profileHandlers = [
       return unauthorized()
     }
 
-    return HttpResponse.json(mockProfiles[role])
+    return HttpResponse.json(getProfileResponse(role))
   }),
 
   http.patch(endpoint, async ({ request }) => {
@@ -73,6 +100,18 @@ export const profileHandlers = [
 
     const body = (await request.json()) as ProfileDraft
 
+    if (role === 'student' && !getProfileCompletion(body).isComplete) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: 'Заполните все обязательные поля профиля',
+          },
+        },
+        { status: 422 },
+      )
+    }
+
     mockProfiles[role] = {
       ...mockProfiles[role],
 
@@ -85,6 +124,6 @@ export const profileHandlers = [
       github: body.github,
     }
 
-    return HttpResponse.json(mockProfiles[role])
+    return HttpResponse.json(getProfileResponse(role))
   }),
 ]

@@ -21,6 +21,7 @@ import { ProfileEditPage } from '@/pages/profile-edit'
 import { SettingsPage } from '@/pages/settings'
 import { ReportsPage } from '@/pages/reports'
 import { NotFoundPage } from '@/pages/not-found'
+import { ProfileGuard } from '@/app/layouts/ProfileGuard'
 
 export const router = createBrowserRouter([
   {
@@ -38,16 +39,21 @@ export const router = createBrowserRouter([
         Component: AppLayout,
         children: [
           {
-            path: 'search',
-            Component: SearchPage,
-          },
-          {
-            path: 'search/filters',
-            Component: SearchFiltersPage,
-          },
-          {
-            path: 'search/:userId',
-            Component: UserProfilePage,
+            Component: ProfileGuard,
+            children: [
+              {
+                path: 'search',
+                Component: SearchPage,
+              },
+              {
+                path: 'search/filters',
+                Component: SearchFiltersPage,
+              },
+              {
+                path: 'search/:userId',
+                Component: UserProfilePage,
+              },
+            ],
           },
           {
             path: 'matches',
@@ -92,8 +98,13 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        path: 'onboarding',
-        Component: OnboardingPage,
+        element: <ProfileGuard mode="onboarding" />,
+        children: [
+          {
+            path: 'onboarding',
+            Component: OnboardingPage,
+          },
+        ],
       },
       {
         path: 'chats/:chatId',
