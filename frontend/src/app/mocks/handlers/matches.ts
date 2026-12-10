@@ -6,13 +6,23 @@ import { env } from '@/shared/config/env'
 
 import { mockCandidates } from '../data/candidates'
 
-import { mockSwipes, mockMatches, mockIncomingLikes, findMatchByUserId } from '../data/swipes'
+import {
+  mockSwipes,
+  mockMatches,
+  mockIncomingLikes,
+  findMatchByUserId,
+  mockIncomingCreatedAt,
+} from '../data/swipes'
+
+import type { IncomingLikePage, MatchPage } from '@/entities/match'
 
 const baseUrl = env.apiUrl.replace(/\/$/, '')
 
 const mockConfig = {
   failSwipe: false,
   failMatch: false,
+  failIncoming: false,
+  failList: false,
   delay: 500,
 }
 
@@ -29,6 +39,56 @@ function unavailable() {
 }
 
 export const matchHandlers = [
+  http.get(`${baseUrl}/me/incoming-likes`, async () => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failIncoming) {
+      return unavailable()
+    }
+
+    const items = mockCandidates
+      .filter(({ profile }) => {
+        const userId = profile.userId
+
+        return (
+          mockIncomingLikes.has(userId) && !mockSwipes.has(userId) && !findMatchByUserId(userId)
+        )
+      })
+      .map(({ profile }) => ({
+        sender: {
+          userId: profile.userId,
+
+          displayName: `${profile.firstName} ${profile.lastName}`,
+
+          avatarUrl: profile.photos[0] ?? null,
+        },
+
+        createdAt: mockIncomingCreatedAt.get(profile.userId) ?? new Date().toISOString(),
+      }))
+
+    return HttpResponse.json({
+      items,
+      nextCursor: null,
+    } satisfies IncomingLikePage)
+  }),
+
+  http.get(`${baseUrl}/matches`, async () => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failList) {
+      return unavailable()
+    }
+
+    const items = Array.from(mockMatches.values())
+      .filter((match) => match.status === 'CONFIRMED')
+      .sort((a, b) => Date.parse(b.matchedAt) - Date.parse(a.matchedAt))
+
+    return HttpResponse.json({
+      items,
+      nextCursor: null,
+    } satisfies MatchPage)
+  }),
+
   http.put(`${baseUrl}/me/swipes/:targetUserId`, async ({ params, request }) => {
     await delay(mockConfig.delay)
 

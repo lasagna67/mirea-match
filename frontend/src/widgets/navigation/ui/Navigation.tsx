@@ -11,6 +11,12 @@ import { getSearchPath, readSearchParams, useSearchNavigationStore } from '@/ent
 
 import { navigationItems } from '../config/navigation'
 
+import { useQuery } from '@tanstack/react-query'
+
+import { matchQueries } from '@/entities/match'
+
+import { env } from '@/shared/config/env'
+
 type NavigationProps = {
   role: Role
   unread?: string[]
@@ -22,6 +28,14 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
   const isStudent = role === 'student'
 
   const { pathname, search } = useLocation()
+
+  const { data: incomingLikes } = useQuery({
+    ...matchQueries.incoming(),
+
+    enabled: env.enableMocks && role === 'student',
+  })
+
+  const hasIncomingLikes = Boolean(incomingLikes?.items.length)
 
   const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
 
@@ -56,7 +70,7 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
 
       <div className="flex h-[62px] gap-1 px-1.5 md:h-auto md:flex-col md:gap-1.5 md:px-0">
         {items.map(({ id, label, path, icon: Icon }) => {
-          const hasUnread = unread.includes(id)
+          const hasUnread = id === 'matches' ? hasIncomingLikes : unread.includes(id)
 
           return (
             <NavLink

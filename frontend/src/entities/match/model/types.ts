@@ -27,3 +27,18 @@ export type SwipeResult = {
   decision: SwipeDecision
   match: Match | null
 }
+
+export type IncomingLike = {
+  sender: MatchParticipant
+  createdAt: string
+}
+
+export type IncomingLikePage = {
+  items: IncomingLike[]
+  nextCursor: string | null
+}
+
+export type MatchPage = {
+  items: Match[]
+  nextCursor: string | null
+}

@@ -8,4 +8,9 @@ export type {
   SwipeDecision,
   SwipeRequest,
   SwipeResult,
+  IncomingLike,
+  IncomingLikePage,
+  MatchPage,
 } from './model/types'
+
+export { MatchCard } from './ui/MatchCard'

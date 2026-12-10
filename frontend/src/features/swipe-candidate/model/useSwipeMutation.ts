@@ -6,7 +6,7 @@ import type { DiscoveryPage } from '@/entities/discovery'
 
 import { matchApi, matchKeys } from '@/entities/match'
 
-import type { SwipeDecision } from '@/entities/match'
+import type { IncomingLikePage, MatchPage, SwipeDecision } from '@/entities/match'
 
 type SwipeInput = {
   targetUserId: string
@@ -23,14 +23,21 @@ export function useSwipeMutation() {
     retry: false,
 
     onSuccess: async (result) => {
-      // Не позволяем старому GET-запросу
-      // вернуть уже просмотренную карточку.
-      await queryClient.cancelQueries({
-        queryKey: discoveryKeys.lists(),
-      })
+      await Promise.all([
+        queryClient.cancelQueries({
+          queryKey: discoveryKeys.lists(),
+        }),
 
-      // Удаляем кандидата из всех
-      // закешированных вариантов выдачи.
+        queryClient.cancelQueries({
+          queryKey: matchKeys.incoming(),
+        }),
+
+        queryClient.cancelQueries({
+          queryKey: matchKeys.lists(),
+        }),
+      ])
+
+      // Удаляем кандидата из поиска.
       queryClient.setQueriesData<DiscoveryPage>(
         {
           queryKey: discoveryKeys.lists(),
@@ -46,20 +53,49 @@ export function useSwipeMutation() {
         },
       )
 
-      // Помечаем выдачу устаревшей,
-      // но не делаем GET после каждого свайпа.
+      // Удаляем обработанную входящую заявку.
+      queryClient.setQueryData<IncomingLikePage>(matchKeys.incoming(), (previous) => {
+        if (!previous) return previous
+
+        return {
+          ...previous,
+
+          items: previous.items.filter((like) => like.sender.userId !== result.targetUserId),
+        }
+      })
+
+      const match = result.match
+
+      if (match) {
+        // Кеш конкретного мэтча.
+        queryClient.setQueryData(matchKeys.detail(match.matchId), match)
+
+        // Сразу добавляем мэтч в список.
+        queryClient.setQueryData<MatchPage>(matchKeys.lists(), (previous) => {
+          if (!previous) return previous
+
+          return {
+            ...previous,
+
+            items: [match, ...previous.items.filter((item) => item.matchId !== match.matchId)],
+          }
+        })
+      }
+
+      // Поиск не перезапрашиваем после каждого свайпа.
       void queryClient.invalidateQueries({
         queryKey: discoveryKeys.lists(),
         refetchType: 'none',
       })
 
-      if (result.match) {
-        queryClient.setQueryData(matchKeys.detail(result.match.matchId), result.match)
+      // Сверяем списки с сервером.
+      void queryClient.invalidateQueries({
+        queryKey: matchKeys.incoming(),
+      })
 
-        void queryClient.invalidateQueries({
-          queryKey: matchKeys.lists(),
-        })
-      }
+      void queryClient.invalidateQueries({
+        queryKey: matchKeys.lists(),
+      })
     },
   })
 }

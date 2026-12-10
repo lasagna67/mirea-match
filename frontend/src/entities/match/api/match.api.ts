@@ -1,7 +1,7 @@
 import { apiClient } from '@/shared/api'
 import { env } from '@/shared/config/env'
 
-import type { Match, SwipeRequest, SwipeResult } from '../model/types'
+import type { IncomingLikePage, Match, MatchPage, SwipeRequest, SwipeResult } from '../model/types'
 
 function assertMockMode() {
   if (!env.enableMocks) {
@@ -27,6 +27,22 @@ export const matchApi = {
     const { data } = await apiClient.get<Match>(`/matches/${encodeURIComponent(matchId)}`, {
       signal,
     })
+
+    return data
+  },
+
+  async getIncoming(signal?: AbortSignal): Promise<IncomingLikePage> {
+    assertMockMode()
+
+    const { data } = await apiClient.get<IncomingLikePage>('/me/incoming-likes', { signal })
+
+    return data
+  },
+
+  async getList(signal?: AbortSignal): Promise<MatchPage> {
+    assertMockMode()
+
+    const { data } = await apiClient.get<MatchPage>('/matches', { signal })
 
     return data
   },
