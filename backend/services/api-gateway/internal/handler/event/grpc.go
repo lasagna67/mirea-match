@@ -15,10 +15,11 @@ type grpcBackend struct {
 	client eventv1.EventServiceClient
 }
 
-func NewGRPCHandler(client eventv1.EventServiceClient) Handler {
+func NewGRPCHandler(client eventv1.EventServiceClient, chat MemberChatOpener) Handler {
 	return Handler{
 		ListHandler: ListHandler{ListEvents: NewGRPCList(client)},
 		Backend:     grpcBackend{client: client},
+		MemberChat:  grpcMemberChat{client: client, chat: chat},
 	}
 }
 

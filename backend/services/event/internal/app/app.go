@@ -20,7 +20,7 @@ func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
 
 	return &App{
 		infra:    infra,
-		delivery: NewDelivery(infra),
+		delivery: NewDelivery(infra, log.Named("grpc")),
 	}, nil
 }
 
