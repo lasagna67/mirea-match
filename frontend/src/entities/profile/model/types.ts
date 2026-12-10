@@ -1,5 +1,11 @@
 import type { Role } from '@/entities/session'
 
+import type { components } from '@/shared/api/generated/schema'
+
+export type ProfilePrivacy = components['schemas']['ProfilePrivacy']
+
+export type ProfilePrivacyPatch = components['schemas']['ProfilePrivacyPatch']
+
 export type ProfileState = 'INCOMPLETE' | 'COMPLETE'
 
 export type ProfileDraft = {
@@ -23,4 +29,5 @@ export type Profile = ProfileDraft & {
   course: number | null
   academicGroup: string | null
   email: string
+  privacy?: ProfilePrivacy
 }

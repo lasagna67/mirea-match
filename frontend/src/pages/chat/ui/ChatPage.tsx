@@ -13,6 +13,8 @@ import { Avatar } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import { PageHeader } from '@/shared/ui/page-header'
 
+import { ReportUserButton } from '@/features/report-user'
+
 type ChatContentProps = {
   role: 'student' | 'teacher'
   chatId: string
@@ -44,6 +46,14 @@ function ChatContent({ role, chatId }: ChatContentProps) {
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <PageHeader
           onBack={goBack}
+          action={
+            chat.data ? (
+              <ReportUserButton
+                key={chat.data.participant.userId}
+                targetUserId={chat.data.participant.userId}
+              />
+            ) : undefined
+          }
           className="border-b border-border"
           title={
             chat.data ? (

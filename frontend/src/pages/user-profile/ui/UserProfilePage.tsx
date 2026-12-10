@@ -11,6 +11,8 @@ import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
 import { useLocation } from 'react-router'
 
+import { ReportUserButton } from '@/features/report-user'
+
 function ProfileTags({ title, tags }: { title: string; tags: string[] }) {
   return (
     <section className="space-y-3 border-t border-border pt-4">
@@ -63,6 +65,7 @@ export function UserProfilePage() {
       <PageHeader
         title="Анкета студента"
         onBack={goBack}
+        action={<ReportUserButton key={userId} targetUserId={userId ?? ''} />}
         className="md:bg-transparent md:px-8 md:py-6"
       />
 
