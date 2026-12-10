@@ -149,6 +149,11 @@ func TestRouteProtection(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/reports/cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94", true, http.StatusForbidden},
 		{http.MethodPatch, "/api/v1/admin/reports/cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94", true, http.StatusForbidden},
 		{http.MethodPut, "/api/v1/me/swipes/d48b72dd-f191-4d2a-abb8-13213955e996", true, http.StatusForbidden},
+		{http.MethodGet, "/api/v1/events/692eb923-518b-4b6a-9c44-71ac6727497e", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/events", true, http.StatusForbidden},
+		{http.MethodPatch, "/api/v1/events/692eb923-518b-4b6a-9c44-71ac6727497e", true, http.StatusForbidden},
+		{http.MethodPut, "/api/v1/events/692eb923-518b-4b6a-9c44-71ac6727497e/members/me", true, http.StatusForbidden},
+		{http.MethodPost, "/api/v1/events/692eb923-518b-4b6a-9c44-71ac6727497e/members/d48b72dd-f191-4d2a-abb8-13213955e996/chat", true, http.StatusForbidden},
 	}
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
@@ -189,6 +194,7 @@ type unusedProfileBackend struct{ profile.Backend }
 type unusedMatchBackend struct{ match.Backend }
 type unusedChatBackend struct{ chat.Backend }
 type unusedModerationBackend struct{ moderation.Backend }
+type unusedEventBackend struct{ event.Backend }
 
 func readyDependencies(check func(context.Context) error) routeDependencies {
 	return routeDependencies{
@@ -199,8 +205,11 @@ func readyDependencies(check func(context.Context) error) routeDependencies {
 		matches:    match.Handler{Backend: unusedMatchBackend{}},
 		chats:      chat.Handler{Backend: unusedChatBackend{}},
 		moderation: moderation.Handler{Backend: unusedModerationBackend{}},
-		events: event.ListHandler{
-			ListEvents: func(context.Context, event.ListQuery) (event.Page, error) { return event.Page{}, nil },
+		events: event.Handler{
+			ListHandler: event.ListHandler{
+				ListEvents: func(context.Context, event.ListQuery) (event.Page, error) { return event.Page{}, nil },
+			},
+			Backend: unusedEventBackend{},
 		},
 		checkReady: check,
 	}
