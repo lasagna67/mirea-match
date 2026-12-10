@@ -30,6 +30,10 @@ func (s *Server) RegisterHealth() {
 	healthpb.RegisterHealthServer(s.grpc, s.health)
 }
 
+func (s *Server) RegisterService(desc *grpc.ServiceDesc, implementation any) {
+	s.grpc.RegisterService(desc, implementation)
+}
+
 // Run owns the listener and drains active RPCs when the context is cancelled.
 func (s *Server) Run(ctx context.Context) error {
 	if ctx.Err() != nil {

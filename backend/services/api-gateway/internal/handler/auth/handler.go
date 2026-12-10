@@ -42,6 +42,7 @@ type SessionInfo struct {
 	Account         Account `json:"account"`
 	CSRFToken       string  `json:"csrfToken"`
 	AccessExpiresIn int     `json:"accessExpiresIn"`
+	DisplayName     string  `json:"-"`
 }
 
 type IssuedSession struct {
@@ -74,7 +75,10 @@ func (h Handler) VerifySession(ctx context.Context, token string) (middleware.Se
 	if !validSessionInfo(session) {
 		return middleware.Session{}, errors.New("Auth returned an invalid session")
 	}
-	return middleware.Session{UserID: session.Account.UserID, CSRFToken: session.CSRFToken, Roles: session.Account.Roles}, nil
+	return middleware.Session{
+		UserID: session.Account.UserID, CSRFToken: session.CSRFToken, Roles: session.Account.Roles,
+		DisplayName: session.DisplayName,
+	}, nil
 }
 
 func (h Handler) login(w http.ResponseWriter, r *http.Request) {
