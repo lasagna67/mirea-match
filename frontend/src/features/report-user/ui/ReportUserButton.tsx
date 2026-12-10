@@ -1,0 +1,202 @@
+import { useRef, useState } from 'react'
+
+import type { FormEvent } from 'react'
+
+import { CheckCircle2, Flag, X } from 'lucide-react'
+
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+
+import { reportApi, reportKeys, reportReasons } from '@/entities/report'
+
+import type { CreateReport } from '@/entities/report'
+
+import { useDemoSessionStore } from '@/entities/session'
+
+import { Button } from '@/shared/ui/button'
+
+type ReportUserButtonProps = {
+  targetUserId: string
+}
+
+export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  const locked = useRef(false)
+
+  const queryClient = useQueryClient()
+
+  const role = useDemoSessionStore((state) => state.role)
+
+  const [reasonCode, setReasonCode] = useState('')
+
+  const [description, setDescription] = useState('')
+
+  const report = useMutation({
+    mutationFn: (input: CreateReport) => reportApi.create(role ?? '', input),
+
+    retry: false,
+
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: reportKeys.lists(),
+      })
+    },
+  })
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (
+      !role ||
+      !targetUserId ||
+      !reasonCode ||
+      description.length > 2000 ||
+      report.isPending ||
+      locked.current ||
+      report.isSuccess
+    ) {
+      return
+    }
+
+    locked.current = true
+
+    report.mutate(
+      {
+        targetUserId,
+        reasonCode,
+
+        ...(description.trim() ? { description: description.trim() } : {}),
+      },
+      {
+        onSettled: () => {
+          locked.current = false
+        },
+      },
+    )
+  }
+
+  function resetForm() {
+    setReasonCode('')
+    setDescription('')
+    report.reset()
+  }
+
+  if (!targetUserId || (role !== 'student' && role !== 'teacher')) {
+    return null
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Пожаловаться на пользователя"
+        title="Пожаловаться"
+        onClick={() => dialogRef.current?.showModal()}
+        className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-tag hover:text-error"
+      >
+        <Flag size={20} />
+      </button>
+
+      <dialog
+        ref={dialogRef}
+        aria-label="Жалоба на пользователя"
+        onClose={resetForm}
+        onCancel={(event) => {
+          if (report.isPending) {
+            event.preventDefault()
+          }
+        }}
+        className="m-auto max-h-[85dvh] w-[calc(100%-32px)] max-w-[440px] overflow-y-auto rounded-card bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40"
+      >
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold">Пожаловаться</h2>
+
+          <button
+            type="button"
+            aria-label="Закрыть"
+            disabled={report.isPending}
+            onClick={() => dialogRef.current?.close()}
+            className="text-muted"
+          >
+            <X size={22} />
+          </button>
+        </div>
+
+        {report.isSuccess ? (
+          <div className="space-y-4 py-4 text-center">
+            <CheckCircle2 size={44} className="mx-auto text-success" />
+
+            <h3 className="font-extrabold">Жалоба отправлена</h3>
+
+            <p className="text-sm text-muted">Администратор рассмотрит твою жалобу.</p>
+
+            <Button className="w-full" onClick={() => dialogRef.current?.close()}>
+              Готово
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <p className="text-sm text-secondary">Выбери причину жалобы.</p>
+
+            <fieldset disabled={report.isPending} className="space-y-2">
+              <legend className="sr-only">Причина жалобы</legend>
+
+              {reportReasons.map((reason) => (
+                <label
+                  key={reason.code}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3 text-sm"
+                >
+                  <input
+                    type="radio"
+                    name="report-reason"
+                    value={reason.code}
+                    checked={reasonCode === reason.code}
+                    onChange={() => setReasonCode(reason.code)}
+                    className="accent-primary"
+                    required
+                  />
+
+                  {reason.label}
+                </label>
+              ))}
+            </fieldset>
+
+            <div className="space-y-2">
+              <label htmlFor="report-description" className="text-sm font-bold">
+                Дополнительное описание
+              </label>
+
+              <textarea
+                id="report-description"
+                value={description}
+                rows={4}
+                maxLength={2000}
+                disabled={report.isPending}
+                placeholder="Расскажи, что произошло..."
+                onChange={(event) => setDescription(event.target.value)}
+                className="w-full resize-y rounded-xl border border-input-border bg-background p-3 text-sm outline-none focus:border-primary"
+              />
+
+              <p className="text-right text-xs text-muted">{description.length}/2000</p>
+            </div>
+
+            {report.isError && (
+              <p role="alert" className="text-sm text-error">
+                {report.error.message}
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={!reasonCode}
+              loading={report.isPending}
+            >
+              Отправить жалобу
+            </Button>
+          </form>
+        )}
+      </dialog>
+    </>
+  )
+}

@@ -3,7 +3,7 @@ import type { Role } from '@/entities/session'
 import { apiClient } from '@/shared/api'
 import { env } from '@/shared/config/env'
 
-import type { Profile, ProfileDraft } from '../model/types'
+import type { Profile, ProfileDraft, ProfilePrivacy, ProfilePrivacyPatch } from '../model/types'
 
 function getDemoHeaders(role: Role) {
   if (!env.enableMocks) {
@@ -28,6 +28,14 @@ export const profileApi = {
   async updateOwn(role: Role, draft: ProfileDraft): Promise<Profile> {
     const { data } = await apiClient.patch<Profile>('/me/profile', draft, {
       headers: getDemoHeaders(role),
+    })
+
+    return data
+  },
+
+  async updatePrivacy(role: string, input: ProfilePrivacyPatch): Promise<ProfilePrivacy> {
+    const { data } = await apiClient.patch<ProfilePrivacy>('/me/profile/privacy', input, {
+      headers: env.enableMocks ? { 'X-Demo-Role': role } : undefined,
     })
 
     return data

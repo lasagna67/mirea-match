@@ -10,6 +10,8 @@ import { mockProfiles } from '../data/profiles'
 
 import { getProfileCompletion } from '@/entities/profile'
 
+import { mockPrivacy } from '../data/settings'
+
 const mockConfig = {
   failGet: false,
   failPatch: false,
@@ -48,6 +50,7 @@ function getProfileResponse(role: Role): Profile {
   return {
     ...profile,
 
+    privacy: mockPrivacy[role],
     state: role !== 'student' || completion.isComplete ? 'COMPLETE' : 'INCOMPLETE',
   }
 }

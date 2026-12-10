@@ -3,6 +3,8 @@ import { profileHandlers } from './profile'
 import { discoveryHandlers } from './discovery'
 import { matchHandlers } from './matches'
 import { chatHandlers } from './chats'
+import { settingsHandlers } from './settings'
+import { reportHandlers } from './reports'
 
 export const handlers = [
   ...eventHandlers,
@@ -10,4 +12,6 @@ export const handlers = [
   ...discoveryHandlers,
   ...matchHandlers,
   ...chatHandlers,
+  ...settingsHandlers,
+  ...reportHandlers,
 ]
