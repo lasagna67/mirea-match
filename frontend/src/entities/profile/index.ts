@@ -7,3 +7,7 @@ export { interestOptions, skillOptions, goalOptions } from './model/options'
 export type { Profile, ProfileDraft } from './model/types'
 
 export { ProfileHeader } from './ui/ProfileHeader'
+
+export { getProfileCompletion } from './model/completion'
+
+export type { ProfileState } from './model/types'

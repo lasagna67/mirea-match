@@ -1,7 +1,26 @@
 import type { Profile } from '@/entities/profile'
 import type { Role } from '@/entities/session'
 
-export const mockProfiles: Record<Role, Profile> = {
+export const mockProfiles: Record<Role, Omit<Profile, 'state'>> = {
+  // student: {
+  //   userId: 'demo-student',
+  //   role: 'student',
+
+  //   firstName: 'Алексей',
+  //   lastName: 'Смирнов',
+  //   institute: 'ИИТ',
+  //   course: 3,
+  //   academicGroup: 'ИКБО-12-24',
+  //   email: 'student@example.com',
+
+  //   bio: '',
+  //   interests: [],
+  //   skills: [],
+  //   goals: [],
+  //   photos: [],
+  //   telegram: '',
+  //   github: '',
+  // },
   student: {
     userId: 'demo-student',
     role: 'student',
@@ -19,7 +38,7 @@ export const mockProfiles: Record<Role, Profile> = {
     skills: ['Go', 'React', 'SQL', 'Docker'],
     goals: ['Найти друзей', 'Найти команду'],
 
-    photos: [],
+    photos: ['public/Scream.jpg'],
 
     telegram: '@demo_student',
     github: '',

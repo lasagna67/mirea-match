@@ -1,5 +1,7 @@
 import type { Role } from '@/entities/session'
 
+export type ProfileState = 'INCOMPLETE' | 'COMPLETE'
+
 export type ProfileDraft = {
   bio: string
   interests: string[]
@@ -13,6 +15,7 @@ export type ProfileDraft = {
 export type Profile = ProfileDraft & {
   userId: string
   role: Role
+  state: ProfileState
 
   firstName: string
   lastName: string
