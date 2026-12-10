@@ -5,6 +5,7 @@ import (
 
 	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -25,6 +26,7 @@ func (b grpcBackend) CreateEvent(ctx context.Context, authorID string, input Cre
 	request := &eventv1.CreateEventRequest{
 		AuthorId: authorID, Title: input.Title, Description: input.Description,
 		Date: input.Date, IdempotencyKey: input.IdempotencyKey,
+		AuthorName: middleware.DisplayName(ctx), AuthorRoles: middleware.Roles(ctx),
 	}
 	if input.TagIDs != nil {
 		request.Tags = &eventv1.EventTagIDs{Ids: *input.TagIDs}
@@ -41,6 +43,7 @@ func (b grpcBackend) UpdateEvent(ctx context.Context, authorID, eventID string, 
 	defer cancel()
 	request := &eventv1.UpdateEventRequest{
 		AuthorId: authorID, EventId: eventID, Title: input.Title, Description: input.Description, Date: input.Date,
+		AuthorRoles: middleware.Roles(ctx),
 	}
 	if input.TagIDs != nil {
 		request.Tags = &eventv1.EventTagIDs{Ids: *input.TagIDs}
