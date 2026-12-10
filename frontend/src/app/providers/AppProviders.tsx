@@ -1,10 +1,12 @@
+import { lazy, Suspense } from 'react'
 import type { PropsWithChildren } from 'react'
 
 import { QueryClientProvider } from '@tanstack/react-query'
 
-import { queryClient } from '@/shared/api/query-client'
+import { OfflineIndicator } from '@/app/pwa/OfflineIndicator'
+import { PWAUpdatePrompt } from '@/app/pwa/PWAUpdatePrompt'
 
-import { lazy, Suspense } from 'react'
+import { queryClient } from '@/shared/api/query-client'
 
 const ReactQueryDevtools = import.meta.env.DEV
   ? lazy(() =>
@@ -18,6 +20,10 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
+
+      <OfflineIndicator />
+
+      {import.meta.env.PROD && <PWAUpdatePrompt />}
 
       {ReactQueryDevtools && (
         <Suspense fallback={null}>
