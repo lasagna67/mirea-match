@@ -18,10 +18,12 @@ import type { Profile, ProfileDraft } from '@/entities/profile'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 
-import { TagEditor } from './TagEditor'
+import { TagEditor } from '@/shared/ui/tag-editor'
 
 import { getProfileCompletion } from '@/entities/profile'
 import { ProfileProgress } from './ProfileProgress'
+
+import { discoveryKeys } from '@/entities/discovery'
 
 type EditProfileFormProps = {
   profile: Profile
@@ -66,6 +68,10 @@ export function EditProfileForm({ profile, onSaved, mode = 'edit' }: EditProfile
       await queryClient.cancelQueries({ queryKey })
 
       queryClient.setQueryData(queryKey, updatedProfile)
+
+      await queryClient.invalidateQueries({
+        queryKey: discoveryKeys.lists(),
+      })
 
       onSaved()
     },

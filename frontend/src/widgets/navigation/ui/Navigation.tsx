@@ -4,7 +4,18 @@ import { NavLink } from 'react-router'
 import type { Role } from '@/entities/session'
 import { cn } from '@/shared/lib/cn'
 
+import { useEffect } from 'react'
+import { useLocation } from 'react-router'
+
+import { getSearchPath, readSearchParams, useSearchNavigationStore } from '@/entities/discovery'
+
 import { navigationItems } from '../config/navigation'
+
+import { useQuery } from '@tanstack/react-query'
+
+import { matchQueries } from '@/entities/match'
+
+import { env } from '@/shared/config/env'
 
 type NavigationProps = {
   role: Role
@@ -15,6 +26,32 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
   const items = navigationItems.filter((item) => item.roles.includes(role))
 
   const isStudent = role === 'student'
+
+  const { pathname, search } = useLocation()
+
+  const { data: incomingLikes } = useQuery({
+    ...matchQueries.incoming(),
+
+    enabled: env.enableMocks && role === 'student',
+  })
+
+  const hasIncomingLikes = Boolean(incomingLikes?.items.length)
+
+  const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
+
+  const rememberSearch = useSearchNavigationStore((state) => state.rememberSearch)
+
+  const isSearchRoute = pathname === '/search' || pathname.startsWith('/search/')
+
+  const searchPath = isSearchRoute
+    ? getSearchPath(readSearchParams(new URLSearchParams(search)))
+    : lastSearchPath
+
+  useEffect(() => {
+    if (isSearchRoute) {
+      rememberSearch(searchPath)
+    }
+  }, [isSearchRoute, searchPath, rememberSearch])
 
   return (
     <nav
@@ -33,12 +70,12 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
 
       <div className="flex h-[62px] gap-1 px-1.5 md:h-auto md:flex-col md:gap-1.5 md:px-0">
         {items.map(({ id, label, path, icon: Icon }) => {
-          const hasUnread = unread.includes(id)
+          const hasUnread = id === 'matches' ? hasIncomingLikes : unread.includes(id)
 
           return (
             <NavLink
               key={id}
-              to={path}
+              to={id === 'search' ? searchPath : path}
               aria-label={hasUnread ? `${label}, есть новые уведомления` : label}
               className={({ isActive }) =>
                 cn(
