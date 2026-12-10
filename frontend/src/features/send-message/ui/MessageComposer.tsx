@@ -1,0 +1,154 @@
+import { useRef, useState } from 'react'
+
+import type { FormEvent } from 'react'
+
+import { Send, X } from 'lucide-react'
+
+import type { ChatMessage, SendMessageRequest } from '@/entities/chat'
+
+import { Button } from '@/shared/ui/button'
+
+import { useSendMessage } from '../model/useSendMessage'
+
+type MessageComposerProps = {
+  role: string
+  chatId: string
+  replyTo: ChatMessage | null
+
+  onCancelReply: () => void
+
+  disabled?: boolean
+}
+
+export function MessageComposer({
+  role,
+  chatId,
+  replyTo,
+  onCancelReply,
+  disabled = false,
+}: MessageComposerProps) {
+  const [text, setText] = useState('')
+
+  const lastAttempt = useRef<SendMessageRequest | null>(null)
+
+  const locked = useRef(false)
+
+  const send = useSendMessage(role, chatId)
+
+  const canSend = !disabled && !send.isPending && text.trim().length > 0 && text.length <= 1000
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!canSend || locked.current) return
+
+    const trimmed = text.trim()
+
+    const replyToId = replyTo?.messageId
+
+    const previous = lastAttempt.current
+
+    const input: SendMessageRequest =
+      previous && previous.text === trimmed && previous.replyToId === replyToId
+        ? previous
+        : {
+            clientMessageId: crypto.randomUUID(),
+
+            text: trimmed,
+
+            ...(replyToId ? { replyToId } : {}),
+          }
+
+    lastAttempt.current = input
+
+    locked.current = true
+
+    send.mutate(input, {
+      onSuccess: () => {
+        setText('')
+        onCancelReply()
+
+        lastAttempt.current = null
+      },
+
+      onSettled: () => {
+        locked.current = false
+      },
+    })
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="shrink-0 space-y-3 border-t border-border bg-background px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+    >
+      {replyTo && (
+        <div className="flex items-center gap-3 rounded-xl bg-selected p-3">
+          <div className="w-1 self-stretch rounded-full bg-primary" />
+
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-primary">Ответ на сообщение</p>
+
+            <p className="truncate text-sm text-secondary">{replyTo.text}</p>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Отменить ответ"
+            disabled={send.isPending}
+            onClick={onCancelReply}
+            className="shrink-0 text-muted"
+          >
+            <X size={20} />
+          </button>
+        </div>
+      )}
+
+      {send.isError && (
+        <p role="alert" className="text-xs text-error">
+          {send.error.message}
+        </p>
+      )}
+
+      {disabled ? (
+        <p className="py-2 text-center text-sm text-muted">Отправка сообщений недоступна</p>
+      ) : (
+        <div className="flex items-end gap-2">
+          <textarea
+            aria-label="Сообщение"
+            placeholder="Сообщение..."
+            rows={1}
+            maxLength={1000}
+            value={text}
+            disabled={send.isPending}
+            onChange={(event) => {
+              setText(event.target.value)
+
+              if (send.isError) {
+                send.reset()
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+
+                event.currentTarget.form?.requestSubmit()
+              }
+            }}
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted focus:border-primary"
+          />
+
+          <Button
+            type="submit"
+            aria-label="Отправить сообщение"
+            disabled={!canSend}
+            loading={send.isPending}
+            className="size-11 shrink-0 rounded-full p-0"
+          >
+            <Send size={20} />
+          </Button>
+        </div>
+      )}
+    </form>
+  )
+}

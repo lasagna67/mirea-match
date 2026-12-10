@@ -15,6 +15,8 @@ import { useQuery } from '@tanstack/react-query'
 
 import { matchQueries } from '@/entities/match'
 
+import { chatQueries } from '@/entities/chat'
+
 import { env } from '@/shared/config/env'
 
 type NavigationProps = {
@@ -36,6 +38,15 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
   })
 
   const hasIncomingLikes = Boolean(incomingLikes?.items.length)
+
+  const { data: chats } = useQuery({
+    ...chatQueries.list(role),
+
+    enabled: env.enableMocks && (role === 'student' || role === 'teacher'),
+  })
+
+  const unreadMessagesCount =
+    chats?.items.reduce((total, chat) => total + (chat.unreadCount ?? 0), 0) ?? 0
 
   const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
 
@@ -70,7 +81,12 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
 
       <div className="flex h-[62px] gap-1 px-1.5 md:h-auto md:flex-col md:gap-1.5 md:px-0">
         {items.map(({ id, label, path, icon: Icon }) => {
-          const hasUnread = id === 'matches' ? hasIncomingLikes : unread.includes(id)
+          const hasUnread =
+            id === 'matches'
+              ? hasIncomingLikes
+              : id === 'chats'
+                ? unreadMessagesCount > 0
+                : unread.includes(id)
 
           return (
             <NavLink
