@@ -131,3 +131,23 @@ func TestListEvents(t *testing.T) {
 		})
 	}
 }
+
+func TestListEventsRejectsMalformedCard(t *testing.T) {
+	events := event.ListHandler{
+		ListEvents: func(context.Context, event.ListQuery) (event.Page, error) {
+			return event.Page{Items: []event.Card{{
+				EventID: "692eb923-518b-4b6a-9c44-71ac6727497e",
+				Title:   "Хакатон",
+				Date:    "2027-02-29",
+				Organizer: event.UserPreview{
+					UserID: "d48b72dd-f191-4d2a-abb8-13213955e996", DisplayName: "Анна",
+				},
+			}}}, nil
+		},
+	}
+	resp := httptest.NewRecorder()
+	events.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/api/v1/events", nil))
+	if resp.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unexpected response: %d %s", resp.Code, resp.Body)
+	}
+}

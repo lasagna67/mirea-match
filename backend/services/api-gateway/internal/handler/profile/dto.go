@@ -1,5 +1,7 @@
 package profile
 
+import "github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
+
 type OwnProfile struct {
 	UserID                  string   `json:"userId"`
 	FirstName               string   `json:"firstName,omitempty"`
@@ -37,10 +39,4 @@ type PublicProfile struct {
 	Goals              []CatalogTerm `json:"goals"`
 }
 
-type CatalogTerm struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Scope   string `json:"scope"`
-	EventID string `json:"eventId,omitempty"`
-	Origin  string `json:"origin,omitempty"`
-}
+type CatalogTerm = httpdto.CatalogTerm
