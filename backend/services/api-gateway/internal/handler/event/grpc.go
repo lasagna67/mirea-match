@@ -34,7 +34,9 @@ func NewGRPCList(client eventv1.EventServiceClient) func(context.Context, ListQu
 		if err != nil {
 			return Page{}, err
 		}
-
+		if response == nil {
+			return Page{}, status.Error(codes.Internal, "Event returned no response")
+		}
 		page := Page{Items: make([]Card, 0, len(response.GetItems())), NextCursor: response.NextCursor}
 		for _, item := range response.GetItems() {
 			if item.GetOrganizer() == nil {
@@ -60,15 +62,19 @@ func fromGRPCCard(item *eventv1.EventCard) Card {
 		card.MemberPreviews = append(card.MemberPreviews, fromGRPCPreview(preview))
 	}
 	for _, tag := range item.GetTags() {
-		card.Tags = append(card.Tags, Tag{
-			ID: tag.GetId(), Title: tag.GetTitle(), Scope: tag.GetScope(),
-			EventID: tag.EventId, Origin: tag.Origin,
-		})
+		var term Tag
+		if tag != nil {
+			term = Tag{ID: tag.GetId(), Title: tag.GetTitle(), Scope: tag.GetScope(), EventID: tag.EventId, Origin: tag.Origin}
+		}
+		card.Tags = append(card.Tags, term)
 	}
 	return card
 }
 
 func fromGRPCPreview(preview *eventv1.UserPreview) UserPreview {
+	if preview == nil {
+		return UserPreview{}
+	}
 	return UserPreview{
 		UserID:             preview.GetUserId(),
 		DisplayName:        preview.GetDisplayName(),

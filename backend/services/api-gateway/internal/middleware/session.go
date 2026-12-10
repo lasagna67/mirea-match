@@ -15,6 +15,7 @@ const AccessCookieName = "matcher_session"
 type Session struct {
 	UserID    string
 	CSRFToken string
+	Roles     []string
 }
 
 type VerifySession func(ctx context.Context, sessionToken string) (Session, error)

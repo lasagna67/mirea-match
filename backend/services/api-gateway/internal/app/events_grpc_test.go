@@ -9,7 +9,10 @@ import (
 	"testing"
 
 	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/chat"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/match"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc"
@@ -41,6 +44,9 @@ func TestListEventsOverGRPC(t *testing.T) {
 		},
 		events:     event.ListHandler{ListEvents: event.NewGRPCList(app.infra.events)},
 		profiles:   profile.Handler{Backend: unusedProfileBackend{}},
+		matches:    match.Handler{Backend: unusedMatchBackend{}},
+		chats:      chat.Handler{Backend: unusedChatBackend{}},
+		moderation: moderation.Handler{Backend: unusedModerationBackend{}},
 		checkReady: app.infra.checkEventReady,
 	})
 

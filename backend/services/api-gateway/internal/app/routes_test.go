@@ -8,7 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/chat"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/match"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
@@ -110,7 +113,7 @@ func TestReadiness(t *testing.T) {
 	}
 }
 
-func TestProfileRouteProtection(t *testing.T) {
+func TestRouteProtection(t *testing.T) {
 	mux := http.NewServeMux()
 	registerRoutes(mux, routeDependencies{
 		verifySession: func(context.Context, string) (middleware.Session, error) {
@@ -131,6 +134,21 @@ func TestProfileRouteProtection(t *testing.T) {
 		{http.MethodDelete, "/api/v1/me/profile/avatar", true, http.StatusForbidden},
 		{http.MethodPost, "/api/v1/tags", true, http.StatusForbidden},
 		{http.MethodPost, "/api/v1/goals", true, http.StatusForbidden},
+		{http.MethodGet, "/api/v1/matches", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/matches/78823658-a9dd-4f75-b38a-a4309ec0116a", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/discovery", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/me/incoming-likes", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/chats", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/chats", true, http.StatusForbidden},
+		{http.MethodGet, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/messages", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/messages", true, http.StatusForbidden},
+		{http.MethodPost, "/api/v1/reports", true, http.StatusForbidden},
+		{http.MethodGet, "/api/v1/admin/reports", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/admin/reports", true, http.StatusForbidden},
+		{http.MethodGet, "/api/v1/admin/reports/cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94", true, http.StatusForbidden},
+		{http.MethodPatch, "/api/v1/admin/reports/cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94", true, http.StatusForbidden},
+		{http.MethodPut, "/api/v1/me/swipes/d48b72dd-f191-4d2a-abb8-13213955e996", true, http.StatusForbidden},
 	}
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
@@ -147,15 +165,40 @@ func TestProfileRouteProtection(t *testing.T) {
 	}
 }
 
+func TestAlternativeRoutesAreOffByDefault(t *testing.T) {
+	mux := http.NewServeMux()
+	registerRoutes(mux, routeDependencies{})
+	for _, tt := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodPut, "/api/v1/me/incoming-likes/d48b72dd-f191-4d2a-abb8-13213955e996/dismissal", http.StatusNotFound},
+		{http.MethodPatch, "/api/v1/matches/78823658-a9dd-4f75-b38a-a4309ec0116a", http.StatusMethodNotAllowed},
+		{http.MethodPut, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/read-cursor", http.StatusNotFound},
+	} {
+		resp := httptest.NewRecorder()
+		mux.ServeHTTP(resp, httptest.NewRequest(tt.method, tt.path, nil))
+		if resp.Code != tt.want || resp.Header().Get("X-Request-ID") == "" {
+			t.Errorf("%s %s: unexpected response %d %s", tt.method, tt.path, resp.Code, resp.Body)
+		}
+	}
+}
+
 // These assembly tests require Profile to be configured, but never invoke it.
 type unusedProfileBackend struct{ profile.Backend }
+type unusedMatchBackend struct{ match.Backend }
+type unusedChatBackend struct{ chat.Backend }
+type unusedModerationBackend struct{ moderation.Backend }
 
 func readyDependencies(check func(context.Context) error) routeDependencies {
 	return routeDependencies{
 		verifySession: func(context.Context, string) (middleware.Session, error) {
 			return middleware.Session{UserID: "user"}, nil
 		},
-		profiles: profile.Handler{Backend: unusedProfileBackend{}},
+		profiles:   profile.Handler{Backend: unusedProfileBackend{}},
+		matches:    match.Handler{Backend: unusedMatchBackend{}},
+		chats:      chat.Handler{Backend: unusedChatBackend{}},
+		moderation: moderation.Handler{Backend: unusedModerationBackend{}},
 		events: event.ListHandler{
 			ListEvents: func(context.Context, event.ListQuery) (event.Page, error) { return event.Page{}, nil },
 		},
