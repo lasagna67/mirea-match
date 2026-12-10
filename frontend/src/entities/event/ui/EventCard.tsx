@@ -1,9 +1,6 @@
 import { CalendarDays, Check, UsersRound } from 'lucide-react'
 
-import {
-  Link,
-  useLocation,
-} from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { Avatar } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
@@ -18,16 +15,14 @@ type EventCardProps = {
 }
 
 export function EventCard({ event }: EventCardProps) {
-
-    const location = useLocation()
+  const location = useLocation()
 
   return (
     <Link
       to={`/events/${encodeURIComponent(event.eventId)}`}
       state={{
-        fromEvents:
-            location.pathname + location.search,
-        }}
+        fromEvents: location.pathname + location.search,
+      }}
       className="flex h-full flex-col overflow-hidden rounded-card border border-border bg-background transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
     >
       <EventCover label={event.tags?.[0]?.title} />

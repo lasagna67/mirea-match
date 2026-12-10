@@ -27,8 +27,7 @@ export function EventCalendar({
   onMonthChange,
   onDateSelect,
 }: EventCalendarProps) {
-
-    const location = useLocation()
+  const location = useLocation()
 
   const { offset, days } = getMonthDays(month)
 
@@ -135,9 +134,8 @@ export function EventCalendar({
               key={event.eventId}
               to={`/events/${encodeURIComponent(event.eventId)}`}
               state={{
-                fromEvents:
-                    location.pathname + location.search,
-                }}
+                fromEvents: location.pathname + location.search,
+              }}
               className="flex items-center gap-3 rounded-card border border-border bg-background p-4 hover:border-primary"
             >
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-selected text-primary">

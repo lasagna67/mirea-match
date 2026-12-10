@@ -1,3 +1,1 @@
-export {
-  EventMembership,
-} from './ui/EventMembership'
+export { EventMembership } from './ui/EventMembership'

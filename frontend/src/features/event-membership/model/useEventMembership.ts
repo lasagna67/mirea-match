@@ -1,18 +1,10 @@
-import {
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { discoveryKeys } from '@/entities/discovery'
 
-import {
-  eventApi,
-  eventKeys,
-} from '@/entities/event'
+import { eventApi, eventKeys } from '@/entities/event'
 
-export function useEventMembership(
-  eventId: string,
-) {
+export function useEventMembership(eventId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({

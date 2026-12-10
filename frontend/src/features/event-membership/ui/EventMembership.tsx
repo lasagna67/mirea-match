@@ -1,35 +1,24 @@
-import {
-  CheckCircle2,
-  UsersRound,
-} from 'lucide-react'
+import { CheckCircle2, UsersRound } from 'lucide-react'
 
 import { useNavigate } from 'react-router'
 
-import {
-  getDefaultFilters,
-  getSearchPath,
-} from '@/entities/discovery'
+import { getDefaultFilters, getSearchPath } from '@/entities/discovery'
 
 import type { EventDetail } from '@/entities/event'
 
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 
-import {
-  useEventMembership,
-} from '../model/useEventMembership'
+import { useEventMembership } from '../model/useEventMembership'
 
 type EventMembershipProps = {
   event: EventDetail
 }
 
-export function EventMembership({
-  event,
-}: EventMembershipProps) {
+export function EventMembership({ event }: EventMembershipProps) {
   const navigate = useNavigate()
 
-  const membership =
-    useEventMembership(event.eventId)
+  const membership = useEventMembership(event.eventId)
 
   function findParticipants() {
     navigate(
@@ -51,24 +40,17 @@ export function EventMembership({
     <Card className="space-y-4">
       {event.joined ? (
         <>
-          <div className="text-success flex items-center gap-2 font-bold">
+          <div className="flex items-center gap-2 font-bold text-success">
             <CheckCircle2 size={20} />
-
             Участвую
           </div>
 
-          <p className="text-secondary text-sm leading-relaxed">
-            Найди других студентов, которые
-            тоже собираются посетить мероприятие.
+          <p className="text-sm leading-relaxed text-secondary">
+            Найди других студентов, которые тоже собираются посетить мероприятие.
           </p>
 
-          <Button
-            className="w-full"
-            disabled={membership.isPending}
-            onClick={findParticipants}
-          >
+          <Button className="w-full" disabled={membership.isPending} onClick={findParticipants}>
             <UsersRound size={18} />
-
             Найти участников
           </Button>
 
@@ -83,13 +65,10 @@ export function EventMembership({
         </>
       ) : (
         <>
-          <h3 className="text-foreground font-extrabold">
-            Собираешься посетить мероприятие?
-          </h3>
+          <h3 className="font-extrabold text-foreground">Собираешься посетить мероприятие?</h3>
 
-          <p className="text-secondary text-sm leading-relaxed">
-            Отметь участие, чтобы найти компанию
-            среди других студентов.
+          <p className="text-sm leading-relaxed text-secondary">
+            Отметь участие, чтобы найти компанию среди других студентов.
           </p>
 
           <Button
@@ -103,17 +82,13 @@ export function EventMembership({
       )}
 
       {membership.isError && (
-        <p
-          role="alert"
-          className="bg-error-background text-error rounded-button p-3 text-xs"
-        >
+        <p role="alert" className="rounded-button bg-error-background p-3 text-xs text-error">
           {membership.error.message}
         </p>
       )}
 
-      <p className="text-muted text-xs leading-relaxed">
-        Отметка участия действует только в Matcher.
-        Условия регистрации уточняй у организатора.
+      <p className="text-xs leading-relaxed text-muted">
+        Отметка участия действует только в Matcher. Условия регистрации уточняй у организатора.
       </p>
     </Card>
   )
