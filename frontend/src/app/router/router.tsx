@@ -1,8 +1,8 @@
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter } from 'react-router'
 
 import { AppLayout } from '@/app/layouts/AppLayout'
 
-import type { Role } from '@/entities/session'
+import { DemoGuard, DemoHomeRedirect } from '@/app/layouts/DemoGuard'
 
 import { LoginPage } from '@/pages/login'
 import { OnboardingPage } from '@/pages/onboarding'
@@ -21,8 +21,7 @@ import { ProfileEditPage } from '@/pages/profile-edit'
 import { SettingsPage } from '@/pages/settings'
 import { ReportsPage } from '@/pages/reports'
 import { NotFoundPage } from '@/pages/not-found'
-
-const demoRole: Role = 'student'
+import { ProfileGuard } from '@/app/layouts/ProfileGuard'
 
 export const router = createBrowserRouter([
   {
@@ -30,73 +29,88 @@ export const router = createBrowserRouter([
     Component: LoginPage,
   },
   {
-    path: '/onboarding',
-    Component: OnboardingPage,
-  },
-  {
-    element: <AppLayout role={demoRole} />,
+    Component: DemoGuard,
     children: [
       {
         index: true,
-        element: <Navigate to="/search" replace />,
+        Component: DemoHomeRedirect,
       },
       {
-        path: 'search',
-        Component: SearchPage,
+        Component: AppLayout,
+        children: [
+          {
+            Component: ProfileGuard,
+            children: [
+              {
+                path: 'search',
+                Component: SearchPage,
+              },
+              {
+                path: 'search/filters',
+                Component: SearchFiltersPage,
+              },
+              {
+                path: 'search/:userId',
+                Component: UserProfilePage,
+              },
+            ],
+          },
+          {
+            path: 'matches',
+            Component: MatchesPage,
+          },
+          {
+            path: 'matches/:matchId/success',
+            Component: MatchSuccessPage,
+          },
+          {
+            path: 'events',
+            Component: EventsPage,
+          },
+          {
+            path: 'events/create',
+            Component: EventCreatePage,
+          },
+          {
+            path: 'events/:eventId',
+            Component: EventDetailsPage,
+          },
+          {
+            path: 'chats',
+            Component: ChatsPage,
+          },
+          {
+            path: 'profile',
+            Component: ProfilePage,
+          },
+          {
+            path: 'profile/edit',
+            Component: ProfileEditPage,
+          },
+          {
+            path: 'profile/settings',
+            Component: SettingsPage,
+          },
+          {
+            path: 'reports',
+            Component: ReportsPage,
+          },
+        ],
       },
       {
-        path: 'search/filters',
-        Component: SearchFiltersPage,
+        element: <ProfileGuard mode="onboarding" />,
+        children: [
+          {
+            path: 'onboarding',
+            Component: OnboardingPage,
+          },
+        ],
       },
       {
-        path: 'search/:userId',
-        Component: UserProfilePage,
-      },
-      {
-        path: 'matches',
-        Component: MatchesPage,
-      },
-      {
-        path: 'matches/:matchId/success',
-        Component: MatchSuccessPage,
-      },
-      {
-        path: 'events',
-        Component: EventsPage,
-      },
-      {
-        path: 'events/create',
-        Component: EventCreatePage,
-      },
-      {
-        path: 'events/:eventId',
-        Component: EventDetailsPage,
-      },
-      {
-        path: 'chats',
-        Component: ChatsPage,
-      },
-      {
-        path: 'profile',
-        Component: ProfilePage,
-      },
-      {
-        path: 'profile/edit',
-        Component: ProfileEditPage,
-      },
-      {
-        path: 'profile/settings',
-        Component: SettingsPage,
-      },
-      {
-        path: 'reports',
-        Component: ReportsPage,
+        path: 'chats/:chatId',
+        Component: ChatPage,
       },
     ],
-  },
-  {
-    path: '/chats/:chatId',
-    Component: ChatPage,
   },
   {
     path: '*',
