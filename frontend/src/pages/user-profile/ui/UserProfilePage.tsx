@@ -9,6 +9,7 @@ import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
+import { useLocation } from 'react-router'
 
 function ProfileTags({ title, tags }: { title: string; tags: string[] }) {
   return (
@@ -31,6 +32,8 @@ function ProfileTags({ title, tags }: { title: string; tags: string[] }) {
 export function UserProfilePage() {
   const navigate = useNavigate()
 
+  const location = useLocation()
+
   const { userId = '' } = useParams()
 
   const [params] = useSearchParams()
@@ -44,6 +47,14 @@ export function UserProfilePage() {
   } = useQuery(discoveryQueries.detail(userId))
 
   function goBack() {
+    if (location.state?.from === 'matches') {
+      navigate('/matches', {
+        replace: true,
+      })
+
+      return
+    }
+
     navigate(getSearchPath(readSearchParams(params)), { replace: true })
   }
 
