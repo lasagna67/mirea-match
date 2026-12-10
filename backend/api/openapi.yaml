@@ -425,7 +425,7 @@ paths:
         - profile_db.profile_goals
         - profile_db.custom_tags
         status: partial
-        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из image_s3_link, tagIds/goalIds упорядочены
           по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
           требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
           не SQL NOT NULL.
@@ -532,7 +532,7 @@ paths:
         - profile_db.profile_goals
         - profile_db.custom_tags
         status: partial
-        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из image_s3_link, tagIds/goalIds упорядочены
           по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
           требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
           не SQL NOT NULL.
@@ -607,7 +607,7 @@ paths:
         - profile_db.profile_goals
         - profile_db.custom_tags
         status: partial
-        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из image_s3_link, tagIds/goalIds упорядочены
           по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
           требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
           не SQL NOT NULL.
@@ -773,7 +773,7 @@ paths:
         tables:
         - profile_db.profiles
         status: compatible
-        notes: s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет s3_link.
+        notes: image_s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет image_s3_link.
     delete:
       tags:
       - Profile
@@ -798,7 +798,7 @@ paths:
         tables:
         - profile_db.profiles
         status: compatible
-        notes: s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет s3_link.
+        notes: image_s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет image_s3_link.
   /tags:
     get:
       tags:
@@ -3391,7 +3391,7 @@ components:
           - string
           - 'null'
           format: uri-reference
-          description: URL формируется из profiles.s3_link; может быть null.
+          description: URL формируется из profiles.image_s3_link; может быть null.
         state:
           type: string
           enum:
@@ -3453,7 +3453,7 @@ components:
           - string
           - 'null'
           format: uri-reference
-          description: URL формируется из profiles.s3_link; может быть null.
+          description: URL формируется из profiles.image_s3_link; может быть null.
         universityVerified:
           type: boolean
           description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного
@@ -3503,7 +3503,7 @@ components:
           - string
           - 'null'
           format: uri-reference
-          description: URL формируется из profiles.s3_link; может быть null.
+          description: URL формируется из profiles.image_s3_link; может быть null.
         universityVerified:
           type: boolean
           description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного

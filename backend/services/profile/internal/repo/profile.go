@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
+	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 	"github.com/lasagna67/mirea-match/backend/services/profile/pkg/postgres"
 )
 
@@ -17,10 +18,8 @@ type Repository interface {
 	ReplaceProfile(ctx context.Context, userID string, changes dto.Changes) (profile dto.Profile, created bool, err error)
 	UpdateProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
-
-	// SetAvatarLink clears the stored link when link is nil.
 	SetAvatarLink(ctx context.Context, userID string, link *string) error
-
+	SetResumeLink(ctx context.Context, userID string, link *string) error
 	GetCatalogTerms(ctx context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error)
 	ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
 	CreateCatalogTerm(ctx context.Context, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
@@ -30,11 +29,11 @@ type PostgresRepository struct {
 	db *postgres.Postgres
 }
 
+var _ Repository = (*PostgresRepository)(nil)
+
 func NewRepository(db *postgres.Postgres) *PostgresRepository {
 	return &PostgresRepository{db: db}
 }
-
-var ErrProfileNotFound = errors.New("profile not found")
 
 type profileQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
@@ -43,7 +42,7 @@ type profileQuerier interface {
 // GetProfile reads the profile and its related IDs in a single snapshot.
 func (r *PostgresRepository) GetProfile(ctx context.Context, userID string) (dto.Profile, error) {
 	if r.db == nil {
-		return dto.Profile{}, errors.New("profile database is unavailable")
+		return dto.Profile{}, profileerrors.ErrDatabaseUnavailable
 	}
 	return getProfile(ctx, r.db.Pool(), userID)
 }
@@ -51,7 +50,7 @@ func (r *PostgresRepository) GetProfile(ctx context.Context, userID string) (dto
 func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Profile, error) {
 	const query = `
 		SELECT p.id::text, p.user_id::text, p.first_name, p.last_name,
-		       p.academic_group, p.course, p.institute, p.description, p.s3_link,
+		       p.academic_group, p.course, p.institute, p.description, p.image_s3_link,
 		       p.profile_access::text, p.discovery_enabled, p.show_academic_group, p.discovery_paused,
 		       p.created_at, p.updated_at,
 		       ARRAY(SELECT pt.tag_id::text FROM profile_tags pt
@@ -72,7 +71,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 		&profile.TagIDs, &profile.GoalIDs, &profile.InterestedEventIDs,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return dto.Profile{}, ErrProfileNotFound
+		return dto.Profile{}, profileerrors.ErrProfileNotFound
 	}
 	if err != nil {
 		return dto.Profile{}, fmt.Errorf("get profile: %w", err)
@@ -91,7 +90,7 @@ func (r *PostgresRepository) UpdateProfile(ctx context.Context, userID string, c
 
 func (r *PostgresRepository) UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error) {
 	if r.db == nil {
-		return dto.Privacy{}, errors.New("profile database is unavailable")
+		return dto.Privacy{}, profileerrors.ErrDatabaseUnavailable
 	}
 
 	const query = `
@@ -109,7 +108,7 @@ func (r *PostgresRepository) UpdatePrivacy(ctx context.Context, userID string, c
 		userID, changes.DiscoveryEnabled, changes.ShowAcademicGroup, changes.ProfileAccess, changes.DiscoveryPaused,
 	).Scan(&privacy.DiscoveryEnabled, &privacy.ShowAcademicGroup, &privacy.ProfileAccess, &privacy.DiscoveryPaused)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return dto.Privacy{}, ErrProfileNotFound
+		return dto.Privacy{}, profileerrors.ErrProfileNotFound
 	}
 	if err != nil {
 		return dto.Privacy{}, fmt.Errorf("update profile privacy: %w", err)
@@ -117,10 +116,39 @@ func (r *PostgresRepository) UpdatePrivacy(ctx context.Context, userID string, c
 	return privacy, nil
 }
 
+func (r *PostgresRepository) SetAvatarLink(ctx context.Context, userID string, link *string) error {
+	return r.setProfileLink(ctx, userID, "image_s3_link", link)
+}
+
+func (r *PostgresRepository) SetResumeLink(ctx context.Context, userID string, link *string) error {
+	return r.setProfileLink(ctx, userID, "resume_s3_link", link)
+}
+
+func (r *PostgresRepository) setProfileLink(ctx context.Context, userID string, column string, link *string) error {
+	if r.db == nil {
+		return profileerrors.ErrDatabaseUnavailable
+	}
+
+	query := fmt.Sprintf(`
+		UPDATE profiles SET
+			%[1]s = $2,
+			updated_at = CASE WHEN %[1]s IS DISTINCT FROM $2 THEN now() ELSE updated_at END
+		WHERE user_id = $1::text::uuid`, pgx.Identifier{column}.Sanitize())
+
+	result, err := r.db.Pool().Exec(ctx, query, userID, link)
+	if err != nil {
+		return fmt.Errorf("set profile %s: %w", column, err)
+	}
+	if result.RowsAffected() == 0 {
+		return profileerrors.ErrProfileNotFound
+	}
+	return nil
+}
+
 // writeProfile locks the profile row before replacing any lists and reads the result before committing.
 func (r *PostgresRepository) writeProfile(ctx context.Context, userID string, changes dto.Changes, replace bool) (dto.Profile, bool, error) {
 	if r.db == nil {
-		return dto.Profile{}, false, errors.New("profile database is unavailable")
+		return dto.Profile{}, false, profileerrors.ErrDatabaseUnavailable
 	}
 
 	var profile dto.Profile
@@ -153,7 +181,7 @@ func (r *PostgresRepository) writeProfile(ctx context.Context, userID string, ch
 			changes.Institute, changes.Bio, replace,
 		).Scan(&profileID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrProfileNotFound
+			return profileerrors.ErrProfileNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("update profile: %w", err)
@@ -206,8 +234,6 @@ func writeProfileLists(ctx context.Context, tx pgx.Tx, profileID string, changes
 	return nil
 }
 
-var ErrInvalidCatalogInput = errors.New("invalid catalog input")
-
 func catalogTable(kind dto.CatalogKind) (string, error) {
 	switch kind {
 	case dto.CatalogTags:
@@ -215,7 +241,7 @@ func catalogTable(kind dto.CatalogKind) (string, error) {
 	case dto.CatalogGoals:
 		return "goals", nil
 	default:
-		return "", fmt.Errorf("%w: unknown catalog kind %q", ErrInvalidCatalogInput, kind)
+		return "", fmt.Errorf("%w: unknown catalog kind %q", profileerrors.ErrInvalidCatalogInput, kind)
 	}
 }
 
@@ -229,22 +255,22 @@ func (r *PostgresRepository) ListCatalog(ctx context.Context, kind dto.CatalogKi
 		return dto.CatalogPage{}, err
 	}
 	if query.Limit < 1 || query.Limit > 100 {
-		return dto.CatalogPage{}, ErrInvalidCatalogInput
+		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
 	var after pgtype.UUID
 	if query.Cursor != "" {
 		if len(query.Cursor) != base64.RawURLEncoding.EncodedLen(16) {
-			return dto.CatalogPage{}, ErrInvalidCatalogInput
+			return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 		}
 		id, err := base64.RawURLEncoding.Strict().DecodeString(query.Cursor)
 		if err != nil {
-			return dto.CatalogPage{}, ErrInvalidCatalogInput
+			return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 		}
 		copy(after.Bytes[:], id)
 		after.Valid = true
 	}
 	if r.db == nil {
-		return dto.CatalogPage{}, errors.New("profile database is unavailable")
+		return dto.CatalogPage{}, profileerrors.ErrDatabaseUnavailable
 	}
 
 	sql := "SELECT " + catalogColumns + " FROM " + table + ` term
@@ -280,7 +306,7 @@ func (r *PostgresRepository) CreateCatalogTerm(ctx context.Context, kind dto.Cat
 		return dto.CatalogTerm{}, false, err
 	}
 	if r.db == nil {
-		return dto.CatalogTerm{}, false, errors.New("profile database is unavailable")
+		return dto.CatalogTerm{}, false, profileerrors.ErrDatabaseUnavailable
 	}
 
 	insert := "INSERT INTO " + table + ` AS term (title, event_id, origin)
@@ -319,7 +345,7 @@ func (r *PostgresRepository) GetCatalogTerms(ctx context.Context, kind dto.Catal
 		return []dto.CatalogTerm{}, nil
 	}
 	if r.db == nil {
-		return nil, errors.New("profile database is unavailable")
+		return nil, profileerrors.ErrDatabaseUnavailable
 	}
 
 	query := "SELECT " + catalogColumns + `

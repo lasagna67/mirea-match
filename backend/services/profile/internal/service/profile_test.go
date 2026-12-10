@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
-	"github.com/lasagna67/mirea-match/backend/services/profile/internal/repo"
+	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 )
 
 func TestGetOwnProfile(t *testing.T) {
 	const userID = "00000000-0000-0000-0000-000000000001"
 
 	t.Run("missing profile", func(t *testing.T) {
-		svc := NewService(profileReaderStub{err: repo.ErrProfileNotFound})
+		svc := NewService(profileReaderStub{err: profileerrors.ErrProfileNotFound})
 		got, err := svc.GetOwnProfile(context.Background(), userID)
 		if err != nil || got.UserID != userID || got.State != "INCOMPLETE" ||
 			!got.Privacy.DiscoveryEnabled || got.Privacy.ProfileAccess != "MATCHES_ONLY" {
@@ -51,8 +51,94 @@ func TestGetOwnProfile(t *testing.T) {
 }
 
 type profileReaderStub struct {
-	profile dto.Profile
-	err     error
+	profile       dto.Profile
+	err           error
+	setAvatarLink func(userID string, link *string) error
+	setResumeLink func(userID string, link *string) error
+}
+
+func (r profileReaderStub) SetAvatarLink(_ context.Context, userID string, link *string) error {
+	return r.setAvatarLink(userID, link)
+}
+
+func (r profileReaderStub) SetResumeLink(_ context.Context, userID string, link *string) error {
+	return r.setResumeLink(userID, link)
+}
+
+func TestAvatarLink(t *testing.T) {
+	const userID = "00000000-0000-0000-0000-000000000001"
+	const avatarURL = "/media/avatars/example.webp"
+	ctx := context.Background()
+	var savedLink *string
+	svc := NewService(profileReaderStub{setAvatarLink: func(id string, link *string) error {
+		if id != userID {
+			t.Fatalf("SetAvatarLink() received user ID %q, want %q", id, userID)
+		}
+		savedLink = link
+		return nil
+	}})
+
+	got, err := svc.UploadAvatar(ctx, userID, avatarURL)
+	if err != nil || got != avatarURL || savedLink == nil || *savedLink != avatarURL {
+		t.Fatalf("UploadAvatar() = %q, %v, stored link = %v", got, err, savedLink)
+	}
+	if err := svc.RemoveAvatar(ctx, userID); err != nil || savedLink != nil {
+		t.Fatalf("RemoveAvatar() = %v, stored link = %v", err, savedLink)
+	}
+}
+
+func TestAvatarLinkErrors(t *testing.T) {
+	ctx := context.Background()
+	const userID = "00000000-0000-0000-0000-000000000001"
+	svc := NewService(profileReaderStub{})
+	if got, err := svc.UploadAvatar(ctx, userID, "  "); got != "" || !errors.Is(err, profileerrors.ErrInvalidAvatarLink) {
+		t.Fatalf("UploadAvatar() with a blank link = %q, %v", got, err)
+	}
+
+	svc = NewService(profileReaderStub{setAvatarLink: func(string, *string) error {
+		return profileerrors.ErrProfileNotFound
+	}})
+	if got, err := svc.UploadAvatar(ctx, userID, "/media/avatars/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+		t.Fatalf("UploadAvatar() for a missing profile = %q, %v", got, err)
+	}
+	if err := svc.RemoveAvatar(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {
+		t.Fatalf("RemoveAvatar() for a missing profile = %v", err)
+	}
+}
+
+func TestResumeLink(t *testing.T) {
+	ctx := context.Background()
+	const userID = "00000000-0000-0000-0000-000000000001"
+	const resumeURL = "/media/resumes/example.pdf"
+	var savedLink *string
+	svc := NewService(profileReaderStub{setResumeLink: func(id string, link *string) error {
+		if id != userID {
+			t.Fatalf("SetResumeLink() received user ID %q, want %q", id, userID)
+		}
+		savedLink = link
+		return nil
+	}})
+
+	got, err := svc.UploadResume(ctx, userID, resumeURL)
+	if err != nil || got != resumeURL || savedLink == nil || *savedLink != resumeURL {
+		t.Fatalf("UploadResume() = %q, %v, stored link = %v", got, err, savedLink)
+	}
+	if got, err := svc.UploadResume(ctx, userID, "  "); got != "" || !errors.Is(err, profileerrors.ErrInvalidResumeLink) || savedLink == nil || *savedLink != resumeURL {
+		t.Fatalf("UploadResume() with a blank link = %q, %v, stored link = %v", got, err, savedLink)
+	}
+	if err := svc.RemoveResume(ctx, userID); err != nil || savedLink != nil {
+		t.Fatalf("RemoveResume() = %v, stored link = %v", err, savedLink)
+	}
+
+	svc = NewService(profileReaderStub{setResumeLink: func(string, *string) error {
+		return profileerrors.ErrProfileNotFound
+	}})
+	if got, err := svc.UploadResume(ctx, userID, resumeURL); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+		t.Fatalf("UploadResume() for a missing profile = %q, %v", got, err)
+	}
+	if err := svc.RemoveResume(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {
+		t.Fatalf("RemoveResume() for a missing profile = %v", err)
+	}
 }
 
 func TestCatalogOperations(t *testing.T) {
@@ -66,7 +152,7 @@ func TestCatalogOperations(t *testing.T) {
 	if err != nil || !created || term.Title != "Go" {
 		t.Fatalf("CreateCatalogTerm() = %+v, %v, %v", term, created, err)
 	}
-	if _, _, err := svc.CreateCatalogTerm(ctx, "owner", dto.CatalogTags, dto.CatalogTermInput{Title: "Go", Scope: "EVENT"}); !errors.Is(err, ErrInvalidCatalogInput) {
+	if _, _, err := svc.CreateCatalogTerm(ctx, "owner", dto.CatalogTags, dto.CatalogTermInput{Title: "Go", Scope: "EVENT"}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
 		t.Fatalf("CreateCatalogTerm() error = %v", err)
 	}
 }
@@ -94,7 +180,7 @@ func TestUpdatePrivacy(t *testing.T) {
 
 	invalidMode := "EVERYONE"
 	for _, changes := range []dto.PrivacyChanges{{}, {ProfileAccess: &invalidMode}} {
-		if _, err := svc.UpdatePrivacy(context.Background(), "owner", changes); !errors.Is(err, ErrInvalidPrivacyChanges) {
+		if _, err := svc.UpdatePrivacy(context.Background(), "owner", changes); !errors.Is(err, profileerrors.ErrInvalidPrivacyChanges) {
 			t.Fatalf("UpdatePrivacy(%+v) error = %v", changes, err)
 		}
 	}
@@ -122,8 +208,8 @@ func TestWriteOwnProfile(t *testing.T) {
 		t.Fatalf("UpdateOwnProfile() = %+v, %v", updated, err)
 	}
 
-	svc = NewService(profileReaderStub{err: repo.ErrProfileNotFound})
-	if _, err := svc.UpdateOwnProfile(context.Background(), "missing", changes); !errors.Is(err, repo.ErrProfileNotFound) {
+	svc = NewService(profileReaderStub{err: profileerrors.ErrProfileNotFound})
+	if _, err := svc.UpdateOwnProfile(context.Background(), "missing", changes); !errors.Is(err, profileerrors.ErrProfileNotFound) {
 		t.Fatalf("UpdateOwnProfile() error = %v", err)
 	}
 }
@@ -155,16 +241,16 @@ func TestGetPublicProfile(t *testing.T) {
 
 	for _, tt := range []struct {
 		name, viewer, access string
-		matches              MatchChecker
+		matches              MatchCheck
 		wantErr              error
 	}{
-		{name: "unauthenticated", access: "LINKS", wantErr: ErrViewerRequired},
+		{name: "unauthenticated", access: "LINKS", wantErr: profileerrors.ErrViewerRequired},
 		{name: "links", viewer: viewer, access: "LINKS"},
 		{name: "owner", viewer: owner, access: "MATCHES_ONLY"},
 		{name: "matched", viewer: viewer, access: "MATCHES_ONLY", matches: matchCheckerStub(true)},
-		{name: "unmatched", viewer: viewer, access: "MATCHES_ONLY", matches: matchCheckerStub(false), wantErr: repo.ErrProfileNotFound},
-		{name: "unavailable checker", viewer: viewer, access: "MATCHES_ONLY", wantErr: ErrMatchCheckUnavailable},
-		{name: "unknown access", viewer: viewer, access: "unknown", wantErr: repo.ErrProfileNotFound},
+		{name: "unmatched", viewer: viewer, access: "MATCHES_ONLY", matches: matchCheckerStub(false), wantErr: profileerrors.ErrProfileNotFound},
+		{name: "unavailable checker", viewer: viewer, access: "MATCHES_ONLY", wantErr: profileerrors.ErrMatchCheckUnavailable},
+		{name: "unknown access", viewer: viewer, access: "unknown", wantErr: profileerrors.ErrProfileNotFound},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			reader := profileReaderStub{profile: dto.Profile{
@@ -186,11 +272,11 @@ func TestGetPublicProfile(t *testing.T) {
 	}
 }
 
-type matchCheckerStub bool
-
-func (m matchCheckerStub) HasActiveMatch(_ context.Context, viewerID, profileUserID string) (bool, error) {
-	if viewerID != "viewer" || profileUserID != "owner" {
-		return false, errors.New("unexpected match participants")
+func matchCheckerStub(matched bool) MatchCheck {
+	return func(_ context.Context, viewerID, profileUserID string) (bool, error) {
+		if viewerID != "viewer" || profileUserID != "owner" {
+			return false, errors.New("unexpected match participants")
+		}
+		return matched, nil
 	}
-	return bool(m), nil
 }

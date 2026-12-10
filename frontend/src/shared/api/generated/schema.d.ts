@@ -795,7 +795,7 @@ export interface components {
             interestedEventIds?: components["schemas"]["Id"][];
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.s3_link; может быть null.
+             * @description URL формируется из profiles.image_s3_link; может быть null.
              */
             avatarUrl?: string | null;
             /** @enum {string} */
@@ -817,7 +817,7 @@ export interface components {
             displayName: string;
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.s3_link; может быть null.
+             * @description URL формируется из profiles.image_s3_link; может быть null.
              */
             avatarUrl?: string | null;
             /** @description Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного источника. */
@@ -835,7 +835,7 @@ export interface components {
             displayName: string;
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.s3_link; может быть null.
+             * @description URL формируется из profiles.image_s3_link; может быть null.
              */
             avatarUrl?: string | null;
             /** @description Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного источника. */

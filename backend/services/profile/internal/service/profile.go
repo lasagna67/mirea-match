@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
+	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/repo"
 )
 
@@ -19,46 +20,34 @@ type Service interface {
 	ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (result dto.OwnProfile, created bool, err error)
 	UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
-	UploadAvatar(ctx context.Context, userID string, avatar dto.AvatarUpload) (string, error)
+	UploadAvatar(ctx context.Context, userID string, avatarURL string) (string, error)
 	RemoveAvatar(ctx context.Context, userID string) error
+	UploadResume(ctx context.Context, userID string, resumeURL string) (string, error)
+	RemoveResume(ctx context.Context, userID string) error
 	ListCatalog(ctx context.Context, userID string, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
 	CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
 }
 
-type ProfileReader interface {
-	GetProfile(ctx context.Context, userID string) (dto.Profile, error)
-	GetCatalogTerms(ctx context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error)
-}
-
-type MatchChecker interface {
-	HasActiveMatch(ctx context.Context, viewerID, profileUserID string) (bool, error)
-}
-
-type ProfileRepository interface {
-	ProfileReader
-	ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
-	CreateCatalogTerm(ctx context.Context, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error)
-	ReplaceProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, bool, error)
-	UpdateProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, error)
-	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
-}
+type MatchCheck func(ctx context.Context, viewerID, profileUserID string) (bool, error)
 
 type ProfileService struct {
-	repository ProfileRepository
-	matches    MatchChecker
+	repository     repo.Repository
+	hasActiveMatch MatchCheck
 }
 
-func NewService(repository ProfileRepository) *ProfileService {
-	return &ProfileService{repository: repository}
+var _ Service = (*ProfileService)(nil)
+
+func NewService(repository repo.Repository) *ProfileService {
+	return NewServiceWithMatchChecker(repository, nil)
 }
 
-func NewServiceWithMatchChecker(repository ProfileRepository, matches MatchChecker) *ProfileService {
-	return &ProfileService{repository: repository, matches: matches}
+func NewServiceWithMatchChecker(repository repo.Repository, hasActiveMatch MatchCheck) *ProfileService {
+	return &ProfileService{repository: repository, hasActiveMatch: hasActiveMatch}
 }
 
 func (s *ProfileService) GetOwnProfile(ctx context.Context, userID string) (dto.OwnProfile, error) {
 	profile, err := s.repository.GetProfile(ctx, userID)
-	if errors.Is(err, repo.ErrProfileNotFound) {
+	if errors.Is(err, profileerrors.ErrProfileNotFound) {
 		return dto.OwnProfile{
 			UserID: userID,
 			State:  "INCOMPLETE",
@@ -93,50 +82,80 @@ func (s *ProfileService) UpdateOwnProfile(ctx context.Context, userID string, ch
 func (s *ProfileService) UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error) {
 	if changes.DiscoveryEnabled == nil && changes.ShowAcademicGroup == nil &&
 		changes.ProfileAccess == nil && changes.DiscoveryPaused == nil {
-		return dto.Privacy{}, ErrInvalidPrivacyChanges
+		return dto.Privacy{}, profileerrors.ErrInvalidPrivacyChanges
 	}
 	if changes.ProfileAccess != nil && *changes.ProfileAccess != "LINKS" && *changes.ProfileAccess != "MATCHES_ONLY" {
-		return dto.Privacy{}, ErrInvalidPrivacyChanges
+		return dto.Privacy{}, profileerrors.ErrInvalidPrivacyChanges
 	}
 	return s.repository.UpdatePrivacy(ctx, userID, changes)
 }
 
+func (s *ProfileService) UploadAvatar(ctx context.Context, userID string, avatarURL string) (string, error) {
+	avatarURL = strings.TrimSpace(avatarURL)
+	if avatarURL == "" {
+		return "", profileerrors.ErrInvalidAvatarLink
+	}
+	if err := s.repository.SetAvatarLink(ctx, userID, &avatarURL); err != nil {
+		return "", err
+	}
+	return avatarURL, nil
+}
+
+func (s *ProfileService) RemoveAvatar(ctx context.Context, userID string) error {
+	return s.repository.SetAvatarLink(ctx, userID, nil)
+}
+
+func (s *ProfileService) UploadResume(ctx context.Context, userID string, resumeURL string) (string, error) {
+	resumeURL = strings.TrimSpace(resumeURL)
+	if resumeURL == "" {
+		return "", profileerrors.ErrInvalidResumeLink
+	}
+	if err := s.repository.SetResumeLink(ctx, userID, &resumeURL); err != nil {
+		return "", err
+	}
+	return resumeURL, nil
+}
+
+func (s *ProfileService) RemoveResume(ctx context.Context, userID string) error {
+	return s.repository.SetResumeLink(ctx, userID, nil)
+}
+
 func (s *ProfileService) ListCatalog(ctx context.Context, userID string, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error) {
 	if userID == "" {
-		return dto.CatalogPage{}, ErrViewerRequired
+		return dto.CatalogPage{}, profileerrors.ErrViewerRequired
 	}
 	query.Query = strings.TrimSpace(query.Query)
 	if query.Limit == 0 {
 		query.Limit = 20
 	}
 	if query.Limit < 1 || query.Limit > 100 || !utf8.ValidString(query.Query) || utf8.RuneCountInString(query.Query) > 80 {
-		return dto.CatalogPage{}, ErrInvalidCatalogInput
+		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
 	if query.EventID != "" && !validCatalogEventID(query.EventID) {
-		return dto.CatalogPage{}, ErrInvalidCatalogInput
+		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
 	return s.repository.ListCatalog(ctx, kind, query)
 }
 
 func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
 	if userID == "" {
-		return dto.CatalogTerm{}, false, ErrViewerRequired
+		return dto.CatalogTerm{}, false, profileerrors.ErrViewerRequired
 	}
 	term.Title = strings.TrimSpace(term.Title)
 	if !utf8.ValidString(term.Title) || term.Title == "" || utf8.RuneCountInString(term.Title) > 80 {
-		return dto.CatalogTerm{}, false, ErrInvalidCatalogInput
+		return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 	}
 	switch term.Scope {
 	case "GLOBAL":
 		if term.EventID != nil {
-			return dto.CatalogTerm{}, false, ErrInvalidCatalogInput
+			return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 		}
 	case "EVENT":
 		if term.EventID == nil || !validCatalogEventID(*term.EventID) {
-			return dto.CatalogTerm{}, false, ErrInvalidCatalogInput
+			return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 		}
 	default:
-		return dto.CatalogTerm{}, false, ErrInvalidCatalogInput
+		return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 	}
 	return s.repository.CreateCatalogTerm(ctx, kind, term)
 }
@@ -176,16 +195,9 @@ func ownProfile(profile dto.Profile) dto.OwnProfile {
 	return result
 }
 
-var (
-	ErrInvalidCatalogInput   = repo.ErrInvalidCatalogInput
-	ErrInvalidPrivacyChanges = errors.New("invalid profile privacy changes")
-	ErrViewerRequired        = errors.New("profile viewer is required")
-	ErrMatchCheckUnavailable = errors.New("profile match check is unavailable")
-)
-
 func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profileUserID string) (dto.PublicProfile, error) {
 	if viewerID == "" {
-		return dto.PublicProfile{}, ErrViewerRequired
+		return dto.PublicProfile{}, profileerrors.ErrViewerRequired
 	}
 
 	profile, err := s.repository.GetProfile(ctx, profileUserID)
@@ -198,7 +210,7 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 
 	displayName := strings.TrimSpace(strings.TrimSpace(profile.FirstName) + " " + strings.TrimSpace(profile.LastName))
 	if displayName == "" {
-		return dto.PublicProfile{}, repo.ErrProfileNotFound
+		return dto.PublicProfile{}, profileerrors.ErrProfileNotFound
 	}
 
 	tags, err := s.repository.GetCatalogTerms(ctx, dto.CatalogTags, profile.TagIDs)
@@ -235,17 +247,17 @@ func (s *ProfileService) checkPublicAccess(ctx context.Context, viewerID string,
 		return nil
 	}
 	if profile.Privacy.ProfileAccess != "MATCHES_ONLY" {
-		return repo.ErrProfileNotFound
+		return profileerrors.ErrProfileNotFound
 	}
-	if s.matches == nil {
-		return ErrMatchCheckUnavailable
+	if s.hasActiveMatch == nil {
+		return profileerrors.ErrMatchCheckUnavailable
 	}
-	matched, err := s.matches.HasActiveMatch(ctx, viewerID, profile.UserID)
+	matched, err := s.hasActiveMatch(ctx, viewerID, profile.UserID)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrMatchCheckUnavailable, err)
+		return fmt.Errorf("%w: %w", profileerrors.ErrMatchCheckUnavailable, err)
 	}
 	if !matched {
-		return repo.ErrProfileNotFound
+		return profileerrors.ErrProfileNotFound
 	}
 	return nil
 }

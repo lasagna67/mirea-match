@@ -85,11 +85,6 @@ type PrivacyChanges struct {
 	DiscoveryPaused   *bool
 }
 
-type AvatarUpload struct {
-	Data        []byte
-	ContentType string
-}
-
 type CatalogKind string
 
 const (
