@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -34,15 +33,11 @@ func run() (err error) {
 		return err
 	}
 
-	app, err := app.NewApp(*cfg, log)
+	gateway, err := app.NewApp(*cfg, log)
 	if err != nil {
-		return fmt.Errorf("create app: %w", err)
+		return err
 	}
-	defer func() { err = errors.Join(err, app.Close()) }()
+	defer func() { err = errors.Join(err, gateway.Close()) }()
 
-	if err := app.Healthy(ctx); err != nil {
-		return fmt.Errorf("check infrastructure: %w", err)
-	}
-
-	return app.Run(ctx)
+	return gateway.Run(ctx)
 }
