@@ -10,6 +10,8 @@ export type {
   MessagePage,
   SendMessageRequest,
   ReadCursor,
+  CreateChatRequest,
+  CreateChatResponse,
 } from './model/types'
 
 export { formatMessageTime } from './lib/format-message-time'

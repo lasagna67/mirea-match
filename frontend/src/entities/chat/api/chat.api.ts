@@ -8,6 +8,8 @@ import type {
   MessagePage,
   SendMessageRequest,
   ReadCursor,
+  CreateChatRequest,
+  CreateChatResponse,
 } from '../model/types'
 
 function getDemoHeaders(role: string) {
@@ -68,6 +70,14 @@ export const chatApi = {
         headers: getDemoHeaders(role),
       },
     )
+
+    return data
+  },
+
+  async create(role: string, input: CreateChatRequest): Promise<CreateChatResponse> {
+    const { data } = await apiClient.post<CreateChatResponse>('/chats', input, {
+      headers: getDemoHeaders(role),
+    })
 
     return data
   },

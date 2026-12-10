@@ -30,7 +30,9 @@ export function MatchCard({ match, to }: MatchCardProps) {
 
         <p className="mt-1 text-xs font-medium text-success">Взаимный интерес</p>
 
-        {!hasChat && <p className="mt-1 text-xs text-muted">Чат ещё не создан</p>}
+        <p className="mt-1 text-xs text-muted">
+          {hasChat ? 'Открыть переписку' : 'Начать общение'}
+        </p>
       </div>
 
       {hasChat ? (

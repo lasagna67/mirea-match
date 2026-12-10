@@ -8,6 +8,10 @@ import { mockChats, mockMessages, mockReadCursors } from '../data/chats'
 
 import { mockProfiles } from '../data/profiles'
 
+import type { Chat } from '@/entities/chat'
+
+import { mockMatches } from '../data/swipes'
+
 const baseUrl = env.apiUrl
 
 const mockConfig = {
@@ -16,6 +20,7 @@ const mockConfig = {
   failMessages: false,
   failSend: false,
   failRead: false,
+  failCreate: false,
   delay: 500,
 }
 
@@ -298,5 +303,74 @@ export const chatHandlers = [
       .filter((message) => message.senderUserId !== mockProfiles.student.userId).length
 
     return HttpResponse.json(cursor)
+  }),
+
+  http.post(`${baseUrl}/chats`, async ({ request }) => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failCreate) {
+      return unavailable()
+    }
+
+    const role = request.headers.get('X-Demo-Role')
+
+    if (role !== 'student') {
+      return chatError(403, 'FORBIDDEN', 'Нет доступа к созданию чатов')
+    }
+
+    const body = (await request.json().catch(() => null)) as {
+      matchId?: string
+    } | null
+
+    if (typeof body?.matchId !== 'string' || !body.matchId) {
+      return chatError(400, 'BAD_REQUEST', 'Не указан идентификатор мэтча')
+    }
+
+    const match = mockMatches.get(body.matchId)
+
+    if (!match) {
+      return chatError(404, 'NOT_FOUND', 'Мэтч не найден')
+    }
+
+    if (match.status !== 'CONFIRMED') {
+      return chatError(409, 'CONFLICT', 'Мэтч не подтверждён')
+    }
+
+    // Проверяем существующий диалог.
+    const existing = Array.from(mockChats.values()).find((chat) => chat.matchId === match.matchId)
+
+    if (existing) {
+      match.chatId = existing.chatId
+      match.chatStatus = 'READY'
+
+      return HttpResponse.json(existing)
+    }
+
+    const chat: Chat = {
+      chatId: crypto.randomUUID(),
+
+      matchId: match.matchId,
+
+      participant: match.participant,
+
+      createdAt: new Date().toISOString(),
+
+      lastMessage: null,
+
+      unreadCount: 0,
+
+      readOnly: false,
+    }
+
+    mockChats.set(chat.chatId, chat)
+
+    mockMessages.set(chat.chatId, [])
+
+    match.chatId = chat.chatId
+    match.chatStatus = 'READY'
+
+    return HttpResponse.json(chat, {
+      status: 201,
+    })
   }),
 ]
