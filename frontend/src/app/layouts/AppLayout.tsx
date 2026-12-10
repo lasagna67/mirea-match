@@ -11,8 +11,11 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
-      <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+    <div className="flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-background md:flex-row">
+      <main
+        id="main-content"
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain"
+      >
         <Outlet />
       </main>
 
