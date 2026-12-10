@@ -19,6 +19,10 @@ type errorField struct {
 	Code  string `json:"code"`
 }
 
+type errorEnvelope struct {
+	Error apiError `json:"error"`
+}
+
 type errorResponse struct {
 	status  int
 	code    string
@@ -37,16 +41,23 @@ var (
 )
 
 func JSON(w http.ResponseWriter, status int, body any) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		status = serviceUnavailable.status
+		data, _ = json.Marshal(serviceUnavailable.body(w.Header().Get("X-Request-ID"), nil))
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	_, _ = w.Write(append(data, '\n'))
 }
 
 func (e errorResponse) write(w http.ResponseWriter, r *http.Request, fields []errorField) {
-	JSON(w, e.status, struct {
-		Error apiError `json:"error"`
-	}{Error: apiError{Code: e.code, Message: e.message, RequestID: requestid.FromContext(r.Context()), Fields: fields}})
+	JSON(w, e.status, e.body(requestid.FromContext(r.Context()), fields))
+}
+
+func (e errorResponse) body(requestID string, fields []errorField) errorEnvelope {
+	return errorEnvelope{Error: apiError{Code: e.code, Message: e.message, RequestID: requestID, Fields: fields}}
 }
 
 func BadRequest(w http.ResponseWriter, r *http.Request, message string) {

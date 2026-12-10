@@ -45,6 +45,7 @@ func TestRPCError(t *testing.T) {
 		{"not found", status.Error(codes.NotFound, privateMessage), 404, 404, "NOT_FOUND", "", ""},
 		{"conflict", status.Error(codes.AlreadyExists, privateMessage), 409, 409, "CONFLICT", "", ""},
 		{"invalid fields", validation.Err(), 422, 422, "VALIDATION_FAILED", "", "dateFrom"},
+		{"invalid fields when only 400 is supported", validation.Err(), 400, 400, "BAD_REQUEST", "", ""},
 		{"rate limit", rateLimit.Err(), 429, 429, "RATE_LIMITED", "2", ""},
 		{"timeout", status.Error(codes.DeadlineExceeded, privateMessage), 503, 503, "SERVICE_UNAVAILABLE", "", ""},
 		{"unavailable", status.Error(codes.Unavailable, privateMessage), 503, 503, "SERVICE_UNAVAILABLE", "", ""},
@@ -80,5 +81,22 @@ func TestRPCError(t *testing.T) {
 				t.Fatalf("unexpected validation fields: %s", res.Body)
 			}
 		})
+	}
+}
+
+func TestJSONEncodingFailure(t *testing.T) {
+	route := requestid.Assign(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		JSON(w, http.StatusOK, time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC))
+	}))
+	resp := httptest.NewRecorder()
+	route.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/api/v1/chats", nil))
+
+	var body errorEnvelope
+	if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Code != 503 || body.Error.Code != "SERVICE_UNAVAILABLE" ||
+		body.Error.RequestID == "" || body.Error.RequestID != resp.Header().Get("X-Request-ID") {
+		t.Fatalf("unexpected response: %d %s", resp.Code, resp.Body)
 	}
 }

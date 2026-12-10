@@ -23,12 +23,12 @@ type AvatarUpload struct {
 }
 
 func (h Handler) uploadAvatar(w http.ResponseWriter, r *http.Request) {
-	if h.Backend == nil {
-		httpresponse.Unavailable(w, r)
-		return
-	}
 	avatar, ok := readAvatar(w, r)
 	if !ok {
+		return
+	}
+	if h.Backend == nil {
+		httpresponse.Unavailable(w, r)
 		return
 	}
 	avatarURL, err := h.Backend.UploadAvatar(r.Context(), middleware.UserID(r.Context()), avatar)
