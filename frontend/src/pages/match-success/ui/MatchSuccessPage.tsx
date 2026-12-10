@@ -18,6 +18,8 @@ import { Avatar } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import { PageHeader } from '@/shared/ui/page-header'
 
+import { StartChatButton } from '@/features/start-chat'
+
 export function MatchSuccessPage() {
   const navigate = useNavigate()
 
@@ -129,18 +131,7 @@ export function MatchSuccessPage() {
               </div>
             </motion.section>
 
-            <Button
-              size="lg"
-              disabled={match.chatStatus !== 'READY'}
-              className="w-full"
-              onClick={() => {
-                if (match.chatId) {
-                  navigate(`/chats/${match.chatId}`)
-                }
-              }}
-            >
-              {match.chatStatus === 'READY' ? 'Написать сообщение' : 'Чат ещё не создан'}
-            </Button>
+            <StartChatButton role={role ?? ''} match={match} />
           </>
         )}
 

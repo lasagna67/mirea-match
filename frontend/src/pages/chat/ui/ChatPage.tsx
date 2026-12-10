@@ -1,7 +1,115 @@
-export function ChatPage() {
+import { useQuery } from '@tanstack/react-query'
+
+import { Navigate, useNavigate, useParams } from 'react-router'
+
+import { chatQueries } from '@/entities/chat'
+
+import { useDemoSessionStore } from '@/entities/session'
+
+import { ChatList } from '@/widgets/chat-list'
+import { ChatThread } from '@/widgets/chat-thread'
+
+import { Avatar } from '@/shared/ui/avatar'
+import { Button } from '@/shared/ui/button'
+import { PageHeader } from '@/shared/ui/page-header'
+
+type ChatContentProps = {
+  role: 'student' | 'teacher'
+  chatId: string
+}
+
+function ChatContent({ role, chatId }: ChatContentProps) {
+  const navigate = useNavigate()
+
+  const chat = useQuery(chatQueries.detail(role, chatId))
+
+  function goBack() {
+    navigate('/chats', {
+      replace: true,
+    })
+  }
+
   return (
-    <section className="p-4">
-      <h1 className="text-xl font-bold">Переписка</h1>
+    <section className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background md:grid md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+      {/* Desktop chat list */}
+      <aside className="hidden min-h-0 flex-col border-r border-border md:flex">
+        <PageHeader title="Сообщения" onBack={goBack} className="border-b border-border" />
+
+        <div className="min-h-0 flex-1">
+          <ChatList role={role} activeChatId={chatId} />
+        </div>
+      </aside>
+
+      {/* Current conversation */}
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <PageHeader
+          onBack={goBack}
+          className="border-b border-border"
+          title={
+            chat.data ? (
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar
+                  name={chat.data.participant.displayName}
+                  src={chat.data.participant.avatarUrl ?? undefined}
+                  size="md"
+                />
+
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-extrabold">
+                    {chat.data.participant.displayName}
+                  </span>
+
+                  <span className="block text-xs font-normal text-muted">Личный диалог</span>
+                </span>
+              </span>
+            ) : (
+              'Диалог'
+            )
+          }
+        />
+
+        {chat.isPending ? (
+          <div
+            role="status"
+            aria-label="Загрузка диалога"
+            className="flex flex-1 flex-col gap-4 bg-surface p-4"
+          >
+            <div className="h-16 w-3/4 animate-pulse rounded-2xl bg-tag" />
+
+            <div className="ml-auto h-12 w-2/3 animate-pulse rounded-2xl bg-tag" />
+          </div>
+        ) : chat.isError && !chat.data ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+            <h2 className="font-extrabold">Диалог недоступен</h2>
+
+            <p className="text-sm text-error">{chat.error.message}</p>
+
+            <Button onClick={() => void chat.refetch()}>Повторить</Button>
+
+            <Button variant="secondary" onClick={goBack}>
+              К сообщениям
+            </Button>
+          </div>
+        ) : chat.data ? (
+          <ChatThread key={chatId} role={role} chat={chat.data} />
+        ) : null}
+      </main>
     </section>
   )
+}
+
+export function ChatPage() {
+  const { chatId = '' } = useParams()
+
+  const role = useDemoSessionStore((state) => state.role)
+
+  if (role !== 'student' && role !== 'teacher') {
+    return <Navigate to="/events" replace />
+  }
+
+  if (!chatId) {
+    return <Navigate to="/chats" replace />
+  }
+
+  return <ChatContent key={chatId} role={role} chatId={chatId} />
 }
