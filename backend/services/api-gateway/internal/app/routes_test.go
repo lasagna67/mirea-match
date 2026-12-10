@@ -1,0 +1,164 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
+)
+
+func TestAPIGroup(t *testing.T) {
+	api := http.NewServeMux()
+	for _, path := range []string{
+		"/api/v1/auth/login",
+		"/api/v1/auth/refresh",
+		"/api/v1/auth/logout",
+	} {
+		api.HandleFunc("POST "+path, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	api.HandleFunc("GET /api/v1/events", func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("protected handler ran without a session")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	api.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	group := apiGroup(api, nil)
+
+	tests := []struct {
+		method, path string
+		status       int
+		code         string
+		allow        string
+	}{
+		{"POST", "/api/v1/auth/login", 204, "", ""},
+		{"POST", "/api/v1/auth/refresh", 204, "", ""},
+		{"POST", "/api/v1/auth/logout", 204, "", ""},
+		{"GET", "/api/v1/me", 204, "", ""},
+		{"GET", "/api/v1/events", 401, "UNAUTHENTICATED", ""},
+		{"GET", "/api/v1/unknown", 404, "NOT_FOUND", ""},
+		{"PUT", "/api/v1/events", 405, "METHOD_NOT_ALLOWED", "GET, HEAD"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			resp := httptest.NewRecorder()
+			group.ServeHTTP(resp, httptest.NewRequest(tt.method, tt.path, nil))
+			if resp.Code != tt.status || resp.Header().Get("Allow") != tt.allow {
+				t.Fatalf("status = %d, Allow = %q, want %d and %q", resp.Code, resp.Header().Get("Allow"), tt.status, tt.allow)
+			}
+			if tt.code != "" && (resp.Header().Get("Content-Type") != "application/json" || !strings.Contains(resp.Body.String(), tt.code)) {
+				t.Fatalf("expected JSON error %s, got %s", tt.code, resp.Body)
+			}
+		})
+	}
+}
+
+func TestProtectedRouteWhenAuthIsNotConfigured(t *testing.T) {
+	app := newTestApp(t, "127.0.0.1", "0")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil)
+	req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "unverified"})
+	resp := httptest.NewRecorder()
+
+	app.infra.server.Mux().ServeHTTP(resp, req)
+
+	if resp.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503, response = %s", resp.Code, resp.Body)
+	}
+}
+
+func TestReadiness(t *testing.T) {
+	tests := []struct {
+		name string
+		deps routeDependencies
+		want int
+	}{
+		{name: "unconfigured", want: http.StatusServiceUnavailable},
+		{
+			name: "unavailable dependency",
+			deps: readyDependencies(func(context.Context) error { return errors.New("event unavailable") }),
+			want: http.StatusServiceUnavailable,
+		},
+		{
+			name: "ready",
+			deps: readyDependencies(func(ctx context.Context) error {
+				if _, ok := ctx.Deadline(); !ok {
+					return errors.New("probe context has no deadline")
+				}
+				return nil
+			}),
+			want: http.StatusOK,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mux := http.NewServeMux()
+			registerRoutes(mux, tt.deps)
+			resp := httptest.NewRecorder()
+			mux.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, "/ready", nil))
+			if resp.Code != tt.want {
+				t.Fatalf("status = %d, want %d, response = %s", resp.Code, tt.want, resp.Body)
+			}
+		})
+	}
+}
+
+func TestProfileRouteProtection(t *testing.T) {
+	mux := http.NewServeMux()
+	registerRoutes(mux, routeDependencies{
+		verifySession: func(context.Context, string) (middleware.Session, error) {
+			return middleware.Session{UserID: "user", CSRFToken: "expected-csrf-token"}, nil
+		},
+	})
+	tests := []struct {
+		method, path string
+		session      bool
+		status       int
+	}{
+		{http.MethodGet, "/api/v1/me/profile", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/profiles/692eb923-518b-4b6a-9c44-71ac6727497e", false, http.StatusUnauthorized},
+		{http.MethodPut, "/api/v1/me/profile", true, http.StatusForbidden},
+		{http.MethodPatch, "/api/v1/me/profile", true, http.StatusForbidden},
+		{http.MethodPatch, "/api/v1/me/profile/privacy", true, http.StatusForbidden},
+		{http.MethodPut, "/api/v1/me/profile/avatar", true, http.StatusForbidden},
+		{http.MethodDelete, "/api/v1/me/profile/avatar", true, http.StatusForbidden},
+		{http.MethodPost, "/api/v1/tags", true, http.StatusForbidden},
+		{http.MethodPost, "/api/v1/goals", true, http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			req := httptest.NewRequest(tt.method, tt.path, nil)
+			if tt.session {
+				req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "access"})
+			}
+			resp := httptest.NewRecorder()
+			mux.ServeHTTP(resp, req)
+			if resp.Code != tt.status {
+				t.Fatalf("status = %d, want %d, response = %s", resp.Code, tt.status, resp.Body)
+			}
+		})
+	}
+}
+
+// These assembly tests require Profile to be configured, but never invoke it.
+type unusedProfileBackend struct{ profile.Backend }
+
+func readyDependencies(check func(context.Context) error) routeDependencies {
+	return routeDependencies{
+		verifySession: func(context.Context, string) (middleware.Session, error) {
+			return middleware.Session{UserID: "user"}, nil
+		},
+		profiles: profile.Handler{Backend: unusedProfileBackend{}},
+		events: event.ListHandler{
+			ListEvents: func(context.Context, event.ListQuery) (event.Page, error) { return event.Page{}, nil },
+		},
+		checkReady: check,
+	}
+}

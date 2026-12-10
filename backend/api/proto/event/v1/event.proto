@@ -3,3 +3,58 @@ syntax = "proto3";
 package event.v1;
 
 option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/event/v1;eventv1";
+
+service EventService {
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+}
+
+enum EventRelation {
+  EVENT_RELATION_UNSPECIFIED = 0;
+  EVENT_RELATION_CREATED = 1;
+  EVENT_RELATION_JOINED = 2;
+}
+
+message ListEventsRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+  EventRelation relation = 2;
+  repeated string tag_ids = 3;
+  // Calendar dates in YYYY-MM-DD. The lower bound is inclusive and the upper bound exclusive.
+  string date_from = 4;
+  string date_to = 5;
+  string cursor = 6;
+  int32 limit = 7;
+}
+
+message ListEventsResponse {
+  repeated EventCard items = 1;
+  optional string next_cursor = 2;
+}
+
+message EventCard {
+  string event_id = 1;
+  string title = 2;
+  string summary = 3;
+  // Calendar date in YYYY-MM-DD (Europe/Moscow).
+  string date = 4;
+  UserPreview organizer = 5;
+  int32 member_count = 6;
+  repeated UserPreview member_previews = 7;
+  bool joined = 8;
+  repeated EventTag tags = 9;
+}
+
+message UserPreview {
+  string user_id = 1;
+  string display_name = 2;
+  optional string avatar_url = 3;
+  optional bool university_verified = 4;
+}
+
+message EventTag {
+  string id = 1;
+  string title = 2;
+  string scope = 3;
+  optional string event_id = 4;
+  optional string origin = 5;
+}

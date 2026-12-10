@@ -1,0 +1,4392 @@
+# Matcher REST API — единый HTTP-контракт API Gateway
+openapi: 3.1.0
+info:
+  title: Matcher REST API
+  version: 0.3.0-draft
+  description: 'Единый публичный HTTP-контракт Matcher для API Gateway и веб-клиента. Префикс /api/v1; внутренние
+    RPC описываются в Protobuf. x-status — статус согласования операции; x-db — связь с ERD и необходимые доработки;
+    x-decisions — принятые и открытые решения. Наличие операции в контракте не означает, что она уже реализована.
+    Примеры DTO иллюстративные.'
+servers:
+- url: /api/v1
+  description: Gateway Matcher на том же origin, что и веб-клиент.
+externalDocs:
+  description: Архитектура Matcher и варианты для обсуждения в Figma
+  url: https://www.figma.com/design/jAbn2KOPUBAziymg60UouW/Untitled?node-id=2022-111
+tags:
+- name: Auth
+  description: Вход, выход, обновление сессии, текущий аккаунт.
+- name: Profile
+  description: Анкеты, справочники, фотография и приватность.
+- name: Match
+  description: Выдача, свайпы, заявки и взаимные мэтчи.
+- name: Chat
+  description: Личные диалоги, история и отправка сообщений.
+- name: Event
+  description: Мероприятия, публикуемые администраторами, и участие студентов.
+- name: Notification
+  description: Лента уведомлений и настройки категорий.
+- name: Moderation
+  description: Жалобы на пользователей и действия администратора.
+security:
+- sessionCookie: []
+x-decisions:
+  catalog-scope:
+    status: open
+    variants:
+    - Общие пользовательские теги и цели
+    - Справочники в области конкретного события
+    - Оба режима
+    question: Кто создаёт событийные значения и как обрабатываются дубликаты?
+  avatar-upload:
+    status: open
+    proposal: Начать с multipart PUT.
+    variants:
+    - Multipart через API
+    - Временная ссылка прямой загрузки с подтверждением
+  discovery-modes:
+    status: open
+    proposal: Режимы как редактируемые пресеты фильтров. Подтверждённые мэтчи всегда исключаются.
+    variants:
+    - Пресеты
+    - Ранжирование по совпадениям
+    - Поиск вокруг конкретного мероприятия
+  incoming-likes:
+    status: open
+    variants:
+    - Видимые входящие. Принять встречным LIKE, отклонить встречным DISLIKE.
+    - Видимые входящие. При отклонении скрыть заявку, сохранив исходный LIKE.
+    - Взаимные мэтчи без видимых входящих лайков.
+  swipe-policy:
+    status: open
+    proposal: Один свайп на направленную пару во всех режимах.
+    variants:
+    - Пропуск навсегда
+    - Возврат после срока
+    - Явное восстановление подборки
+  match-cancellation:
+    status: open
+    variants:
+    - Отложить отмену
+    - Отмена с сохранением истории и запретом отправки
+    question: Может ли пара повторно мэтчиться и какой чат использовать после этого?
+  chat-delivery:
+    status: open
+    proposal: REST с коротким опросом открытого диалога доступен через after.
+    variants:
+    - Опрос REST
+    - SSE для входящих обновлений
+    - WebSocket для двусторонних событий
+  chat-read-receipts:
+    status: open
+    variants:
+    - Отложить для демо
+    - Хранить монотонный cursor прочтения по участнику
+  event-admin-access:
+    status: agreed
+    fixed: Событие создаёт администратор из auth_db.admins. Редактирование доступно администратору, создавшему событие.
+  event-lifecycle:
+    status: agreed
+    fixed: >-
+      Событие публикуется сразу и содержит только календарную дату начала (date).
+      Оно доступно до конца этой даты по Europe/Moscow. С начала следующего дня событие отсутствует в выдаче,
+      а маршруты по его ID отвечают 404, даже если фоновое удаление записи и её участников ещё не завершилось.
+  event-list-range:
+    status: agreed
+    fixed: >-
+      dateFrom включается, dateTo исключается. При передаче обеих границ dateFrom должен быть раньше dateTo.
+      Выдача отсортирована по (date, eventId) по возрастанию. Курсор используется с теми же фильтрами.
+  event-tags:
+    status: open
+    question: Выделять ли теги мероприятия отдельной связью Event и где брать их справочник?
+  privacy-policy:
+    status: open
+    variants:
+    - Скрытие из выдачи
+    - Полная анкета после мэтча
+    - Пауза выдачи и новых заявок
+    proposal: Минимум для MVP — скрытие из поиска и независимая видимость учебной группы.
+  notification-types:
+    status: open
+    variants:
+    - Лента в приложении
+    - Лента и push
+    - Лента и почта
+    question: Определить категории, политику по умолчанию и аудиторию уведомлений о событиях.
+  moderation-workflow:
+    status: open
+    fixed: Жалоба на пользователя и разбор администратором.
+    question: Согласовать причины и допустимые переходы между статусами.
+  auth-session:
+    status: proposed
+    proposal: Вход по email/password существующего аккаунта users или admins; регистрация вне публичного API. Краткоживущий
+      access в HttpOnly matcher_session и отдельный ротируемый refresh в HttpOnly matcher_refresh. В ERD нет хранилища
+      сессий и refresh-токенов. Предложены Redis или миграция Auth. Роль ADMIN определяется по записи в auth_db.admins.
+      Интеграция СДО не входит в эту ревизию.
+  chat-creation:
+    status: proposed
+    proposal: POST /chats принимает matchId. Chat получает пару участников из Match по gRPC, проверяет CONFIRMED
+      и принадлежность вызывающего. Один чат на неупорядоченную пару; повтор возвращает существующий чат. Автосоздание
+      при мэтче сохраняется, оба пути используют одну EnsureChat; для гарантированных повторов автоматического создания
+      нужен outbox.
+  event-member-chat:
+    status: proposed
+    proposal: >-
+      Администратор, создавший активное мероприятие, может открыть личный чат со студентом,
+      который вступил в него. Event проверяет авторство и участие. Chat переиспользует один диалог на пару.
+      Основание доступа хранится в Chat, поэтому удаление мероприятия не удаляет уже открытый диалог.
+    question: Какой тип администратора будет иметь право открыть диалог с участником?
+x-internal-boundaries:
+  data: Каждый сервис владеет своей БД. Ссылки между БД — UUID без межбазовых FK. Внутренние запросы — gRPC.
+  identity: Gateway передаёт userId и роли в доверенном контексте. Владелец ресурса проверяет роль, владение и участие.
+  matching: Match фиксирует взаимный мэтч. Автоматический путь и POST /chats используют Chat.EnsureChat(user_one_id,
+    user_two_id), с каноническим порядком UUID и уникальной парой. Chat возвращает chat_id; Match получает chatId
+    по паре через gRPC, без межбазовых FK. Для гарантированной автоматической доставки нужен outbox/worker, которого
+    нет в ERD; повтор POST /chats восстанавливает создание.
+paths:
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Войти по email и паролю
+      description: Проверяет существующую учётную запись в users/admins. Не создаёт пользователя. Ошибка входа одинакова
+        для неверного email и пароля. Для совпадения email между таблицами требуется единая политика уникальности.
+        Проверяет Origin.
+      x-status: proposed
+      x-decisions:
+      - auth-session
+      security: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        description: Точный origin веб-клиента из allowlist; проверяется сервером для защиты login/refresh/logout
+          от CSRF.
+        schema:
+          type: string
+          format: uri
+        example: https://matcher.example.org
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: anna@example.org
+              password: example-password
+      responses:
+        '200':
+          description: Вход выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                account:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  email: anna@example.org
+                  roles:
+                  - STUDENT
+                  profileState: COMPLETE
+                csrfToken: demo-csrf-token
+                accessExpiresIn: 900
+          headers:
+            Set-Cookie:
+              description: 'Два отдельных заголовка Set-Cookie: matcher_session (access, Path=/api/v1) и matcher_refresh
+                (refresh, Path=/api/v1/auth); HttpOnly, Secure, SameSite=Lax. Не объединять заголовки через запятую.'
+              schema:
+                type: string
+            Cache-Control:
+              description: Не кешировать приватный ответ.
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - auth_db.users
+        - auth_db.admins
+        status: partial
+        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
+          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      operationId: logout
+      summary: Выйти из аккаунта
+      description: Завершает текущую сессию и отзывает refresh; доступен также с действующим refresh при истёкшем
+        access. Проверяет Origin и очищает обе cookie с исходными Path. Без JSON body.
+      x-status: proposed
+      x-decisions:
+      - auth-session
+      security:
+      - sessionCookie: []
+      - refreshCookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        description: Точный origin веб-клиента из allowlist; проверяется сервером для защиты login/refresh/logout
+          от CSRF.
+        schema:
+          type: string
+          format: uri
+        example: https://matcher.example.org
+      responses:
+        '204':
+          description: Сессия завершена.
+          headers:
+            Set-Cookie:
+              description: Два отдельных Set-Cookie с Max-Age=0 для matcher_session и matcher_refresh.
+              schema:
+                type: string
+            Cache-Control:
+              description: Не кешировать приватный ответ.
+              schema:
+                type: string
+                const: no-store
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - auth_db.users
+        - auth_db.admins
+        status: requires-extension
+        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
+          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      operationId: refresh
+      summary: Обновить access-сессию
+      description: Принимает matcher_refresh из HttpOnly cookie, без JSON body. Старый access может быть просрочен.
+        Проверяет Origin, атомарно ротирует refresh, возвращает новый CSRF-токен и срок access. Повтор старого refresh
+        отклоняется; клиент сериализует refresh-запросы.
+      x-status: proposed
+      x-decisions:
+      - auth-session
+      security:
+      - refreshCookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        description: Точный origin веб-клиента из allowlist; проверяется сервером для защиты login/refresh/logout
+          от CSRF.
+        schema:
+          type: string
+          format: uri
+        example: https://matcher.example.org
+      responses:
+        '200':
+          description: Сессия обновлена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+              example:
+                account:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  email: anna@example.org
+                  roles:
+                  - STUDENT
+                  profileState: COMPLETE
+                csrfToken: demo-csrf-token
+                accessExpiresIn: 900
+          headers:
+            Set-Cookie:
+              description: 'Два отдельных заголовка Set-Cookie: matcher_session (access, Path=/api/v1) и matcher_refresh
+                (refresh, Path=/api/v1/auth); HttpOnly, Secure, SameSite=Lax. Не объединять заголовки через запятую.'
+              schema:
+                type: string
+            Cache-Control:
+              description: Не кешировать приватный ответ.
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - auth_db.users
+        - auth_db.admins
+        status: requires-extension
+        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
+          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+  /me:
+    get:
+      tags:
+      - Auth
+      operationId: getCurrentAccount
+      summary: Получить текущий аккаунт
+      description: Возвращает только собственный аккаунт, состояние анкеты и CSRF текущей access-сессии.
+      x-status: agreed
+      responses:
+        '200':
+          description: Текущий аккаунт.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+              example:
+                account:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  email: anna@example.org
+                  roles:
+                  - STUDENT
+                  profileState: COMPLETE
+                csrfToken: demo-csrf-token
+                accessExpiresIn: 900
+          headers:
+            Cache-Control:
+              description: Не кешировать приватный ответ.
+              schema:
+                type: string
+                const: no-store
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - auth_db.users
+        - auth_db.admins
+        status: partial
+        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
+          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+  /me/profile:
+    get:
+      tags:
+      - Profile
+      operationId: getOwnProfile
+      summary: Получить свою анкету
+      description: Если анкета ещё не заполнена, API возвращает состояние INCOMPLETE и доступные предзаполненные
+        поля.
+      x-status: agreed
+      responses:
+        '200':
+          description: Анкета или состояние заполнения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfile'
+              example:
+                userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                firstName: Анна
+                lastName: Петрова
+                institute: ИИТ
+                course: 2
+                academicGroup: ИКБО-10-25
+                bio: Собираю команду на хакатон.
+                tagIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                goalIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                interestedEventIds:
+                - 692eb923-518b-4b6a-9c44-71ac6727497e
+                state: COMPLETE
+                avatarUrl: null
+                privacy:
+                  discoveryEnabled: true
+                  showAcademicGroup: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        - profile_db.profile_tags
+        - profile_db.profile_goals
+        - profile_db.custom_tags
+        status: partial
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+          по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
+          требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
+          не SQL NOT NULL.
+    put:
+      tags:
+      - Profile
+      operationId: replaceOwnProfile
+      summary: Заполнить или заменить свою анкету
+      description: Передаёт полную форму. Если университет управляет полем, API допускает только значение из университетского
+        источника. Пропущенные необязательные поля очищаются. Массивы содержат ID из справочников.
+      x-status: proposed
+      x-decisions:
+      - catalog-scope
+      - auth-session
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileReplace'
+            example:
+              firstName: Анна
+              lastName: Петрова
+              institute: ИИТ
+              course: 2
+              academicGroup: ИКБО-10-25
+              bio: Собираю команду на хакатон.
+              tagIds:
+              - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+              goalIds:
+              - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+              interestedEventIds:
+              - 692eb923-518b-4b6a-9c44-71ac6727497e
+      responses:
+        '200':
+          description: Анкета обновлена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfile'
+              example:
+                userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                firstName: Анна
+                lastName: Петрова
+                institute: ИИТ
+                course: 2
+                academicGroup: ИКБО-10-25
+                bio: Собираю команду на хакатон.
+                tagIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                goalIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                interestedEventIds:
+                - 692eb923-518b-4b6a-9c44-71ac6727497e
+                state: COMPLETE
+                avatarUrl: null
+                privacy:
+                  discoveryEnabled: true
+                  showAcademicGroup: false
+        '201':
+          description: Анкета создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfile'
+              example:
+                userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                firstName: Анна
+                lastName: Петрова
+                institute: ИИТ
+                course: 2
+                academicGroup: ИКБО-10-25
+                bio: Собираю команду на хакатон.
+                tagIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                goalIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                interestedEventIds:
+                - 692eb923-518b-4b6a-9c44-71ac6727497e
+                state: COMPLETE
+                avatarUrl: null
+                privacy:
+                  discoveryEnabled: true
+                  showAcademicGroup: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        - profile_db.profile_tags
+        - profile_db.profile_goals
+        - profile_db.custom_tags
+        status: partial
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+          по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
+          требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
+          не SQL NOT NULL.
+    patch:
+      tags:
+      - Profile
+      operationId: updateOwnProfile
+      summary: Обновить поля своей анкеты
+      description: Неуказанные поля сохраняются. Переданный массив заменяет список целиком, пустой массив очищает
+        список. Поля, управляемые университетом, изменяются через подтверждённый источник.
+      x-status: proposed
+      x-decisions:
+      - catalog-scope
+      - auth-session
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePatch'
+            example:
+              bio: Ищу команду на хакатон
+              tagIds:
+              - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+      responses:
+        '200':
+          description: Обновлённая анкета.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnProfile'
+              example:
+                userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                firstName: Анна
+                lastName: Петрова
+                institute: ИИТ
+                course: 2
+                academicGroup: ИКБО-10-25
+                bio: Собираю команду на хакатон.
+                tagIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                goalIds:
+                - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                interestedEventIds:
+                - 692eb923-518b-4b6a-9c44-71ac6727497e
+                state: COMPLETE
+                avatarUrl: null
+                privacy:
+                  discoveryEnabled: true
+                  showAcademicGroup: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        - profile_db.profile_tags
+        - profile_db.profile_goals
+        - profile_db.custom_tags
+        status: partial
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+          по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
+          требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
+          не SQL NOT NULL.
+  /profiles/{userId}:
+    get:
+      tags:
+      - Profile
+      operationId: getPublicProfile
+      summary: Получить публичную анкету
+      description: Profile применяет утверждённые правила видимости и выдаёт только разрешённые поля. Почта и идентификатор
+        СДО не входят в публичное представление.
+      x-status: proposed
+      x-decisions:
+      - privacy-policy
+      parameters:
+      - name: userId
+        in: path
+        description: UUID владельца анкеты.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: d48b72dd-f191-4d2a-abb8-13213955e996
+      responses:
+        '200':
+          description: Публичная проекция анкеты.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfile'
+              example:
+                userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                displayName: Анна Петрова
+                avatarUrl: null
+                institute: ИИТ
+                course: 2
+                bio: Собираю команду на хакатон.
+                tags:
+                - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                  title: Go
+                  scope: GLOBAL
+                goals:
+                - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                  title: Ищу команду
+                  scope: GLOBAL
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        - profile_db.profile_tags
+        - profile_db.profile_goals
+        - profile_db.custom_tags
+        status: partial
+        notes: Публичная проекция; displayName из first_name/last_name. Политика приватности и universityVerified
+          не хранятся в ERD.
+  /me/profile/privacy:
+    patch:
+      tags:
+      - Profile
+      operationId: updateProfilePrivacy
+      summary: Настроить видимость
+      description: Отключение группы применяется ко всем публичным представлениям. profileAccess и discoveryPaused
+        включаются по результату обсуждения политики.
+      x-status: proposed
+      x-decisions:
+      - privacy-policy
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfilePrivacyPatch'
+            example:
+              showAcademicGroup: false
+      responses:
+        '200':
+          description: Текущая конфигурация приватности.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilePrivacy'
+              example:
+                discoveryEnabled: true
+                showAcademicGroup: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        status: requires-extension
+        notes: Нет полей discovery_enabled, show_academic_group, profile_access, discovery_paused; добавить поля
+          или отдельную таблицу настроек.
+  /me/profile/avatar:
+    put:
+      tags:
+      - Profile
+      operationId: uploadProfileAvatar
+      summary: Загрузить фотографию анкеты
+      description: Базовый вариант — multipart. В прототипе принимаются JPEG, PNG и WebP размером до 10 МБ. Сервер
+        проверяет содержимое файла. При прямой загрузке в объектное хранилище потребуется отдельный двухшаговый
+        поток.
+      x-status: proposed
+      x-decisions:
+      - avatar-upload
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Бинарное содержимое JPEG, PNG или WebP, до 10 МБ.
+              required:
+              - file
+              additionalProperties: false
+            example:
+              file: <binary image data>
+      responses:
+        '200':
+          description: Фотография сохранена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarUploaded'
+              example:
+                avatarUrl: /media/avatars/example.webp
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        status: compatible
+        notes: s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет s3_link.
+    delete:
+      tags:
+      - Profile
+      operationId: removeProfileAvatar
+      summary: Убрать фотографию анкеты
+      x-status: proposed
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '204':
+          description: У анкеты нет фотографии.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.profiles
+        status: compatible
+        notes: s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет s3_link.
+  /tags:
+    get:
+      tags:
+      - Profile
+      operationId: listTags
+      summary: Получить теги для анкеты и поиска
+      description: eventId включает значения, доступные в контексте мероприятия. Точный состав общего и событийного
+        справочников согласовывается с командой.
+      x-status: proposed
+      x-decisions:
+      - catalog-scope
+      parameters:
+      - name: q
+        in: query
+        description: Поиск по названию.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+        example: Go
+      - name: eventId
+        in: query
+        description: Необязательный UUID события.
+        schema:
+          $ref: '#/components/schemas/Id'
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница справочника.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTermPage'
+              example:
+                items:
+                - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                  title: Go
+                  scope: GLOBAL
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.tags
+        status: partial
+        notes: id/title поддерживаются. GLOBAL вычисляется; EVENT scope/eventId и origin требуют расширения справочников;
+          custom_tags не является справочником событийных тегов. Нормализация и уникальность title должны быть закреплены.
+    post:
+      tags:
+      - Profile
+      operationId: createTag
+      summary: Добавить пользовательское значение в справочник «теги»
+      description: Тот же нормализованный заголовок в той же области возвращает существующий ID. Право создавать
+        значения в области события и окончательная политика нормализации остаются предметом решения.
+      x-status: proposed
+      x-decisions:
+      - catalog-scope
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogTermCreate'
+            example:
+              title: Go
+              scope: GLOBAL
+      responses:
+        '200':
+          description: Переиспользовано существующее значение.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTerm'
+              example:
+                id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                title: Go
+                scope: GLOBAL
+        '201':
+          description: Создано значение с новым ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTerm'
+              example:
+                id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                title: Go
+                scope: GLOBAL
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.tags
+        status: partial
+        notes: id/title поддерживаются. GLOBAL вычисляется; EVENT scope/eventId и origin требуют расширения справочников;
+          custom_tags не является справочником событийных тегов. Нормализация и уникальность title должны быть закреплены.
+  /goals:
+    get:
+      tags:
+      - Profile
+      operationId: listGoals
+      summary: Получить цели для анкеты и поиска
+      description: eventId включает значения, доступные в контексте мероприятия. Точный состав общего и событийного
+        справочников согласовывается с командой.
+      x-status: proposed
+      x-decisions:
+      - catalog-scope
+      parameters:
+      - name: q
+        in: query
+        description: Поиск по названию.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+        example: Команда
+      - name: eventId
+        in: query
+        description: Необязательный UUID события.
+        schema:
+          $ref: '#/components/schemas/Id'
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница справочника.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTermPage'
+              example:
+                items:
+                - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                  title: Ищу команду
+                  scope: GLOBAL
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.goals
+        status: partial
+        notes: id/title поддерживаются. GLOBAL вычисляется; EVENT scope/eventId и origin требуют расширения справочников;
+          custom_tags не является справочником событийных тегов. Нормализация и уникальность title должны быть закреплены.
+    post:
+      tags:
+      - Profile
+      operationId: createGoal
+      summary: Добавить пользовательское значение в справочник «цели»
+      description: Тот же нормализованный заголовок в той же области возвращает существующий ID. Право создавать
+        значения в области события и окончательная политика нормализации остаются предметом решения.
+      x-status: proposed
+      x-decisions:
+      - catalog-scope
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogTermCreate'
+            example:
+              title: Ищу команду
+              scope: GLOBAL
+      responses:
+        '200':
+          description: Переиспользовано существующее значение.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTerm'
+              example:
+                id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                title: Ищу команду
+                scope: GLOBAL
+        '201':
+          description: Создано значение с новым ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogTerm'
+              example:
+                id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                title: Ищу команду
+                scope: GLOBAL
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - profile_db.goals
+        status: partial
+        notes: id/title поддерживаются. GLOBAL вычисляется; EVENT scope/eventId и origin требуют расширения справочников;
+          custom_tags не является справочником событийных тегов. Нормализация и уникальность title должны быть закреплены.
+  /discovery:
+    get:
+      tags:
+      - Match
+      operationId: listDiscoveryCandidates
+      summary: Получить кандидатов для свайпов
+      description: Фильтры внутри одного поля объединяются через ИЛИ, между полями — через И. Исключаются собственная
+        анкета, недоступные анкеты и подтверждённые мэтчи во всех режимах, даже когда чат ещё создаётся. Режимы
+        могут выступать пресетами фильтров. Сортировка и повторная выдача уточняются отдельно.
+      x-status: agreed
+      x-decisions:
+      - discovery-modes
+      - swipe-policy
+      - privacy-policy
+      - catalog-scope
+      parameters:
+      - name: mode
+        in: query
+        description: Режим поиска.
+        schema:
+          $ref: '#/components/schemas/DiscoveryMode'
+        example: TEAM
+      - name: institute
+        in: query
+        description: Институты.
+        schema:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        style: form
+        explode: true
+        example:
+        - ИИТ
+      - name: course
+        in: query
+        description: Курсы.
+        schema:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 6
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        style: form
+        explode: true
+        example:
+        - 2
+        - 3
+      - name: tagId
+        in: query
+        description: Выбранные теги.
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        style: form
+        explode: true
+        example:
+        - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+      - name: goalId
+        in: query
+        description: Выбранные цели.
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        style: form
+        explode: true
+        example:
+        - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+      - name: eventId
+        in: query
+        description: Искать студентов, заинтересованных в конкретном событии.
+        schema:
+          $ref: '#/components/schemas/Id'
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Следующая порция анкет.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryPage'
+              example:
+                items:
+                - userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                  institute: ИИТ
+                  course: 2
+                  bio: Собираю команду на хакатон.
+                  tags:
+                  - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                    title: Go
+                    scope: GLOBAL
+                  goals:
+                  - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
+                    title: Ищу команду
+                    scope: GLOBAL
+                  sharedTagIds:
+                  - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.swipes
+        - match_db.matches
+        - profile_db.profiles
+        - profile_db.profile_tags
+        - profile_db.profile_goals
+        - profile_db.custom_tags
+        status: partial
+        notes: Фильтры и публичные карточки через Profile gRPC, исключение мэтчей из match_db. Приватность требует
+          расширения Profile; mode — пресет/логика приложения, не поле БД.
+  /me/swipes/{targetUserId}:
+    put:
+      tags:
+      - Match
+      operationId: applySwipe
+      summary: Сохранить свайп по анкете
+      description: Текущий пользователь берётся из сессии. Один свайп на направленную пару; повтор идентичного свайпа
+        не дублирует запись. При взаимном LIKE фиксируется один CONFIRMED мэтч на неупорядоченную пару. Запускается
+        EnsureChat; если чат ещё отсутствует, клиент может вызвать POST /chats с matchId. Правила повторного свайпа
+        согласовываются отдельно.
+      x-status: agreed
+      x-decisions:
+      - incoming-likes
+      - swipe-policy
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: targetUserId
+        in: path
+        description: UUID пользователя, чью анкету оценивают.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: d48b72dd-f191-4d2a-abb8-13213955e996
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwipeRequest'
+            example:
+              decision: LIKE
+      responses:
+        '200':
+          description: Свайп сохранён. Поле match равно null, если подтверждённого мэтча нет.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SwipeResult'
+              examples:
+                matched:
+                  summary: Взаимный лайк, чат уже есть
+                  value:
+                    targetUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    decision: LIKE
+                    match:
+                      matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                      participant:
+                        userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                        displayName: Анна Петрова
+                        avatarUrl: null
+                      status: CONFIRMED
+                      chatStatus: READY
+                      chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                      matchedAt: '2026-12-09T10:00:00Z'
+                waitingForChat:
+                  summary: Мэтч есть, чат ещё не создан
+                  value:
+                    targetUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    decision: LIKE
+                    match:
+                      matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                      participant:
+                        userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                        displayName: Анна Петрова
+                        avatarUrl: null
+                      status: CONFIRMED
+                      chatStatus: PENDING
+                      chatId: null
+                      matchedAt: '2026-12-09T10:00:00Z'
+                noMatch:
+                  summary: Односторонний лайк
+                  value:
+                    targetUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    decision: LIKE
+                    match: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.swipes
+        - match_db.matches
+        status: partial
+        notes: decision=swipes.type, targetUserId=receiver_id; sender_id из Auth. Нужны уникальность направленного
+          свайпа и канонической пары мэтча; для гарантированного автосоздания чата нужен outbox.
+  /me/incoming-likes:
+    get:
+      tags:
+      - Match
+      operationId: listIncomingLikes
+      summary: Получить входящие односторонние лайки
+      description: Вариант с открытыми заявками. Принятие — встречный LIKE через /me/swipes/{targetUserId}. Отклонение
+        реализуется встречным DISLIKE или отдельным скрытием, в зависимости от принятого решения.
+      x-status: alternative
+      x-decisions:
+      - incoming-likes
+      parameters:
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница входящих заявок.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncomingLikePage'
+              example:
+                items:
+                - sender:
+                    userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    displayName: Анна Петрова
+                    avatarUrl: null
+                  createdAt: '2026-12-09T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.swipes
+        - match_db.matches
+        status: compatible
+        notes: Входящие LIKE по receiver_id; исключить встречные решения, подтверждённые мэтчи и скрытия, если вариант
+          скрытия включён.
+  /me/incoming-likes/{fromUserId}/dismissal:
+    put:
+      tags:
+      - Match
+      operationId: dismissIncomingLike
+      summary: Скрыть входящую заявку
+      description: Вариант A2. Исходный LIKE сохраняется и может привести к мэтчу при более позднем встречном свайпе.
+        Повторное скрытие не меняет результат.
+      x-status: alternative
+      x-decisions:
+      - incoming-likes
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: fromUserId
+        in: path
+        description: Отправитель входящего лайка.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: d48b72dd-f191-4d2a-abb8-13213955e996
+      responses:
+        '204':
+          description: Заявка скрыта.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.swipes
+        status: requires-extension
+        notes: Скрытие без встречного DISLIKE и без удаления исходного LIKE требует отдельного признака/таблицы
+          dismissal.
+  /matches:
+    get:
+      tags:
+      - Match
+      operationId: listConfirmedMatches
+      summary: Получить подтверждённые мэтчи
+      x-status: agreed
+      parameters:
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница подтверждённых мэтчей.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchPage'
+              example:
+                items:
+                - matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                  participant:
+                    userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    displayName: Анна Петрова
+                    avatarUrl: null
+                  status: CONFIRMED
+                  chatStatus: READY
+                  chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                  matchedAt: '2026-12-09T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.matches
+        - chat_db.chats
+        status: compatible
+        notes: matchId=matches.id, matchedAt=created_at; participant — Profile gRPC; chatId/status — Chat gRPC по
+          паре, без прямого SQL в чужой БД.
+  /matches/{matchId}:
+    get:
+      tags:
+      - Match
+      operationId: getMatch
+      summary: Получить мэтч и состояние его чата
+      description: Только участникам пары. chatId и chatStatus вычисляются по паре через Chat gRPC. Если чата ещё
+        нет, PENDING означает отсутствие чата, а не статус мэтча; для CONFIRMED клиент может вызвать POST /chats.
+        При сбое Chat возвращается 503, а не ложный PENDING.
+      x-status: agreed
+      parameters:
+      - name: matchId
+        in: path
+        description: UUID мэтча.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 78823658-a9dd-4f75-b38a-a4309ec0116a
+      responses:
+        '200':
+          description: Текущее состояние мэтча.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+              example:
+                matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                participant:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                status: CONFIRMED
+                chatStatus: READY
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                matchedAt: '2026-12-09T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.matches
+        - chat_db.chats
+        status: compatible
+        notes: matchId=matches.id, matchedAt=created_at; participant — Profile gRPC; chatId/status — Chat gRPC по
+          паре, без прямого SQL в чужой БД.
+    patch:
+      tags:
+      - Match
+      operationId: cancelMatch
+      summary: Отменить мэтч
+      description: Включается только после решения по правилам отмены. Предлагается сохранить историю для участников
+        и закрыть отправку новых сообщений.
+      x-status: alternative
+      x-decisions:
+      - match-cancellation
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: matchId
+        in: path
+        description: UUID мэтча.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 78823658-a9dd-4f75-b38a-a4309ec0116a
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelMatchRequest'
+            example:
+              status: CANCELED
+      responses:
+        '200':
+          description: Текущее состояние отменённого мэтча.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+              example:
+                matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                participant:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                status: CANCELED
+                chatStatus: READY
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                matchedAt: '2026-12-09T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - match_db.matches
+        status: compatible
+        notes: CANCELED поддержан; блокировка отправки проверяется через Match gRPC. Правило повторного мэтча ещё
+          открыто.
+  /chats:
+    get:
+      tags:
+      - Chat
+      operationId: listChats
+      summary: Получить список личных диалогов
+      description: >-
+        Список личных чатов текущего пользователя, включая диалоги после мэтча и диалоги с участниками
+        мероприятий. lastMessage может быть null. Поиск по имени требует Profile gRPC.
+      x-status: agreed
+      parameters:
+      - name: q
+        in: query
+        description: Поиск по имени собеседника.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+        example: Анна
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница личных диалогов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPage'
+              example:
+                items:
+                - chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                  matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                  participant:
+                    userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    displayName: Анна Петрова
+                    avatarUrl: null
+                  createdAt: '2026-12-09T10:00:00Z'
+                  lastMessage: null
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - chat_db.chats
+        - chat_db.messages
+        - match_db.matches
+        status: partial
+        notes: Мэтч определяется через Match gRPC. Для диалогов с участниками нужно хранить основание доступа
+          в Chat. Для одного чата на пару нужен уникальный индекс канонической пары.
+    post:
+      tags:
+      - Chat
+      operationId: createChat
+      summary: Создать личный чат после мэтча
+      description: Текущий userId берётся из сессии. Match по matchId возвращает CONFIRMED и пару участников; постороннему
+        доступ запрещён (404). CANCELED даёт 409. Chat.EnsureChat создаёт один чат на каноническую пару UUID. Если
+        автоматическое создание уже произошло, возвращает существующий чат (200), иначе 201. При повторном мэтче
+        предлагается использовать прежний чат; правило требует согласования.
+      x-status: proposed
+      x-decisions:
+      - chat-creation
+      - match-cancellation
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChatRequest'
+            example:
+              matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+      responses:
+        '201':
+          description: Чат создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateChatResponse'
+              example:
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                participant:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                createdAt: '2026-12-09T10:00:00Z'
+                lastMessage: null
+        '200':
+          description: Чат уже существует.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateChatResponse'
+              example:
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                participant:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                createdAt: '2026-12-09T10:00:00Z'
+                lastMessage: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - chat_db.chats
+        - chat_db.messages
+        - match_db.matches
+        status: compatible
+        notes: chats.id, user_one/user_two, created_at; matchId вычисляется через Match gRPC. Для одного чата на
+          пару нужен уникальный индекс канонической пары; ERD его явно не показывает.
+  /chats/{chatId}:
+    get:
+      tags:
+      - Chat
+      operationId: getChat
+      summary: Открыть личный диалог
+      description: Доступ только для участника. Возвращает карточку собеседника, состояние чата и сведения для интерфейса.
+      x-status: proposed
+      parameters:
+      - name: chatId
+        in: path
+        description: UUID личного чата.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 16d9d59d-b262-4aaa-8256-012f477cf109
+      responses:
+        '200':
+          description: Личный диалог.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+              example:
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                matchId: 78823658-a9dd-4f75-b38a-a4309ec0116a
+                participant:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                createdAt: '2026-12-09T10:00:00Z'
+                lastMessage: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - chat_db.chats
+        - chat_db.messages
+        status: partial
+        notes: participant через Profile; lastMessage из messages; readOnly через Match; unreadCount/peerLastReadMessageId
+          требуют read-cursor storage.
+  /chats/{chatId}/messages:
+    get:
+      tags:
+      - Chat
+      operationId: listChatMessages
+      summary: Получить историю или новые сообщения
+      description: Без курсора возвращает последние limit сообщений. before листает назад, after — вперёд и подходит
+        для polling. Их нельзя передавать вместе. items идут от старых к новым внутри страницы. nextCursor продолжает
+        выбранное направление, Для следующего опроса используйте syncCursor из начальной страницы или ответа на
+        after.
+      x-status: agreed
+      x-decisions:
+      - chat-delivery
+      parameters:
+      - name: chatId
+        in: path
+        description: UUID личного чата.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 16d9d59d-b262-4aaa-8256-012f477cf109
+      - name: before
+        in: query
+        description: Курсор для загрузки более ранней страницы.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-before-cursor
+      - name: after
+        in: query
+        description: Курсор для загрузки сообщений после указанной позиции.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-sync-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница истории.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+              example:
+                items:
+                - messageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
+                  chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                  senderUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
+                  text: Привет! Идём на хакатон?
+                  replyToId: null
+                  sentAt: '2026-12-09T10:00:00Z'
+                nextCursor: null
+                syncCursor: example-sync-cursor
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - chat_db.messages
+        status: partial
+        notes: text=content, sentAt=created_at, senderUserId=sender_id, replyToId=reply_to_id. clientMessageId можно
+          возвращать после миграции; курсоры вычисляются из created_at/id.
+    post:
+      tags:
+      - Chat
+      operationId: sendChatMessage
+      summary: Отправить текстовое сообщение
+      description: Sender определяется по сессии. Повтор с тем же clientMessageId в том же чате у того же отправителя
+        возвращает ранее созданное сообщение. Другое тело при том же clientMessageId даёт 409. replyToId должен
+        существовать в том же чате.
+      x-status: agreed
+      x-decisions:
+      - match-cancellation
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: chatId
+        in: path
+        description: UUID личного чата.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 16d9d59d-b262-4aaa-8256-012f477cf109
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+            example:
+              clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
+              text: Привет! Идём на хакатон?
+      responses:
+        '201':
+          description: Сообщение создано.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+              example:
+                messageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                senderUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
+                text: Привет! Идём на хакатон?
+                replyToId: null
+                sentAt: '2026-12-09T10:00:00Z'
+        '200':
+          description: Ранее отправленное сообщение при повторе.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+              example:
+                messageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                senderUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
+                text: Привет! Идём на хакатон?
+                replyToId: null
+                sentAt: '2026-12-09T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - chat_db.messages
+        status: requires-extension
+        notes: Для обязательной идемпотентности добавить client_message_id + UNIQUE(chat_id,sender_id,client_message_id).
+          reply_to_id уже ограничен тем же чатом.
+  /chats/{chatId}/read-cursor:
+    put:
+      tags:
+      - Chat
+      operationId: updateChatReadCursor
+      summary: Отметить сообщения прочитанными
+      description: Предложение для отметок о прочтении. Позиция задаётся сообщением из текущего чата и может только
+        продвигаться вперёд. Старое значение возвращает текущее состояние без отката.
+      x-status: alternative
+      x-decisions:
+      - chat-read-receipts
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: chatId
+        in: path
+        description: UUID личного чата.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 16d9d59d-b262-4aaa-8256-012f477cf109
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReadCursorRequest'
+            example:
+              lastReadMessageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
+      responses:
+        '200':
+          description: Фактическая позиция прочтения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadCursor'
+              example:
+                lastReadMessageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
+                updatedAt: '2026-12-09T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - chat_db.chats
+        - chat_db.messages
+        status: requires-extension
+        notes: Нет состояния прочтения на участника; предложена chat_read_cursors(chat_id,user_id,last_read_message_id,updated_at).
+  /events:
+    get:
+      tags:
+      - Event
+      operationId: listEvents
+      summary: Получить каталог или свои мероприятия
+      description: >-
+        Для действующей сессии без relation возвращает общий каталог. created показывает события,
+        созданные текущим пользователем, joined — события с его участием. События с прошедшей датой
+        по Europe/Moscow исключаются из всех вариантов выдачи. Порядок — date, затем eventId по возрастанию.
+        Если заданы обе границы, dateFrom должен быть раньше dateTo, иначе 400.
+      x-status: agreed
+      x-decisions:
+      - event-lifecycle
+      - event-list-range
+      - event-tags
+      parameters:
+      - name: relation
+        in: query
+        description: Тип связи текущего пользователя с событием.
+        schema:
+          type: string
+          enum:
+          - created
+          - joined
+        example: joined
+      - name: tagId
+        in: query
+        description: Теги мероприятий, если включена фильтрация по ним.
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        style: form
+        explode: true
+        example:
+        - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
+      - name: dateFrom
+        in: query
+        description: Нижняя граница по дате, включительно.
+        schema:
+          type: string
+          format: date
+        example: '2027-01-01'
+      - name: dateTo
+        in: query
+        description: Верхняя граница по дате, исключительно.
+        schema:
+          type: string
+          format: date
+        example: '2027-02-01'
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница мероприятий.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+              example:
+                items:
+                - eventId: 692eb923-518b-4b6a-9c44-71ac6727497e
+                  title: Хакатон «Код кампуса»
+                  date: '2027-01-20'
+                  organizer:
+                    userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    displayName: Анна Петрова
+                    avatarUrl: null
+                  memberCount: 1
+                  joined: false
+                  memberPreviews:
+                  - userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    displayName: Анна Петрова
+                    avatarUrl: null
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.events
+        - event_db.event_members
+        status: partial
+        notes: ERD содержит id/title/description/date/author_id/author_name. joined/memberCount/memberPreviews вычисляются.
+          Связь event_tags требует миграции и отдельного решения.
+    post:
+      tags:
+      - Event
+      operationId: createEvent
+      summary: Создать и сразу опубликовать мероприятие
+      description: >-
+        Требуется роль ADMIN. Автор определяется из сессии. Дата события раньше текущей даты
+        по Europe/Moscow даёт 422. Если передан Idempotency-Key, повтор с тем же телом возвращает
+        исходный результат, а повтор с другим телом — 409.
+      x-status: agreed
+      x-decisions:
+      - event-admin-access
+      - event-lifecycle
+      - event-tags
+      x-required-role: ADMIN
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: Необязательный ключ безопасного повтора создания мероприятия.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+        example: demo-create-event-key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreate'
+            example:
+              title: Хакатон «Код кампуса»
+              description: Собираемся в коворкинге после пар.
+              date: '2027-01-20'
+      responses:
+        '201':
+          description: Мероприятие создано или возвращён результат исходного запроса с тем же Idempotency-Key.
+          headers:
+            Location:
+              description: URI созданного ресурса. Может быть относительным.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDetail'
+              example:
+                eventId: 692eb923-518b-4b6a-9c44-71ac6727497e
+                title: Хакатон «Код кампуса»
+                date: '2027-01-20'
+                organizer:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                memberCount: 1
+                joined: false
+                memberPreviews:
+                - userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                description: Собираемся в коворкинге после пар.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.events
+        - event_db.event_members
+        status: partial
+        notes: ERD содержит id/title/description/date/author_id/author_name. joined/memberCount/memberPreviews вычисляются.
+          Связь event_tags требует миграции. Idempotency-Key требует сохранения ключа и исходного результата.
+  /events/{eventId}:
+    get:
+      tags:
+      - Event
+      operationId: getEvent
+      summary: Получить карточку мероприятия
+      description: Для отсутствующего или завершившегося мероприятия возвращается 404.
+      x-status: agreed
+      parameters:
+      - name: eventId
+        in: path
+        description: UUID мероприятия.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      responses:
+        '200':
+          description: Мероприятие с участием текущего пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDetail'
+              example:
+                eventId: 692eb923-518b-4b6a-9c44-71ac6727497e
+                title: Хакатон «Код кампуса»
+                date: '2027-01-20'
+                organizer:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                memberCount: 1
+                joined: false
+                memberPreviews:
+                - userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                description: Собираемся в коворкинге после пар.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.events
+        - event_db.event_members
+        status: partial
+        notes: ERD содержит id/title/description/date/author_id/author_name. joined/memberCount/memberPreviews вычисляются.
+          Связь event_tags требует миграции и отдельного решения.
+    patch:
+      tags:
+      - Event
+      operationId: updateEvent
+      summary: Изменить своё мероприятие
+      description: >-
+        Только администратор, создавший мероприятие. Для завершившегося мероприятия возвращается 404.
+        Перенос на дату раньше текущей даты по Europe/Moscow даёт 422.
+      x-status: proposed
+      x-decisions:
+      - event-admin-access
+      - event-lifecycle
+      - event-tags
+      x-required-role: ADMIN
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: eventId
+        in: path
+        description: UUID мероприятия.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventPatch'
+            example:
+              title: Хакатон «Код кампуса» — финал
+      responses:
+        '200':
+          description: Текущее состояние мероприятия.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDetail'
+              example:
+                eventId: 692eb923-518b-4b6a-9c44-71ac6727497e
+                title: Хакатон «Код кампуса»
+                date: '2027-01-20'
+                organizer:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                memberCount: 1
+                joined: false
+                memberPreviews:
+                - userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                description: Собираемся в коворкинге после пар.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.events
+        - event_db.event_members
+        status: partial
+        notes: ERD содержит id/title/description/date/author_id/author_name. joined/memberCount/memberPreviews вычисляются.
+          Связь event_tags требует миграции и отдельного решения.
+  /events/{eventId}/members:
+    get:
+      tags:
+      - Event
+      operationId: listEventMembers
+      summary: Получить список участников
+      description: Возвращает только разрешённую публичную проекцию профиля. Участие не означает, что студент ищет
+        команду для события. Для завершившегося мероприятия возвращается 404.
+      x-status: agreed
+      x-decisions:
+      - privacy-policy
+      parameters:
+      - name: eventId
+        in: path
+        description: UUID мероприятия.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница участников.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventMemberPage'
+              example:
+                items:
+                - user:
+                    userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                    displayName: Анна Петрова
+                    avatarUrl: null
+                  joinedAt: '2026-12-09T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.event_members
+        - event_db.events
+        status: compatible
+        notes: Связь event_id/user_id; joinedAt=created_at; публичные карточки — Profile gRPC. Уникальность пары
+          закрепить PK/UNIQUE.
+  /events/{eventId}/members/me:
+    put:
+      tags:
+      - Event
+      operationId: joinEvent
+      summary: Вступить в мероприятие
+      description: Создаётся не больше одной связи eventId/userId. Повтор для активного мероприятия возвращает 204.
+        Для завершившегося мероприятия возвращается 404.
+      x-status: agreed
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: eventId
+        in: path
+        description: UUID мероприятия.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      responses:
+        '204':
+          description: Текущий пользователь состоит в мероприятии.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.event_members
+        - event_db.events
+        status: compatible
+        notes: Связь event_id/user_id; joinedAt=created_at; публичные карточки — Profile gRPC. Уникальность пары
+          закрепить PK/UNIQUE.
+    delete:
+      tags:
+      - Event
+      operationId: leaveEvent
+      summary: Покинуть мероприятие
+      description: Повтор для активного мероприятия возвращает 204. Для завершившегося мероприятия возвращается 404.
+      x-status: agreed
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: eventId
+        in: path
+        description: UUID мероприятия.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: 692eb923-518b-4b6a-9c44-71ac6727497e
+      responses:
+        '204':
+          description: Пользователь не состоит в мероприятии.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.event_members
+        - event_db.events
+        status: compatible
+        notes: Связь event_id/user_id; joinedAt=created_at; публичные карточки — Profile gRPC. Уникальность пары
+          закрепить PK/UNIQUE.
+  /events/{eventId}/members/{studentId}/chat:
+    post:
+      tags:
+      - Event
+      - Chat
+      operationId: createEventMemberChat
+      summary: Открыть личный чат с участником своего мероприятия
+      description: >-
+        Автор определяется по сессии. Event проверяет, что вызывающий администратор создал мероприятие,
+        а studentId принадлежит студенту с действующей записью участия в этом мероприятии.
+        Чат открывается без мэтча и без отправки сообщения. При повторном запросе Chat возвращает
+        существующий диалог. Для чужого мероприятия или недостаточной роли возвращается 403.
+        Для отсутствующего или завершившегося мероприятия либо студента, который не состоит в нём,
+        возвращается 404. Уже открытый диалог остаётся доступен обоим
+        участникам после удаления мероприятия.
+      x-status: proposed
+      x-decisions:
+      - event-member-chat
+      x-required-role: ADMIN
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Существующий личный диалог.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+        '201':
+          description: Личный диалог создан.
+          headers:
+            Location:
+              description: URI созданного диалога.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chat'
+              example:
+                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
+                matchId: null
+                eventId: 692eb923-518b-4b6a-9c44-71ac6727497e
+                participant:
+                  userId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  displayName: Анна Петрова
+                  avatarUrl: null
+                createdAt: '2027-01-20T10:00:00Z'
+                lastMessage: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - event_db.events
+        - event_db.event_members
+        - chat_db.chats
+        status: requires-extension
+        notes: Chat хранит основание доступа и eventId без межбазового FK. Уникальность пары закрепляется в Chat.
+  /notifications:
+    get:
+      tags:
+      - Notification
+      operationId: listNotifications
+      summary: Получить личные уведомления
+      description: Черновой контракт ленты. Категории, получатели анонсов и каналы доставки согласовываются отдельно.
+        payload содержит ID доступных объектов.
+      x-status: proposed
+      x-decisions:
+      - notification-types
+      parameters:
+      - name: unread
+        in: query
+        description: При true показать только непрочитанные.
+        schema:
+          type: boolean
+        example: true
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница уведомлений.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+              example:
+                items:
+                - notificationId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc95
+                  categoryCode: new_event
+                  title: Новое мероприятие
+                  content: Открыта регистрация
+                  payload:
+                    eventId: 692eb923-518b-4b6a-9c44-71ac6727497e
+                  createdAt: '2026-12-09T10:00:00Z'
+                  readAt: null
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - notification_db.notifications
+        - notification_db.notification_categories
+        - notification_db.notification_settings
+        status: compatible
+        notes: receiver_id определяет владельца, categoryCode=categories.code, enabled=is_enabled, readAt=read_at,
+          payload=JSONB; defaultEnabled из серверной политики. Для settings — уникальность user_id/category_id.
+  /notifications/{notificationId}/read:
+    put:
+      tags:
+      - Notification
+      operationId: markNotificationRead
+      summary: Отметить уведомление прочитанным
+      description: Только для получателя. Повторный запрос сохраняет исходное readAt.
+      x-status: proposed
+      x-decisions:
+      - notification-types
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: notificationId
+        in: path
+        description: UUID уведомления.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc95
+      responses:
+        '204':
+          description: Уведомление отмечено.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - notification_db.notifications
+        - notification_db.notification_categories
+        - notification_db.notification_settings
+        status: compatible
+        notes: receiver_id определяет владельца, categoryCode=categories.code, enabled=is_enabled, readAt=read_at,
+          payload=JSONB; defaultEnabled из серверной политики. Для settings — уникальность user_id/category_id.
+  /me/notification-settings:
+    get:
+      tags:
+      - Notification
+      operationId: listNotificationSettings
+      summary: Получить настройки по категориям
+      description: Возвращает каталог с фактическим значением, включая настройку по умолчанию.
+      x-status: proposed
+      x-decisions:
+      - notification-types
+      responses:
+        '200':
+          description: Категории уведомлений.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+              example:
+                items:
+                - categoryCode: new_event
+                  title: Новые мероприятия
+                  enabled: true
+                  defaultEnabled: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - notification_db.notifications
+        - notification_db.notification_categories
+        - notification_db.notification_settings
+        status: compatible
+        notes: receiver_id определяет владельца, categoryCode=categories.code, enabled=is_enabled, readAt=read_at,
+          payload=JSONB; defaultEnabled из серверной политики. Для settings — уникальность user_id/category_id.
+  /me/notification-settings/{categoryCode}:
+    put:
+      tags:
+      - Notification
+      operationId: setNotificationEnabled
+      summary: Включить или выключить будущие уведомления
+      description: Изменение применяется к появлению будущих уведомлений. Уже доставленные записи сохраняются.
+      x-status: proposed
+      x-decisions:
+      - notification-types
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: categoryCode
+        in: path
+        description: Стабильный код категории из списка настроек.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*$
+        required: true
+        example: new_event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetNotificationEnabled'
+            example:
+              enabled: false
+      responses:
+        '200':
+          description: Фактическая настройка выбранной категории.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSetting'
+              example:
+                categoryCode: new_event
+                title: Новые мероприятия
+                enabled: false
+                defaultEnabled: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - notification_db.notifications
+        - notification_db.notification_categories
+        - notification_db.notification_settings
+        status: compatible
+        notes: receiver_id определяет владельца, categoryCode=categories.code, enabled=is_enabled, readAt=read_at,
+          payload=JSONB; defaultEnabled из серверной политики. Для settings — уникальность user_id/category_id.
+  /reports:
+    post:
+      tags:
+      - Moderation
+      operationId: createUserReport
+      summary: Пожаловаться на пользователя
+      description: Автор жалобы определяется из сессии. MVP принимает жалобу на пользователя. Причины согласуются
+        с модераторами и проверяются сервером.
+      x-status: agreed
+      x-decisions:
+      - moderation-workflow
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReport'
+            example:
+              targetUserId: f48b72dd-f191-4d2a-abb8-13213955e997
+              reasonCode: spam
+              description: Нежелательные сообщения
+      responses:
+        '201':
+          description: Жалоба принята.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportReceipt'
+              example:
+                reportId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94
+                status: OPEN
+                createdAt: '2026-12-09T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - moderation_db.reports
+        status: compatible
+        notes: 'reportId=id, reporterUserId=reporter_id, targetUserId=reported_user_id, reasonCode=reason. Значения
+          report_reason/report_status сверить с SQL: PDF их не перечисляет. resolutionNote и аудит администратора
+          отсутствуют; нужны миграции, если включены.'
+  /admin/reports:
+    get:
+      tags:
+      - Moderation
+      operationId: listAdminReports
+      summary: Получить очередь жалоб
+      x-status: agreed
+      x-decisions:
+      - moderation-workflow
+      x-required-role: ADMIN
+      parameters:
+      - name: status
+        in: query
+        description: Статус рассмотрения.
+        schema:
+          $ref: '#/components/schemas/ReportStatus'
+        example: OPEN
+      - name: cursor
+        in: query
+        description: Непрозрачный курсор из ответа на предыдущий запрос.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        example: example-next-cursor
+      - name: limit
+        in: query
+        description: Максимальное число элементов в ответе.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Страница жалоб.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReportPage'
+              example:
+                items:
+                - reportId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94
+                  status: OPEN
+                  createdAt: '2026-12-09T10:00:00Z'
+                  reporterUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                  targetUserId: f48b72dd-f191-4d2a-abb8-13213955e997
+                  reasonCode: spam
+                  description: Нежелательные сообщения
+                  updatedAt: '2026-12-09T10:00:00Z'
+                nextCursor: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - moderation_db.reports
+        status: compatible
+        notes: 'reportId=id, reporterUserId=reporter_id, targetUserId=reported_user_id, reasonCode=reason. Значения
+          report_reason/report_status сверить с SQL: PDF их не перечисляет. resolutionNote и аудит администратора
+          отсутствуют; нужны миграции, если включены.'
+  /admin/reports/{reportId}:
+    get:
+      tags:
+      - Moderation
+      operationId: getAdminReport
+      summary: Открыть жалобу
+      description: Административная карточка. Связь со СДО проверяется отдельно через Auth при необходимой эскалации.
+        В публичных ответах внешний идентификатор отсутствует.
+      x-status: agreed
+      x-required-role: ADMIN
+      parameters:
+      - name: reportId
+        in: path
+        description: UUID жалобы.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94
+      responses:
+        '200':
+          description: Карточка жалобы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReport'
+              example:
+                reportId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94
+                status: OPEN
+                createdAt: '2026-12-09T10:00:00Z'
+                reporterUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                targetUserId: f48b72dd-f191-4d2a-abb8-13213955e997
+                reasonCode: spam
+                description: Нежелательные сообщения
+                updatedAt: '2026-12-09T10:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - moderation_db.reports
+        status: compatible
+        notes: 'reportId=id, reporterUserId=reporter_id, targetUserId=reported_user_id, reasonCode=reason. Значения
+          report_reason/report_status сверить с SQL: PDF их не перечисляет. resolutionNote и аудит администратора
+          отсутствуют; нужны миграции, если включены.'
+    patch:
+      tags:
+      - Moderation
+      operationId: updateAdminReportStatus
+      summary: Изменить статус жалобы
+      description: Проверяет переход статуса. Для resolutionNote и записи действия администратора в журнал нужна
+        миграция; текущая ERD содержит только reports.status и updated_at.
+      x-status: agreed
+      x-decisions:
+      - moderation-workflow
+      x-required-role: ADMIN
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: reportId
+        in: path
+        description: UUID жалобы.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+        example: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReportStatus'
+            example:
+              status: RESOLVED
+      responses:
+        '200':
+          description: Обновлённая жалоба.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReport'
+              example:
+                reportId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94
+                status: RESOLVED
+                createdAt: '2026-12-09T10:00:00Z'
+                reporterUserId: d48b72dd-f191-4d2a-abb8-13213955e996
+                targetUserId: f48b72dd-f191-4d2a-abb8-13213955e997
+                reasonCode: spam
+                description: Нежелательные сообщения
+                updatedAt: '2026-12-09T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-db:
+        tables:
+        - moderation_db.reports
+        status: partial
+        notes: 'reportId=id, reporterUserId=reporter_id, targetUserId=reported_user_id, reasonCode=reason. Значения
+          report_reason/report_status сверить с SQL: PDF их не перечисляет. resolutionNote и аудит администратора
+          отсутствуют; нужны миграции, если включены.'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: matcher_session
+      description: Краткоживущий access в HttpOnly, Secure, SameSite=Lax cookie matcher_session. Формат токена (opaque/JWT)
+        — внутренняя реализация. Для MVP предложено серверное хранилище сессий Redis.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: X-CSRF-Token из login/refresh/GET /me для изменяющих бизнес-запросов с access cookie. Auth login/refresh/logout
+        защищены отдельной проверкой Origin.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: matcher_refresh
+      description: Долгоживущий ротируемый refresh, HttpOnly, Secure, SameSite=Lax; используется только Auth.
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+      description: Метка времени RFC 3339. Ответы сервера в UTC.
+    CursorOrNull:
+      type:
+      - string
+      - 'null'
+      minLength: 1
+      maxLength: 2048
+    ErrorField:
+      type: object
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - code
+      additionalProperties: false
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+            fields:
+              type: array
+              items:
+                $ref: '#/components/schemas/ErrorField'
+          required:
+          - code
+          - message
+          - requestId
+          additionalProperties: false
+      required:
+      - error
+      additionalProperties: false
+    Role:
+      type: string
+      enum:
+      - STUDENT
+      - ADMIN
+    Account:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+          minItems: 1
+          uniqueItems: true
+          description: STUDENT для auth_db.users, ADMIN для auth_db.admins.
+        profileState:
+          type: string
+          enum:
+          - INCOMPLETE
+          - COMPLETE
+          description: Вычисляется по Profile через gRPC; для администратора без анкеты INCOMPLETE.
+      required:
+      - userId
+      - roles
+      - profileState
+      - email
+      additionalProperties: false
+    SessionInfo:
+      type: object
+      properties:
+        account:
+          $ref: '#/components/schemas/Account'
+        csrfToken:
+          type: string
+          description: Токен текущей сессии для заголовка X-CSRF-Token.
+          minLength: 1
+          readOnly: true
+        accessExpiresIn:
+          type: integer
+          minimum: 1
+          description: Оставшийся срок действия access-сессии в секундах.
+      required:
+      - account
+      - csrfToken
+      - accessExpiresIn
+      additionalProperties: false
+      description: 'Тело ответа Auth. Access и refresh не возвращаются в JSON: выдаются HttpOnly cookie.'
+    CatalogScope:
+      type: string
+      enum:
+      - GLOBAL
+      - EVENT
+    CatalogTerm:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        scope:
+          $ref: '#/components/schemas/CatalogScope'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        origin:
+          type: string
+          enum:
+          - SYSTEM
+          - USER
+          description: Не хранится в ERD; возвращается только при наличии источника/миграции.
+      required:
+      - id
+      - title
+      - scope
+      additionalProperties: false
+      if:
+        properties:
+          scope:
+            const: EVENT
+      then:
+        required:
+        - eventId
+      else:
+        not:
+          required:
+          - eventId
+    CatalogTermCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        scope:
+          $ref: '#/components/schemas/CatalogScope'
+          description: GLOBAL поддерживается текущей ERD; EVENT требует хранения event_id в справочниках или отдельной
+            таблицы.
+        eventId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - title
+      - scope
+      additionalProperties: false
+      if:
+        properties:
+          scope:
+            const: EVENT
+      then:
+        required:
+        - eventId
+      else:
+        not:
+          required:
+          - eventId
+    CatalogTermPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    ProfilePrivacyPatch:
+      type: object
+      properties:
+        discoveryEnabled:
+          type: boolean
+          x-db-extension-required: true
+        showAcademicGroup:
+          type: boolean
+          x-db-extension-required: true
+        profileAccess:
+          type: string
+          enum:
+          - LINKS
+          - MATCHES_ONLY
+          x-db-extension-required: true
+        discoveryPaused:
+          type: boolean
+          x-db-extension-required: true
+      additionalProperties: false
+      minProperties: 1
+    ProfilePrivacy:
+      type: object
+      properties:
+        discoveryEnabled:
+          type: boolean
+          x-db-extension-required: true
+        showAcademicGroup:
+          type: boolean
+          x-db-extension-required: true
+        profileAccess:
+          type: string
+          enum:
+          - LINKS
+          - MATCHES_ONLY
+          x-db-extension-required: true
+        discoveryPaused:
+          type: boolean
+          x-db-extension-required: true
+      required:
+      - discoveryEnabled
+      - showAcademicGroup
+      additionalProperties: false
+    ProfileReplace:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        institute:
+          type: string
+          minLength: 1
+          maxLength: 120
+        course:
+          type: integer
+          minimum: 1
+          maximum: 6
+        academicGroup:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bio:
+          type: string
+          maxLength: 1000
+          description: Соответствует profiles.description; в карточке может быть сокращено.
+        tagIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 10
+          uniqueItems: true
+          description: ID из справочника; порядок массива соответствует position в таблице связи.
+        goalIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 3
+          uniqueItems: true
+          description: ID из справочника; порядок массива соответствует position в таблице связи.
+        interestedEventIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 50
+          uniqueItems: true
+          description: Связи custom_tags(profile_id, event_id); интерес к событию не равен участию.
+      required:
+      - firstName
+      - lastName
+      - institute
+      - course
+      - academicGroup
+      - tagIds
+      - goalIds
+      additionalProperties: false
+    ProfilePatch:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        institute:
+          type: string
+          minLength: 1
+          maxLength: 120
+        course:
+          type: integer
+          minimum: 1
+          maximum: 6
+        academicGroup:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bio:
+          type: string
+          maxLength: 1000
+          description: Соответствует profiles.description; в карточке может быть сокращено.
+        tagIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 10
+          uniqueItems: true
+          description: ID из справочника; порядок массива соответствует position в таблице связи.
+        goalIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 3
+          uniqueItems: true
+          description: ID из справочника; порядок массива соответствует position в таблице связи.
+        interestedEventIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 50
+          uniqueItems: true
+          description: Связи custom_tags(profile_id, event_id); интерес к событию не равен участию.
+      additionalProperties: false
+      minProperties: 1
+    OwnProfile:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        institute:
+          type: string
+          minLength: 1
+          maxLength: 120
+        course:
+          type: integer
+          minimum: 1
+          maximum: 6
+        academicGroup:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bio:
+          type: string
+          maxLength: 1000
+          description: Соответствует profiles.description; в карточке может быть сокращено.
+        tagIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 10
+          uniqueItems: true
+          description: ID из справочника; порядок массива соответствует position в таблице связи.
+        goalIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 3
+          uniqueItems: true
+          description: ID из справочника; порядок массива соответствует position в таблице связи.
+        interestedEventIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 50
+          uniqueItems: true
+          description: Связи custom_tags(profile_id, event_id); интерес к событию не равен участию.
+        avatarUrl:
+          type:
+          - string
+          - 'null'
+          format: uri-reference
+          description: URL формируется из profiles.s3_link; может быть null.
+        state:
+          type: string
+          enum:
+          - INCOMPLETE
+          - COMPLETE
+        privacy:
+          $ref: '#/components/schemas/ProfilePrivacy'
+        universityManagedFields:
+          type: array
+          items:
+            type: string
+            enum:
+            - firstName
+            - lastName
+            - institute
+            - academicGroup
+            - course
+          uniqueItems: true
+      required:
+      - userId
+      - state
+      - privacy
+      additionalProperties: false
+      description: При INCOMPLETE часть полей анкеты может отсутствовать. universityManagedFields содержит поля,
+        зафиксированные университетским источником.
+    PublicUserPreview:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 161
+        avatarUrl:
+          type:
+          - string
+          - 'null'
+          format: uri-reference
+        universityVerified:
+          type: boolean
+          description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного
+            источника.
+      required:
+      - userId
+      - displayName
+      additionalProperties: false
+    PublicProfile:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 161
+        avatarUrl:
+          type:
+          - string
+          - 'null'
+          format: uri-reference
+          description: URL формируется из profiles.s3_link; может быть null.
+        universityVerified:
+          type: boolean
+          description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного
+            источника.
+        institute:
+          type: string
+          minLength: 1
+          maxLength: 120
+        course:
+          type: integer
+          minimum: 1
+          maximum: 6
+        academicGroup:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bio:
+          type: string
+          maxLength: 1000
+          description: Соответствует profiles.description; в карточке может быть сокращено.
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+      required:
+      - userId
+      - displayName
+      - tags
+      - goals
+      additionalProperties: false
+      description: academicGroup и другие защищённые поля могут отсутствовать в публичной проекции.
+    ProfileCard:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 161
+        avatarUrl:
+          type:
+          - string
+          - 'null'
+          format: uri-reference
+          description: URL формируется из profiles.s3_link; может быть null.
+        universityVerified:
+          type: boolean
+          description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного
+            источника.
+        institute:
+          type: string
+          minLength: 1
+          maxLength: 120
+        course:
+          type: integer
+          minimum: 1
+          maximum: 6
+        bio:
+          type: string
+          maxLength: 300
+          description: Соответствует profiles.description; в карточке может быть сокращено.
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+        sharedTagIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        sharedGoalIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - userId
+      - displayName
+      - tags
+      - goals
+      additionalProperties: false
+    DiscoveryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileCard'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    AvatarUploaded:
+      type: object
+      properties:
+        avatarUrl:
+          type: string
+          format: uri-reference
+      required:
+      - avatarUrl
+      additionalProperties: false
+    DiscoveryMode:
+      type: string
+      enum:
+      - FRIENDS
+      - TEAM
+      - EVENTS
+    SwipeDecision:
+      type: string
+      enum:
+      - LIKE
+      - DISLIKE
+    SwipeRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/SwipeDecision'
+      required:
+      - decision
+      additionalProperties: false
+    MatchStatus:
+      type: string
+      enum:
+      - CONFIRMED
+      - CANCELED
+    ChatStatus:
+      type: string
+      enum:
+      - PENDING
+      - READY
+    Match:
+      type: object
+      properties:
+        matchId:
+          $ref: '#/components/schemas/Id'
+        participant:
+          $ref: '#/components/schemas/PublicUserPreview'
+        status:
+          $ref: '#/components/schemas/MatchStatus'
+        chatStatus:
+          $ref: '#/components/schemas/ChatStatus'
+          description: 'Вычисляемое состояние чата: READY при наличии, PENDING при отсутствии. Не хранится в matches.status.'
+        chatId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        matchedAt:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - matchId
+      - participant
+      - status
+      - chatStatus
+      - chatId
+      - matchedAt
+      additionalProperties: false
+      if:
+        properties:
+          chatStatus:
+            const: READY
+      then:
+        properties:
+          chatId:
+            $ref: '#/components/schemas/Id'
+      else:
+        properties:
+          chatId:
+            type: 'null'
+    MatchPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Match'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    SwipeResult:
+      type: object
+      properties:
+        targetUserId:
+          $ref: '#/components/schemas/Id'
+        decision:
+          $ref: '#/components/schemas/SwipeDecision'
+        match:
+          anyOf:
+          - $ref: '#/components/schemas/Match'
+          - type: 'null'
+      required:
+      - targetUserId
+      - decision
+      - match
+      additionalProperties: false
+    IncomingLike:
+      type: object
+      properties:
+        sender:
+          $ref: '#/components/schemas/PublicUserPreview'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - sender
+      - createdAt
+      additionalProperties: false
+    IncomingLikePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncomingLike'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    CancelMatchRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - CANCELED
+      required:
+      - status
+      additionalProperties: false
+    ChatMessage:
+      type: object
+      properties:
+        messageId:
+          $ref: '#/components/schemas/Id'
+        chatId:
+          $ref: '#/components/schemas/Id'
+        senderUserId:
+          $ref: '#/components/schemas/Id'
+        clientMessageId:
+          $ref: '#/components/schemas/Id'
+          x-db-extension-required: true
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Соответствует messages.content.
+        replyToId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          description: Соответствует messages.reply_to_id, только сообщение в том же чате.
+        sentAt:
+          $ref: '#/components/schemas/Timestamp'
+          description: Соответствует messages.created_at.
+      required:
+      - messageId
+      - chatId
+      - senderUserId
+      - text
+      - sentAt
+      additionalProperties: false
+    LastMessagePreview:
+      type: object
+      properties:
+        messageId:
+          $ref: '#/components/schemas/Id'
+        senderUserId:
+          $ref: '#/components/schemas/Id'
+        text:
+          type: string
+          maxLength: 250
+        sentAt:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - messageId
+      - senderUserId
+      - text
+      - sentAt
+      additionalProperties: false
+    Chat:
+      type: object
+      properties:
+        chatId:
+          $ref: '#/components/schemas/Id'
+        matchId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          description: Идентификатор мэтча. Равен null для диалога, открытого через мероприятие без мэтча.
+        eventId:
+          $ref: '#/components/schemas/Id'
+          description: Идентификатор мероприятия, по которому открыли диалог. Может ссылаться на уже удалённое событие.
+        participant:
+          $ref: '#/components/schemas/PublicUserPreview'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        lastMessage:
+          anyOf:
+          - $ref: '#/components/schemas/LastMessagePreview'
+          - type: 'null'
+        unreadCount:
+          type: integer
+          minimum: 0
+          x-db-extension-required: true
+        peerLastReadMessageId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+          x-db-extension-required: true
+        readOnly:
+          type: boolean
+          description: Для чатов, доступных только по мэтчу, вычисляется из его состояния, если включена отмена.
+      required:
+      - chatId
+      - matchId
+      - participant
+      - createdAt
+      - lastMessage
+      additionalProperties: false
+      if:
+        properties:
+          matchId:
+            type: 'null'
+      then:
+        required:
+        - eventId
+      description: lastMessage равно null у нового чата. Поля прочтения и readOnly зависят от включённых функций.
+    ChatPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Chat'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    MessagePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+        syncCursor:
+          type: string
+          minLength: 1
+          description: Позиция для опроса новых сообщений через after. Значение из страницы before не заменяет позицию
+            текущего опроса.
+      required:
+      - items
+      - nextCursor
+      - syncCursor
+      additionalProperties: false
+    SendMessageRequest:
+      type: object
+      properties:
+        clientMessageId:
+          $ref: '#/components/schemas/Id'
+          description: UUID клиента для идемпотентности; требуется добавить messages.client_message_id и уникальный
+            индекс (chat_id, sender_id, client_message_id).
+          x-db-extension-required: true
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          pattern: \S
+        replyToId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - clientMessageId
+      - text
+      additionalProperties: false
+    UpdateReadCursorRequest:
+      type: object
+      properties:
+        lastReadMessageId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - lastReadMessageId
+      additionalProperties: false
+    ReadCursor:
+      type: object
+      properties:
+        lastReadMessageId:
+          $ref: '#/components/schemas/Id'
+        updatedAt:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - lastReadMessageId
+      - updatedAt
+      additionalProperties: false
+    EventCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        date:
+          type: string
+          format: date
+          description: Календарная дата начала по Europe/Moscow.
+        tagIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 10
+          uniqueItems: true
+          x-db-extension-required: true
+      required:
+      - title
+      - description
+      - date
+      additionalProperties: false
+    EventPatch:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        date:
+          type: string
+          format: date
+          description: Календарная дата начала по Europe/Moscow.
+        tagIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 10
+          uniqueItems: true
+          x-db-extension-required: true
+      additionalProperties: false
+      minProperties: 1
+    EventCard:
+      type: object
+      properties:
+        eventId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        summary:
+          type: string
+          maxLength: 250
+        date:
+          type: string
+          format: date
+          description: Календарная дата начала по Europe/Moscow.
+        organizer:
+          $ref: '#/components/schemas/PublicUserPreview'
+          description: userId из events.author_id, displayName из публичного имени автора в events.author_name.
+            Наличие анкеты Profile у администратора необязательно. Без аватара avatarUrl равен null.
+        memberCount:
+          type: integer
+          minimum: 0
+        memberPreviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicUserPreview'
+          maxItems: 5
+        joined:
+          type: boolean
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+          x-db-extension-required: true
+      required:
+      - eventId
+      - title
+      - date
+      - organizer
+      - memberCount
+      - joined
+      additionalProperties: false
+    EventDetail:
+      type: object
+      properties:
+        eventId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        summary:
+          type: string
+          maxLength: 250
+        date:
+          type: string
+          format: date
+          description: Календарная дата начала по Europe/Moscow.
+        organizer:
+          $ref: '#/components/schemas/PublicUserPreview'
+          description: userId из events.author_id, displayName из публичного имени автора в events.author_name.
+            Наличие анкеты Profile у администратора необязательно. Без аватара avatarUrl равен null.
+        memberCount:
+          type: integer
+          minimum: 0
+        memberPreviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicUserPreview'
+          maxItems: 5
+        joined:
+          type: boolean
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogTerm'
+          x-db-extension-required: true
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1500
+      required:
+      - eventId
+      - title
+      - description
+      - date
+      - organizer
+      - memberCount
+      - joined
+      additionalProperties: false
+    EventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventCard'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    EventMember:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/PublicUserPreview'
+        joinedAt:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - user
+      - joinedAt
+      additionalProperties: false
+    EventMemberPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventMember'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    NotificationContext:
+      type: object
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        matchId:
+          $ref: '#/components/schemas/Id'
+        chatId:
+          $ref: '#/components/schemas/Id'
+        messageId:
+          $ref: '#/components/schemas/Id'
+        reportId:
+          $ref: '#/components/schemas/Id'
+      additionalProperties: false
+    Notification:
+      type: object
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/Id'
+        categoryCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*$
+          description: notification_categories.code через локальный FK category_id.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        content:
+          type: string
+          maxLength: 500
+        payload:
+          $ref: '#/components/schemas/NotificationContext'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        readAt:
+          anyOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+      required:
+      - notificationId
+      - categoryCode
+      - title
+      - payload
+      - createdAt
+      - readAt
+      additionalProperties: false
+    NotificationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    NotificationSetting:
+      type: object
+      properties:
+        categoryCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*$
+        title:
+          type: string
+        enabled:
+          type: boolean
+        defaultEnabled:
+          type: boolean
+          description: Серверная политика по умолчанию; ERD не содержит default_enabled.
+      required:
+      - categoryCode
+      - title
+      - enabled
+      - defaultEnabled
+      additionalProperties: false
+    NotificationSettings:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationSetting'
+      required:
+      - items
+      additionalProperties: false
+    SetNotificationEnabled:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+      additionalProperties: false
+    ReportStatus:
+      type: string
+      enum:
+      - OPEN
+      - IN_REVIEW
+      - RESOLVED
+      - DISMISSED
+      description: Предлагаемые значения API; ERD содержит enum report_status, но не перечисляет его значения. Сверить
+        с миграциями.
+    CreateReport:
+      type: object
+      properties:
+        targetUserId:
+          $ref: '#/components/schemas/Id'
+        reasonCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*$
+          description: Значение reports.reason (enum report_reason); точные значения в ERD не перечислены.
+        description:
+          type: string
+          maxLength: 2000
+      required:
+      - targetUserId
+      - reasonCode
+      additionalProperties: false
+    ReportReceipt:
+      type: object
+      properties:
+        reportId:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+      - reportId
+      - status
+      - createdAt
+      additionalProperties: false
+    AdminReport:
+      type: object
+      properties:
+        reportId:
+          $ref: '#/components/schemas/Id'
+        reporterUserId:
+          $ref: '#/components/schemas/Id'
+        targetUserId:
+          $ref: '#/components/schemas/Id'
+        reasonCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*$
+        description:
+          type: string
+          maxLength: 2000
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        updatedAt:
+          $ref: '#/components/schemas/Timestamp'
+        resolutionNote:
+          type: string
+          maxLength: 2000
+          x-db-extension-required: true
+      required:
+      - reportId
+      - reporterUserId
+      - targetUserId
+      - reasonCode
+      - status
+      - createdAt
+      additionalProperties: false
+    AdminReportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminReport'
+        nextCursor:
+          $ref: '#/components/schemas/CursorOrNull'
+      required:
+      - items
+      - nextCursor
+      additionalProperties: false
+    UpdateReportStatus:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        resolutionNote:
+          type: string
+          maxLength: 2000
+          description: Опциональная заметка, требует поля reports.resolution_note или отдельного журнала.
+      required:
+      - status
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - email
+      - password
+      additionalProperties: false
+    LoginResponse:
+      $ref: '#/components/schemas/SessionInfo'
+    RefreshResponse:
+      $ref: '#/components/schemas/SessionInfo'
+    MeResponse:
+      $ref: '#/components/schemas/SessionInfo'
+    CreateChatRequest:
+      type: object
+      properties:
+        matchId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - matchId
+      additionalProperties: false
+    CreateChatResponse:
+      allOf:
+      - $ref: '#/components/schemas/Chat'
+      - properties:
+          matchId:
+            $ref: '#/components/schemas/Id'
+  responses:
+    BadRequest:
+      description: Некорректный формат или несовместимые параметры запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: BAD_REQUEST
+              message: Некорректный формат или несовместимые параметры запроса.
+              requestId: req-9271fd8a
+    Unauthorized:
+      description: Нужна действующая сессия.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Нужна действующая сессия.
+              requestId: req-9271fd8a
+    Forbidden:
+      description: Недостаточно прав либо проверка CSRF/Origin завершилась ошибкой.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Недостаточно прав либо проверка CSRF/Origin завершилась ошибкой.
+              requestId: req-9271fd8a
+    NotFound:
+      description: Ресурс недоступен. Ответ может также использоваться для выключенного сценария.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Ресурс недоступен. Ответ может также использоваться для выключенного сценария.
+              requestId: req-9271fd8a
+    Conflict:
+      description: Операция конфликтует с состоянием ресурса или предыдущим запросом.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: CONFLICT
+              message: Операция конфликтует с состоянием ресурса или предыдущим запросом.
+              requestId: req-9271fd8a
+    UnprocessableContent:
+      description: Данные запроса не прошли проверку.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Данные запроса не прошли проверку.
+              requestId: req-9271fd8a
+              fields:
+              - field: goalIds
+                code: TOO_MANY
+    TooManyRequests:
+      description: Превышен лимит запросов.
+      headers:
+        Retry-After:
+          description: Через сколько секунд можно повторить запрос.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Превышен лимит запросов.
+              requestId: req-9271fd8a
+    Unavailable:
+      description: Сервис временно недоступен.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: Сервис временно недоступен.
+              requestId: req-9271fd8a
+x-db-review:
+  source: database_erd_manual.pdf, pages 1–4
+  statusLegend:
+    compatible: Есть базовые поля ERD; ограничения, бизнес-логика и межсервисные RPC могут требовать реализации.
+    partial: Базовый сценарий поддержан, часть контракта требует расширения/политики.
+    requires-extension: Запрошенное поведение не обеспечивается текущей ERD без дополнительного хранения.
+  rules:
+  - Один PostgreSQL instance; 7 независимых БД/ролей. Межсервисные UUID без физических FK.
+  - 'REST DTO не обязаны копировать SQL: camelCase сохраняется; вычисляемые поля формируются сервисами.'
+  - Схема PDF не является SQL DDL; индексы, enum и ограничения, не показанные явно, требуют проверки миграций.
+  - Маршруты, требующие миграций, сохранены по запросу; их реализация не объявлена готовой.
