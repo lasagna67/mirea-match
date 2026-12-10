@@ -31,9 +31,12 @@ export function ChatList({ role, activeChatId }: ChatListProps) {
   const chats = useQuery(chatQueries.list(role, debouncedSearch))
 
   return (
-    <section aria-label="Список переписок" className="flex h-full min-h-0 flex-col bg-background">
+    <section
+      aria-label="Список переписок"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background"
+    >
       {/* Search */}
-      <div className="shrink-0 p-4">
+      <div className="min-w-0 shrink-0 p-4">
         <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-3">
           <Search size={18} className="shrink-0 text-muted" />
 
@@ -44,13 +47,13 @@ export function ChatList({ role, activeChatId }: ChatListProps) {
             value={search}
             maxLength={80}
             onChange={(event) => setSearch(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
+            className="w-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
           />
         </div>
       </div>
 
       {/* List */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-2 pb-4">
         {chats.isPending ? (
           <div role="status" aria-label="Загрузка чатов" className="space-y-2 px-2">
             {Array.from({ length: 5 }, (_, index) => (

@@ -2,24 +2,24 @@
   color-scheme: dark;
 
   /* Brand */
-  --color-primary: #819bff;
-  --color-accent: #a0b4ff;
-  --color-on-primary: #101725;
+  --color-primary: #65a8ff;
+  --color-accent: #90c0ff;
+  --color-on-primary: #171717;
 
   /* Text */
-  --color-foreground: #e8edf7;
-  --color-secondary: #b6c2d8;
-  --color-muted: #93a2bd;
+  --color-foreground: #f4f4f5;
+  --color-secondary: #c4c4c4;
+  --color-muted: #a1a1aa;
 
   /* Surfaces */
-  --color-background: #101725;
-  --color-surface: #171f30;
-  --color-tag: #222e43;
-  --color-selected: #25365c;
+  --color-background: #171717;
+  --color-surface: #242424;
+  --color-tag: #303030;
+  --color-selected: #20344b;
 
   /* Borders */
-  --color-border: #29364d;
-  --color-input-border: #394963;
+  --color-border: #363636;
+  --color-input-border: #757575;
 
   /* States */
   --color-success: #66d9a6;
@@ -28,5 +28,5 @@
   --color-on-error: #2d101a;
 
   /* Events */
-  --color-today: #819bff;
+  --color-today: #65a8ff;
 }

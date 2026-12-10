@@ -9,8 +9,6 @@ import { useSwipeMutation } from '../model/useSwipeMutation'
 
 import { SwipeCard } from './SwipeCard'
 
-import { CandidateCard } from '@/entities/discovery'
-
 type CandidateSwiperProps = {
   candidates: Candidate[]
   mode: SearchMode
@@ -35,22 +33,14 @@ export function CandidateSwiper({
   return (
     <div className="space-y-4">
       <div className="relative isolate grid pb-3">
-        {/* Задний слой стека */}
-        {nextCandidate && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none col-start-1 row-start-1 origin-bottom translate-y-2 scale-[0.96] select-none"
-          >
-            <CandidateCard candidate={nextCandidate} mode={mode} />
-          </div>
-        )}
-
         {/* Активная карточка */}
         {candidate ? (
           <SwipeCard
-            key={candidate.userId}
+            key={`${mode}:${candidate.userId}`}
             candidate={candidate}
+            nextCandidate={nextCandidate}
             mode={mode}
+            disabled={mutation.isPending}
             onOpen={() => onOpenProfile(candidate.userId)}
             onSwipe={(decision) =>
               mutation.mutateAsync(

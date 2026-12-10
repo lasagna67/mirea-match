@@ -89,10 +89,13 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* История сообщений */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-surface">
-        <div className="mx-auto flex min-h-full max-w-[900px] flex-col gap-3 p-4 md:p-6">
+      <div
+        ref={scrollRef}
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-surface"
+      >
+        <div className="mx-auto flex min-h-full w-full max-w-[900px] min-w-0 flex-col gap-3 p-4 md:p-6">
           {history.isPending ? (
             <div role="status" aria-label="Загрузка сообщений" className="space-y-4">
               <div className="h-16 w-3/4 animate-pulse rounded-2xl bg-tag" />
@@ -128,7 +131,7 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
                     }).format(date)
 
               return (
-                <div key={message.messageId} className="space-y-3">
+                <div key={message.messageId} className="min-w-0 space-y-3">
                   {showDate && <p className="py-2 text-center text-xs text-muted">{dateLabel}</p>}
 
                   <MessageBubble
@@ -175,13 +178,15 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
 
       {/* Отправка сообщения */}
       {history.data && (
-        <MessageComposer
-          role={role}
-          chatId={chat.chatId}
-          replyTo={replyTo}
-          disabled={Boolean(chat.readOnly) || history.isError}
-          onCancelReply={() => setReplyTo(null)}
-        />
+        <div className="min-w-0 shrink-0">
+          <MessageComposer
+            role={role}
+            chatId={chat.chatId}
+            replyTo={replyTo}
+            disabled={Boolean(chat.readOnly) || history.isError}
+            onCancelReply={() => setReplyTo(null)}
+          />
+        </div>
       )}
     </div>
   )
