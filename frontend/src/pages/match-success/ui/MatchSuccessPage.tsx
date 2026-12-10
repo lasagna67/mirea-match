@@ -105,6 +105,7 @@ export function MatchSuccessPage() {
                   name={ownName}
                   src={ownProfile?.photos[0]}
                   size="xl"
+                  loading="eager"
                   className="border-3 border-selected"
                 />
 
@@ -116,6 +117,7 @@ export function MatchSuccessPage() {
                   name={match.participant.displayName}
                   src={match.participant.avatarUrl}
                   size="xl"
+                  loading="eager"
                   className="border-3 border-selected"
                 />
               </div>

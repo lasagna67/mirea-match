@@ -46,6 +46,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
         name={fullName}
         src={profile.photos[0]}
         size="xl"
+        loading="eager"
         className="border-3 border-background"
       />
 

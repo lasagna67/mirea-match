@@ -21,6 +21,8 @@ export function CandidateCard({ candidate, mode }: CandidateCardProps) {
             src={candidate.photos[0]}
             alt={fullName}
             draggable={false}
+            loading="eager"
+            decoding="async"
             className="size-full object-cover"
           />
         ) : (

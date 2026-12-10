@@ -61,6 +61,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
                 <Avatar
                   name={chat.data.participant.displayName}
                   src={chat.data.participant.avatarUrl ?? undefined}
+                  loading="eager"
                   size="md"
                 />
 

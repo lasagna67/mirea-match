@@ -38,7 +38,7 @@ export const mockProfiles: Record<Role, Omit<Profile, 'state'>> = {
     skills: ['Go', 'React', 'SQL', 'Docker'],
     goals: ['Найти друзей', 'Найти команду'],
 
-    photos: ['public/Scream.jpg'],
+    photos: ['/Scream.jpg'],
 
     telegram: '@demo_student',
     github: '',

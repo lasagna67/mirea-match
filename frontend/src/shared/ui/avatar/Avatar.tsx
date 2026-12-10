@@ -4,6 +4,7 @@ type AvatarProps = {
   name: string
   src?: string | null
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  loading?: 'lazy' | 'eager'
   className?: string
 }
 
@@ -14,7 +15,7 @@ const sizes = {
   xl: 'size-22 text-2xl',
 }
 
-export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
+export function Avatar({ name, src, size = 'md', loading = 'lazy', className }: AvatarProps) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -32,7 +33,13 @@ export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
       )}
     >
       {src ? (
-        <img src={src} alt={name} className="absolute inset-0 size-full object-cover" />
+        <img
+          src={src}
+          alt={name}
+          loading={loading}
+          decoding="async"
+          className="absolute inset-0 size-full object-cover"
+        />
       ) : (
         <span aria-label={name}>{initials}</span>
       )}
