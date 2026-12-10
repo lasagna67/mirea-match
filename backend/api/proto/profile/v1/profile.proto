@@ -186,19 +186,21 @@ message IdList {
 }
 
 message Privacy {
+  reserved 4;
+
   bool discovery_enabled = 1;
   bool show_academic_group = 2;
   // LINKS or MATCHES_ONLY.
   string profile_access = 3;
-  optional bool discovery_paused = 4;
 }
 
 message PrivacyChanges {
+  reserved 4;
+
   optional bool discovery_enabled = 1;
   optional bool show_academic_group = 2;
   // LINKS or MATCHES_ONLY.
   optional string profile_access = 3;
-  optional bool discovery_paused = 4;
 }
 
 message CatalogTerm {

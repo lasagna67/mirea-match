@@ -673,8 +673,7 @@ paths:
       - Profile
       operationId: updateProfilePrivacy
       summary: Настроить видимость
-      description: Отключение группы применяется ко всем публичным представлениям. profileAccess и discoveryPaused
-        включаются по результату обсуждения политики.
+      description: Отключение группы применяется ко всем публичным представлениям.
       x-status: proposed
       x-decisions:
       - privacy-policy
@@ -714,9 +713,8 @@ paths:
       x-db:
         tables:
         - profile_db.profiles
-        status: requires-extension
-        notes: Нет полей discovery_enabled, show_academic_group, profile_access, discovery_paused; добавить поля
-          или отдельную таблицу настроек.
+        status: compatible
+        notes: Настройки хранятся в полях discovery_enabled, show_academic_group и profile_access.
   /me/profile/avatar:
     put:
       tags:
@@ -3202,9 +3200,6 @@ components:
           - LINKS
           - MATCHES_ONLY
           x-db-extension-required: true
-        discoveryPaused:
-          type: boolean
-          x-db-extension-required: true
       additionalProperties: false
       minProperties: 1
     ProfilePrivacy:
@@ -3221,9 +3216,6 @@ components:
           enum:
           - LINKS
           - MATCHES_ONLY
-          x-db-extension-required: true
-        discoveryPaused:
-          type: boolean
           x-db-extension-required: true
       required:
       - discoveryEnabled

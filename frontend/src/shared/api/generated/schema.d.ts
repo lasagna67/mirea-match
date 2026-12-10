@@ -147,7 +147,7 @@ export interface paths {
         head?: never;
         /**
          * Настроить видимость
-         * @description Отключение группы применяется ко всем публичным представлениям. profileAccess и discoveryPaused включаются по результату обсуждения политики.
+         * @description Отключение группы применяется ко всем публичным представлениям.
          */
         patch: operations["updateProfilePrivacy"];
         trace?: never;
@@ -738,14 +738,12 @@ export interface components {
             showAcademicGroup?: boolean;
             /** @enum {string} */
             profileAccess?: "LINKS" | "MATCHES_ONLY";
-            discoveryPaused?: boolean;
         };
         ProfilePrivacy: {
             discoveryEnabled: boolean;
             showAcademicGroup: boolean;
             /** @enum {string} */
             profileAccess?: "LINKS" | "MATCHES_ONLY";
-            discoveryPaused?: boolean;
         };
         ProfileReplace: {
             firstName: string;

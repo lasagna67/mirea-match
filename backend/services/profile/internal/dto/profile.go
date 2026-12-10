@@ -41,7 +41,6 @@ type Privacy struct {
 	DiscoveryEnabled  bool
 	ShowAcademicGroup bool
 	ProfileAccess     string
-	DiscoveryPaused   *bool
 }
 
 type PublicProfile struct {
@@ -82,7 +81,6 @@ type PrivacyChanges struct {
 	DiscoveryEnabled  *bool
 	ShowAcademicGroup *bool
 	ProfileAccess     *string
-	DiscoveryPaused   *bool
 }
 
 type CatalogKind string

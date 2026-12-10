@@ -51,7 +51,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 	const query = `
 		SELECT p.id::text, p.user_id::text, p.first_name, p.last_name,
 		       p.academic_group, p.course, p.institute, p.description, p.image_s3_link,
-		       p.profile_access::text, p.discovery_enabled, p.show_academic_group, p.discovery_paused,
+		       p.profile_access::text, p.discovery_enabled, p.show_academic_group,
 		       p.created_at, p.updated_at,
 		       ARRAY(SELECT pt.tag_id::text FROM profile_tags pt
 		             WHERE pt.profile_id = p.id ORDER BY pt.position, pt.tag_id),
@@ -67,7 +67,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 		&profile.ID, &profile.UserID, &profile.FirstName, &profile.LastName,
 		&profile.AcademicGroup, &profile.Course, &profile.Institute, &profile.Description, &profile.AvatarLink,
 		&profile.Privacy.ProfileAccess, &profile.Privacy.DiscoveryEnabled,
-		&profile.Privacy.ShowAcademicGroup, &profile.Privacy.DiscoveryPaused, &profile.CreatedAt, &profile.UpdatedAt,
+		&profile.Privacy.ShowAcademicGroup, &profile.CreatedAt, &profile.UpdatedAt,
 		&profile.TagIDs, &profile.GoalIDs, &profile.InterestedEventIDs,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -98,15 +98,14 @@ func (r *PostgresRepository) UpdatePrivacy(ctx context.Context, userID string, c
 			discovery_enabled = COALESCE($2, discovery_enabled),
 			show_academic_group = COALESCE($3, show_academic_group),
 			profile_access = COALESCE($4::text::profile_access_mode, profile_access),
-			discovery_paused = COALESCE($5, discovery_paused),
 			updated_at = now()
 		WHERE user_id = $1::text::uuid
-		RETURNING discovery_enabled, show_academic_group, profile_access::text, discovery_paused`
+		RETURNING discovery_enabled, show_academic_group, profile_access::text`
 
 	var privacy dto.Privacy
 	err := r.db.Pool().QueryRow(ctx, query,
-		userID, changes.DiscoveryEnabled, changes.ShowAcademicGroup, changes.ProfileAccess, changes.DiscoveryPaused,
-	).Scan(&privacy.DiscoveryEnabled, &privacy.ShowAcademicGroup, &privacy.ProfileAccess, &privacy.DiscoveryPaused)
+		userID, changes.DiscoveryEnabled, changes.ShowAcademicGroup, changes.ProfileAccess,
+	).Scan(&privacy.DiscoveryEnabled, &privacy.ShowAcademicGroup, &privacy.ProfileAccess)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return dto.Privacy{}, profileerrors.ErrProfileNotFound
 	}

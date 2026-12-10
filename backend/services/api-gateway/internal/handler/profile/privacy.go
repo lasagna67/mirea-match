@@ -13,7 +13,6 @@ type PrivacyChanges struct {
 	DiscoveryEnabled  *bool   `json:"discoveryEnabled"`
 	ShowAcademicGroup *bool   `json:"showAcademicGroup"`
 	ProfileAccess     *string `json:"profileAccess"`
-	DiscoveryPaused   *bool   `json:"discoveryPaused"`
 }
 
 func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +28,7 @@ func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
 	var invalid []string
 	for name, value := range fields {
 		switch name {
-		case "discoveryEnabled", "showAcademicGroup", "profileAccess", "discoveryPaused":
+		case "discoveryEnabled", "showAcademicGroup", "profileAccess":
 		default:
 			httpresponse.BadRequest(w, r, "Запрос содержит неизвестное поле.")
 			return

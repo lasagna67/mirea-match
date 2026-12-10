@@ -21,7 +21,6 @@ type Privacy struct {
 	DiscoveryEnabled  bool   `json:"discoveryEnabled"`
 	ShowAcademicGroup bool   `json:"showAcademicGroup"`
 	ProfileAccess     string `json:"profileAccess,omitempty"`
-	DiscoveryPaused   *bool  `json:"discoveryPaused,omitempty"`
 }
 
 type PublicProfile struct {

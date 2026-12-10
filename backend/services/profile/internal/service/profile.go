@@ -80,8 +80,7 @@ func (s *ProfileService) UpdateOwnProfile(ctx context.Context, userID string, ch
 }
 
 func (s *ProfileService) UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error) {
-	if changes.DiscoveryEnabled == nil && changes.ShowAcademicGroup == nil &&
-		changes.ProfileAccess == nil && changes.DiscoveryPaused == nil {
+	if changes.DiscoveryEnabled == nil && changes.ShowAcademicGroup == nil && changes.ProfileAccess == nil {
 		return dto.Privacy{}, profileerrors.ErrInvalidPrivacyChanges
 	}
 	if changes.ProfileAccess != nil && *changes.ProfileAccess != "LINKS" && *changes.ProfileAccess != "MATCHES_ONLY" {

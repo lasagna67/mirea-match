@@ -15,7 +15,6 @@ CREATE TABLE profiles (
     profile_access profile_access_mode NOT NULL DEFAULT 'MATCHES_ONLY',
     discovery_enabled boolean NOT NULL DEFAULT true,
     show_academic_group boolean NOT NULL DEFAULT false,
-    discovery_paused boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
