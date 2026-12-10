@@ -19,4 +19,16 @@ export const eventApi = {
 
     return data
   },
+
+  async join(eventId: string): Promise<void> {
+    await apiClient.put(
+      `/events/${encodeURIComponent(eventId)}/members/me`,
+    )
+  },
+
+  async leave(eventId: string): Promise<void> {
+    await apiClient.delete(
+      `/events/${encodeURIComponent(eventId)}/members/me`,
+    )
+  },
 }

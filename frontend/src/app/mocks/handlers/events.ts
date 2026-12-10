@@ -1,7 +1,10 @@
 import { delay, http, HttpResponse } from 'msw'
 
 import { getTodayKey } from '@/entities/event'
-import type { EventPage } from '@/entities/event'
+import type {
+  EventDetail,
+  EventPage,
+} from '@/entities/event'
 
 import { env } from '@/shared/config/env'
 
@@ -11,7 +14,71 @@ const baseUrl = env.apiUrl
 
 const mockConfig = {
   failList: false,
+  failDetail: false,
+  failMembership: false,
   delay: 500,
+}
+
+function findActiveEvent(eventId: string) {
+  return mockEvents.items.find(
+    (event) =>
+      event.eventId === eventId &&
+      event.date >= getTodayKey(),
+  )
+}
+
+function notFound() {
+  return HttpResponse.json(
+    {
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Мероприятие не найдено',
+      },
+    },
+    { status: 404 },
+  )
+}
+
+function unavailable() {
+  return HttpResponse.json(
+    {
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Сервис мероприятий временно недоступен',
+      },
+    },
+    { status: 503 },
+  )
+}
+
+async function changeMembership(
+  eventId: string,
+  joined: boolean,
+) {
+  await delay(mockConfig.delay)
+
+  if (mockConfig.failMembership) {
+    return unavailable()
+  }
+
+  const event = findActiveEvent(eventId)
+
+  if (!event) {
+    return notFound()
+  }
+
+  if (event.joined !== joined) {
+    event.joined = joined
+
+    event.memberCount = Math.max(
+      0,
+      event.memberCount + (joined ? 1 : -1),
+    )
+  }
+
+  return new HttpResponse(null, {
+    status: 204,
+  })
 }
 
 export const eventHandlers = [
@@ -75,4 +142,49 @@ export const eventHandlers = [
       nextCursor: null,
     } satisfies EventPage)
   }),
+
+  http.get(
+    `${baseUrl}/events/:eventId`,
+    async ({ params }) => {
+      await delay(mockConfig.delay)
+
+      if (mockConfig.failDetail) {
+        return unavailable()
+      }
+
+      const event = findActiveEvent(
+        String(params.eventId),
+      )
+
+      if (!event) {
+        return notFound()
+      }
+
+      return HttpResponse.json({
+        ...event,
+
+        description:
+          event.summary ||
+          'Университетское мероприятие для студентов. Подробности участия можно уточнить у организатора.',
+      } satisfies EventDetail)
+    },
+  ),
+
+  http.put(
+    `${baseUrl}/events/:eventId/members/me`,
+    ({ params }) =>
+      changeMembership(
+        String(params.eventId),
+        true,
+      ),
+  ),
+
+  http.delete(
+    `${baseUrl}/events/:eventId/members/me`,
+    ({ params }) =>
+      changeMembership(
+        String(params.eventId),
+        false,
+      ),
+  ),
 ]

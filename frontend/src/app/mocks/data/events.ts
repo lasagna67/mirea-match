@@ -1,6 +1,6 @@
 import type { EventPage } from '@/entities/event'
 
-export const mockEvents = {
+export const mockEvents: EventPage = {
   items: [
     {
       eventId: '692eb923-518b-4b6a-9c44-71ac6727497e',
@@ -28,4 +28,4 @@ export const mockEvents = {
     },
   ],
   nextCursor: null,
-} satisfies EventPage
+} 

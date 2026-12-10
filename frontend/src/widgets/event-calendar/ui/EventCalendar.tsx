@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
 
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { formatEventDate, formatEventMonth, getMonthDays, getTodayKey } from '@/entities/event'
 
@@ -27,6 +27,9 @@ export function EventCalendar({
   onMonthChange,
   onDateSelect,
 }: EventCalendarProps) {
+
+    const location = useLocation()
+
   const { offset, days } = getMonthDays(month)
 
   const today = getTodayKey()
@@ -131,6 +134,10 @@ export function EventCalendar({
             <Link
               key={event.eventId}
               to={`/events/${encodeURIComponent(event.eventId)}`}
+              state={{
+                fromEvents:
+                    location.pathname + location.search,
+                }}
               className="flex items-center gap-3 rounded-card border border-border bg-background p-4 hover:border-primary"
             >
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-selected text-primary">
