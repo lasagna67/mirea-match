@@ -1,0 +1,11 @@
+export { matchApi } from './api/match.api'
+
+export { matchKeys, matchQueries } from './api/match.queries'
+
+export type {
+  Match,
+  MatchParticipant,
+  SwipeDecision,
+  SwipeRequest,
+  SwipeResult,
+} from './model/types'
