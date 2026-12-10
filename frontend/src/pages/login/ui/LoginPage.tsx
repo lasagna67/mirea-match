@@ -7,6 +7,8 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { getDemoHomePath, useDemoSessionStore } from '@/entities/session'
 
+import { useSearchNavigationStore } from '@/entities/discovery'
+
 import type { Role } from '@/entities/session'
 
 import { env } from '@/shared/config/env'
@@ -47,6 +49,8 @@ export function LoginPage() {
     }
 
     queryClient.clear()
+
+    useSearchNavigationStore.getState().resetSearch()
 
     login(role)
 
