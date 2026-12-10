@@ -76,6 +76,10 @@ export const router = createBrowserRouter([
             Component: EventDetailsPage,
           },
           {
+            path: '/events/:eventId/edit',
+            element: <EventCreatePage />,
+          },
+          {
             path: 'chats',
             Component: ChatsPage,
           },
