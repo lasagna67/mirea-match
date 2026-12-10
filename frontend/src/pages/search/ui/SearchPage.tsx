@@ -5,7 +5,6 @@ import { Link, useSearchParams } from 'react-router'
 import { SearchX, SlidersHorizontal } from 'lucide-react'
 
 import {
-  CandidateCard,
   discoveryQueries,
   getActiveFiltersCount,
   getDefaultFilters,
@@ -22,7 +21,13 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
 
+import { useNavigate } from 'react-router'
+
+import { CandidateSwiper } from '@/features/swipe-candidate'
+
 export function SearchPage() {
+  const navigate = useNavigate()
+
   const [params, setParams] = useSearchParams()
 
   const filters = readSearchParams(params)
@@ -37,10 +42,8 @@ export function SearchPage() {
 
   const requiresEvent = filters.mode === 'EVENTS' && !filters.eventId
 
-  const candidate = data?.items[0]
-
   return (
-    <section className="min-h-full md:bg-surface">
+    <section className="min-h-full overflow-x-clip md:bg-surface">
       <PageHeader
         title={
           <>
@@ -129,34 +132,17 @@ export function SearchPage() {
 
                 <Button onClick={() => void refetch()}>Повторить</Button>
               </Card>
-            ) : candidate ? (
-              <>
-                <Link
-                  to={`/search/${encodeURIComponent(candidate.userId)}?${search}`}
-                  className="block rounded-card focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-                >
-                  <CandidateCard candidate={candidate} mode={filters.mode} />
-                </Link>
-
-                <p className="text-center text-xs text-muted">
-                  Нажмите на карточку, чтобы открыть анкету
-                </p>
-              </>
             ) : (
-              <Card className="space-y-3 py-12 text-center">
-                <SearchX size={36} className="mx-auto text-primary" />
-
-                <h2 className="text-lg font-bold">Никого не нашли</h2>
-
-                <p className="text-sm text-secondary">Попробуйте изменить фильтры поиска.</p>
-
-                <Button
-                  variant="secondary"
-                  onClick={() => setParams(writeSearchParams(getDefaultFilters(filters.mode)))}
-                >
-                  Сбросить фильтры
-                </Button>
-              </Card>
+              <CandidateSwiper
+                key={search}
+                candidates={data?.items ?? []}
+                mode={filters.mode}
+                onOpenProfile={(userId) =>
+                  navigate(`/search/${encodeURIComponent(userId)}?${search}`)
+                }
+                onMatch={(matchId) => navigate(`/matches/${encodeURIComponent(matchId)}/success`)}
+                onResetFilters={() => setParams(writeSearchParams(getDefaultFilters(filters.mode)))}
+              />
             )}
 
             <p className="text-center text-xs text-muted">
@@ -180,6 +166,35 @@ export function SearchPage() {
               <Link to={`/search/filters?${search}`} className="text-sm font-bold text-primary">
                 Изменить фильтры
               </Link>
+            </Card>
+
+            <Card className="space-y-4">
+              <h2 className="font-extrabold">Управление</h2>
+
+              <div className="space-y-3 text-sm text-secondary">
+                <div className="flex items-center justify-between gap-2">
+                  <span>Пропустить анкету</span>
+
+                  <kbd className="rounded-md bg-tag px-2 py-1">←</kbd>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span>Выразить интерес</span>
+
+                  <kbd className="rounded-md bg-tag px-2 py-1">→</kbd>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span>Открыть анкету</span>
+
+                  <kbd className="rounded-md bg-tag px-2 py-1">Enter</kbd>
+                </div>
+              </div>
+
+              <p className="text-xs leading-relaxed text-muted">
+                Выберите карточку клавишей Tab для управления стрелками. Также можно перетаскивать
+                её мышью.
+              </p>
             </Card>
           </aside>
         </div>

@@ -6,6 +6,7 @@ import { env } from '@/shared/config/env'
 
 import { mockCandidates } from '../data/candidates'
 import { mockProfiles } from '../data/profiles'
+import { mockSwipes } from '../data/swipes'
 
 const baseUrl = env.apiUrl.replace(/\/$/, '')
 
@@ -56,7 +57,8 @@ export const discoveryHandlers = [
     const filters = readSearchParams(url.searchParams)
 
     let candidates = mockCandidates.filter(
-      (candidate) => candidate.profile.userId !== mockProfiles.student.userId,
+      ({ profile }) =>
+        profile.userId !== mockProfiles.student.userId && !mockSwipes.has(profile.userId),
     )
 
     if (filters.mode === 'FRIENDS') {
