@@ -2,10 +2,18 @@ syntax = "proto3";
 
 package event.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/event/v1;eventv1";
 
 service EventService {
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse);
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
+  rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
+  rpc ListEventMembers(ListEventMembersRequest) returns (ListEventMembersResponse);
+  rpc JoinEvent(JoinEventRequest) returns (JoinEventResponse);
+  rpc LeaveEvent(LeaveEventRequest) returns (LeaveEventResponse);
 }
 
 enum EventRelation {
@@ -29,6 +37,85 @@ message ListEventsRequest {
 message ListEventsResponse {
   repeated EventCard items = 1;
   optional string next_cursor = 2;
+}
+
+message GetEventRequest {
+  string user_id = 1;
+  string event_id = 2;
+}
+
+message GetEventResponse {
+  EventDetail event = 1;
+}
+
+message CreateEventRequest {
+  string author_id = 1;
+  string title = 2;
+  string description = 3;
+  // Calendar date in YYYY-MM-DD (Europe/Moscow).
+  string date = 4;
+  EventTagIDs tags = 5;
+  // Event stores the original result for the same key and payload.
+  optional string idempotency_key = 6;
+}
+
+message CreateEventResponse {
+  EventDetail event = 1;
+}
+
+message UpdateEventRequest {
+  string author_id = 1;
+  string event_id = 2;
+  optional string title = 3;
+  optional string description = 4;
+  // Calendar date in YYYY-MM-DD (Europe/Moscow).
+  optional string date = 5;
+  // Missing keeps the current tags. An empty value clears all tags.
+  EventTagIDs tags = 6;
+}
+
+message EventTagIDs {
+  repeated string ids = 1;
+}
+
+message UpdateEventResponse {
+  EventDetail event = 1;
+}
+
+message ListEventMembersRequest {
+  string user_id = 1;
+  string event_id = 2;
+  string cursor = 3;
+  int32 limit = 4;
+}
+
+message ListEventMembersResponse {
+  repeated EventMember items = 1;
+  optional string next_cursor = 2;
+}
+
+message JoinEventRequest {
+  string user_id = 1;
+  string event_id = 2;
+}
+
+message JoinEventResponse {}
+
+message LeaveEventRequest {
+  string user_id = 1;
+  string event_id = 2;
+}
+
+message LeaveEventResponse {}
+
+message EventMember {
+  UserPreview user = 1;
+  google.protobuf.Timestamp joined_at = 2;
+}
+
+message EventDetail {
+  EventCard card = 1;
+  string description = 2;
 }
 
 message EventCard {

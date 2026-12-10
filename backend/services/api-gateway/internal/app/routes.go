@@ -24,7 +24,7 @@ type routeDependencies struct {
 	profiles      profile.Handler
 	matches       match.Handler
 	moderation    moderation.Handler
-	events        event.ListHandler
+	events        event.Handler
 	checkReady    func(context.Context) error
 }
 
@@ -41,12 +41,12 @@ func registerRoutes(mux *http.ServeMux, deps routeDependencies) {
 	deps.profiles.RegisterRoutes(api)
 	deps.matches.RegisterRoutes(api)
 	deps.moderation.RegisterRoutes(api)
-	api.Handle("GET /api/v1/events", deps.events)
+	deps.events.RegisterRoutes(api)
 	mux.Handle("/api/v1/", requestid.Assign(apiGroup(api, deps.verifySession)))
 }
 
 func (deps routeDependencies) ready(w http.ResponseWriter, r *http.Request) {
-	if deps.verifySession == nil || deps.events.ListEvents == nil || deps.profiles.Backend == nil ||
+	if deps.verifySession == nil || deps.events.ListEvents == nil || deps.events.Backend == nil || deps.profiles.Backend == nil ||
 		deps.matches.Backend == nil || deps.chats.Backend == nil || deps.moderation.Backend == nil || deps.checkReady == nil {
 		httpresponse.Unavailable(w, r)
 		return

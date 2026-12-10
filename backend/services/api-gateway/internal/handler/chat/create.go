@@ -36,7 +36,7 @@ func (h Handler) createForMatch(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound, http.StatusConflict)
 		return
 	}
-	item, ok := item.forResponse()
+	item, ok := item.ForResponse()
 	if !ok || item.MatchID == nil {
 		httpresponse.Unavailable(w, r)
 		return

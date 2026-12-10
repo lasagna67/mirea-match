@@ -9,11 +9,22 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const listEventsTimeout = 3 * time.Second
+const eventRPCTimeout = 3 * time.Second
+
+type grpcBackend struct {
+	client eventv1.EventServiceClient
+}
+
+func NewGRPCHandler(client eventv1.EventServiceClient) Handler {
+	return Handler{
+		ListHandler: ListHandler{ListEvents: NewGRPCList(client)},
+		Backend:     grpcBackend{client: client},
+	}
+}
 
 func NewGRPCList(client eventv1.EventServiceClient) func(context.Context, ListQuery) (Page, error) {
 	return func(ctx context.Context, query ListQuery) (Page, error) {
-		ctx, cancel := context.WithTimeout(ctx, listEventsTimeout)
+		ctx, cancel := context.WithTimeout(ctx, eventRPCTimeout)
 		defer cancel()
 
 		request := &eventv1.ListEventsRequest{

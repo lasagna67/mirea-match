@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
@@ -40,24 +39,8 @@ type Page struct {
 	NextCursor *string `json:"nextCursor"`
 }
 
-type Chat struct {
-	ChatID                string              `json:"chatId"`
-	MatchID               *string             `json:"matchId"`
-	EventID               string              `json:"eventId,omitempty"`
-	Participant           httpdto.UserPreview `json:"participant"`
-	CreatedAt             time.Time           `json:"createdAt"`
-	LastMessage           *LastMessagePreview `json:"lastMessage"`
-	UnreadCount           *int                `json:"unreadCount,omitempty"`
-	PeerLastReadMessageID *string             `json:"peerLastReadMessageId,omitempty"`
-	ReadOnly              *bool               `json:"readOnly,omitempty"`
-}
-
-type LastMessagePreview struct {
-	MessageID    string    `json:"messageId"`
-	SenderUserID string    `json:"senderUserId"`
-	Text         string    `json:"text"`
-	SentAt       time.Time `json:"sentAt"`
-}
+type Chat = httpdto.Chat
+type LastMessagePreview = httpdto.LastMessagePreview
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/chats", h.list)
@@ -87,7 +70,7 @@ func (h Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]Chat, 0, len(page.Items))
 	for _, item := range page.Items {
-		normalized, ok := item.forResponse()
+		normalized, ok := item.ForResponse()
 		if !ok {
 			httpresponse.Unavailable(w, r)
 			return
@@ -117,39 +100,12 @@ func (h Handler) get(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RPCError(w, r, err, http.StatusUnauthorized, http.StatusNotFound)
 		return
 	}
-	item, ok := item.forResponse()
+	item, ok := item.ForResponse()
 	if !ok || !strings.EqualFold(item.ChatID, chatID) {
 		httpresponse.Unavailable(w, r)
 		return
 	}
 	httpresponse.JSON(w, http.StatusOK, item)
-}
-
-func (c Chat) forResponse() (Chat, bool) {
-	if !httpinput.IsUUID(c.ChatID) || !httpinput.IsUUID(c.Participant.UserID) || c.Participant.DisplayName == "" || c.CreatedAt.IsZero() {
-		return Chat{}, false
-	}
-	if c.MatchID != nil && !httpinput.IsUUID(*c.MatchID) {
-		return Chat{}, false
-	}
-	if (c.MatchID == nil || c.EventID != "") && !httpinput.IsUUID(c.EventID) {
-		return Chat{}, false
-	}
-	if c.UnreadCount != nil && *c.UnreadCount < 0 ||
-		c.PeerLastReadMessageID != nil && !httpinput.IsUUID(*c.PeerLastReadMessageID) {
-		return Chat{}, false
-	}
-	if c.LastMessage != nil {
-		message := *c.LastMessage
-		if !httpinput.IsUUID(message.MessageID) || !httpinput.IsUUID(message.SenderUserID) ||
-			message.SentAt.IsZero() || utf8.RuneCountInString(message.Text) > 250 {
-			return Chat{}, false
-		}
-		message.SentAt = message.SentAt.UTC()
-		c.LastMessage = &message
-	}
-	c.CreatedAt = c.CreatedAt.UTC()
-	return c, true
 }
 
 func readListQuery(raw string) (ListQuery, error) {

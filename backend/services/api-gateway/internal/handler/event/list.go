@@ -175,13 +175,20 @@ func parseEventListQuery(rawQuery string) (ListQuery, error) {
 	if len(query.TagIDs) > 20 {
 		return ListQuery{}, errors.New("Допустимо не больше 20 значений tagId.")
 	}
-	seen := make(map[string]bool, len(query.TagIDs))
-	for _, tagID := range query.TagIDs {
+	if !validTagIDs(query.TagIDs) {
+		return ListQuery{}, errors.New("Каждый tagId должен быть уникальным UUID.")
+	}
+	return query, nil
+}
+
+func validTagIDs(ids []string) bool {
+	seen := make(map[string]bool, len(ids))
+	for _, tagID := range ids {
 		key := strings.ToLower(tagID)
 		if !httpinput.IsUUID(tagID) || seen[key] {
-			return ListQuery{}, errors.New("Каждый tagId должен быть уникальным UUID.")
+			return false
 		}
 		seen[key] = true
 	}
-	return query, nil
+	return true
 }
