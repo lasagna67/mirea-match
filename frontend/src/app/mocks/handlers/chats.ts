@@ -1,16 +1,54 @@
 import { delay, http, HttpResponse } from 'msw'
 
-import type { ChatPage } from '@/entities/chat'
-
 import { env } from '@/shared/config/env'
 
-import { mockChats } from '../data/chats'
+import type { ChatPage, ChatMessage, MessagePage, ReadCursor } from '@/entities/chat'
+
+import { mockChats, mockMessages, mockReadCursors } from '../data/chats'
+
+import { mockProfiles } from '../data/profiles'
 
 const baseUrl = env.apiUrl
 
 const mockConfig = {
   failList: false,
+  failDetail: false,
+  failMessages: false,
+  failSend: false,
+  failRead: false,
   delay: 500,
+}
+
+function chatError(status: number, code: string, message: string) {
+  return HttpResponse.json(
+    {
+      error: {
+        code,
+        message,
+      },
+    },
+    { status },
+  )
+}
+
+function unavailable() {
+  return chatError(503, 'SERVICE_UNAVAILABLE', 'Сервис чатов временно недоступен')
+}
+
+function notFound() {
+  return chatError(404, 'NOT_FOUND', 'Диалог не найден')
+}
+
+function findAccessibleChat(request: Request, chatId: string) {
+  const role = request.headers.get('X-Demo-Role')
+
+  // Пока тестовые диалоги принадлежат
+  // только демостуденту.
+  if (role !== 'student') {
+    return undefined
+  }
+
+  return mockChats.get(chatId)
 }
 
 export const chatHandlers = [
@@ -63,5 +101,202 @@ export const chatHandlers = [
       items,
       nextCursor: null,
     } satisfies ChatPage)
+  }),
+
+  http.get(`${baseUrl}/chats/:chatId`, async ({ request, params }) => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failDetail) {
+      return unavailable()
+    }
+
+    const chat = findAccessibleChat(request, String(params.chatId))
+
+    if (!chat) {
+      return notFound()
+    }
+
+    return HttpResponse.json(chat)
+  }),
+
+  http.get(`${baseUrl}/chats/:chatId/messages`, async ({ request, params }) => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failMessages) {
+      return unavailable()
+    }
+
+    const chatId = String(params.chatId)
+
+    const chat = findAccessibleChat(request, chatId)
+
+    if (!chat) {
+      return notFound()
+    }
+
+    const items = mockMessages.get(chatId) ?? []
+
+    return HttpResponse.json({
+      items,
+
+      nextCursor: null,
+
+      syncCursor: items.at(-1)?.messageId ?? 'initial',
+    } satisfies MessagePage)
+  }),
+
+  http.post(`${baseUrl}/chats/:chatId/messages`, async ({ request, params }) => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failSend) {
+      return unavailable()
+    }
+
+    const chatId = String(params.chatId)
+
+    const chat = findAccessibleChat(request, chatId)
+
+    if (!chat) {
+      return notFound()
+    }
+
+    if (chat.readOnly) {
+      return chatError(403, 'FORBIDDEN', 'Отправка сообщений недоступна')
+    }
+
+    const raw: unknown = await request.json().catch(() => null)
+
+    if (!raw || typeof raw !== 'object') {
+      return chatError(400, 'BAD_REQUEST', 'Некорректное тело запроса')
+    }
+
+    const body = raw as Record<string, unknown>
+
+    if (
+      typeof body.text !== 'string' ||
+      !body.text.trim() ||
+      body.text.length > 1000 ||
+      typeof body.clientMessageId !== 'string' ||
+      !body.clientMessageId
+    ) {
+      return chatError(422, 'VALIDATION_ERROR', 'Некорректное сообщение')
+    }
+
+    if (body.replyToId !== undefined && typeof body.replyToId !== 'string') {
+      return chatError(422, 'VALIDATION_ERROR', 'Некорректный идентификатор ответа')
+    }
+
+    const senderUserId = mockProfiles.student.userId
+
+    const messages = mockMessages.get(chatId) ?? []
+
+    const text = body.text.trim()
+
+    const replyToId = typeof body.replyToId === 'string' ? body.replyToId : null
+
+    // Защита от повторной отправки.
+    const existing = messages.find(
+      (message) =>
+        message.senderUserId === senderUserId && message.clientMessageId === body.clientMessageId,
+    )
+
+    if (existing) {
+      if (existing.text !== text || (existing.replyToId ?? null) !== replyToId) {
+        return chatError(409, 'CONFLICT', 'Идентификатор сообщения уже используется')
+      }
+
+      return HttpResponse.json(existing)
+    }
+
+    // Ответ возможен только на сообщение
+    // из текущего диалога.
+    if (replyToId !== null && !messages.some((message) => message.messageId === replyToId)) {
+      return chatError(422, 'VALIDATION_ERROR', 'Сообщение для ответа не найдено')
+    }
+
+    const message: ChatMessage = {
+      messageId: crypto.randomUUID(),
+
+      clientMessageId: body.clientMessageId,
+
+      chatId,
+
+      senderUserId,
+
+      text,
+
+      replyToId,
+
+      sentAt: new Date().toISOString(),
+    }
+
+    mockMessages.set(chatId, [...messages, message])
+
+    chat.lastMessage = {
+      messageId: message.messageId,
+
+      senderUserId,
+
+      text: message.text.slice(0, 250),
+
+      sentAt: message.sentAt,
+    }
+
+    return HttpResponse.json(message, {
+      status: 201,
+    })
+  }),
+
+  http.put(`${baseUrl}/chats/:chatId/read-cursor`, async ({ request, params }) => {
+    await delay(mockConfig.delay)
+
+    if (mockConfig.failRead) {
+      return unavailable()
+    }
+
+    const chatId = String(params.chatId)
+
+    const chat = findAccessibleChat(request, chatId)
+
+    if (!chat) {
+      return notFound()
+    }
+
+    const body = (await request.json().catch(() => null)) as {
+      lastReadMessageId?: string
+    } | null
+
+    const messages = mockMessages.get(chatId) ?? []
+
+    const index = messages.findIndex((message) => message.messageId === body?.lastReadMessageId)
+
+    if (index === -1) {
+      return chatError(422, 'VALIDATION_ERROR', 'Сообщение не найдено')
+    }
+
+    const previous = mockReadCursors.get(chatId)
+
+    const previousIndex = messages.findIndex(
+      (message) => message.messageId === previous?.lastReadMessageId,
+    )
+
+    // Позиция прочтения не откатывается назад.
+    if (previous && previousIndex >= index) {
+      return HttpResponse.json(previous)
+    }
+
+    const cursor: ReadCursor = {
+      lastReadMessageId: messages[index].messageId,
+
+      updatedAt: new Date().toISOString(),
+    }
+
+    mockReadCursors.set(chatId, cursor)
+
+    chat.unreadCount = messages
+      .slice(index + 1)
+      .filter((message) => message.senderUserId !== mockProfiles.student.userId).length
+
+    return HttpResponse.json(cursor)
   }),
 ]

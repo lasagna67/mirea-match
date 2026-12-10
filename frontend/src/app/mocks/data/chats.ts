@@ -1,4 +1,4 @@
-import type { Chat, ChatMessage } from '@/entities/chat'
+import type { Chat, ChatMessage, ReadCursor } from '@/entities/chat'
 
 import type { Match } from '@/entities/match'
 
@@ -65,6 +65,8 @@ const initialChat: Chat = {
 export const mockChats = new Map<string, Chat>([[initialChat.chatId, initialChat]])
 
 export const mockMessages = new Map<string, ChatMessage[]>([[initialChat.chatId, [initialMessage]]])
+
+export const mockReadCursors = new Map<string, ReadCursor>()
 
 mockMatches.set(initialMatch.matchId, initialMatch)
 

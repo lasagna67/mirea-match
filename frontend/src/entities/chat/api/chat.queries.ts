@@ -23,4 +23,21 @@ export const chatQueries = {
 
       enabled: role === 'student' || role === 'teacher',
     }),
+  detail: (role: string, chatId: string) =>
+    queryOptions({
+      queryKey: chatKeys.detail(chatId),
+
+      queryFn: ({ signal }) => chatApi.getById(role, chatId, signal),
+
+      enabled: Boolean(chatId),
+    }),
+
+  messages: (role: string, chatId: string) =>
+    queryOptions({
+      queryKey: chatKeys.messages(chatId),
+
+      queryFn: ({ signal }) => chatApi.getMessages(role, chatId, signal),
+
+      enabled: Boolean(chatId),
+    }),
 }
