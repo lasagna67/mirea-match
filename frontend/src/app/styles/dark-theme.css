@@ -1,0 +1,32 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Brand */
+  --color-primary: #819bff;
+  --color-accent: #a0b4ff;
+  --color-on-primary: #101725;
+
+  /* Text */
+  --color-foreground: #e8edf7;
+  --color-secondary: #b6c2d8;
+  --color-muted: #93a2bd;
+
+  /* Surfaces */
+  --color-background: #101725;
+  --color-surface: #171f30;
+  --color-tag: #222e43;
+  --color-selected: #25365c;
+
+  /* Borders */
+  --color-border: #29364d;
+  --color-input-border: #394963;
+
+  /* States */
+  --color-success: #66d9a6;
+  --color-error: #ff92a7;
+  --color-error-background: #341a26;
+  --color-on-error: #2d101a;
+
+  /* Events */
+  --color-today: #819bff;
+}

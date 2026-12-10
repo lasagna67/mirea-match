@@ -11,7 +11,7 @@ export function EventCover({ label = 'Мероприятие', className }: Even
   return (
     <div
       className={cn(
-        'relative flex h-36 items-end overflow-hidden bg-accent p-4 text-white',
+        'relative flex h-36 items-end overflow-hidden bg-brand-surface p-4 text-on-brand-surface',
         className,
       )}
     >

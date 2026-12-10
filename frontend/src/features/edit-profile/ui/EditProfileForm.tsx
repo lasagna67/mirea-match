@@ -157,7 +157,13 @@ export function EditProfileForm({ profile, onSaved, mode = 'edit' }: EditProfile
             <div className="grid grid-cols-3 gap-2">
               {draft.photos.map((photo, index) => (
                 <div key={index} className="relative aspect-square overflow-hidden rounded-button">
-                  <img src={photo} alt={`Фото ${index + 1}`} className="size-full object-cover" />
+                  <img
+                    src={photo}
+                    alt={`Фото ${index + 1}`}
+                    loading="eager"
+                    decoding="async"
+                    className="size-full object-cover"
+                  />
 
                   <button
                     type="button"

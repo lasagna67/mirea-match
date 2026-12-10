@@ -14,6 +14,8 @@ import type { NotificationSettings } from '@/entities/notification'
 
 import { useDemoSessionStore } from '@/entities/session'
 
+import { useThemeStore } from '@/shared/model/theme.store'
+
 import { useSearchNavigationStore } from '@/entities/discovery'
 
 import { Button } from '@/shared/ui/button'
@@ -44,6 +46,10 @@ function SettingRow({ title, description, checked, disabled, onChange }: Setting
 }
 
 export function SettingsPage() {
+  const theme = useThemeStore((state) => state.theme)
+
+  const setTheme = useThemeStore((state) => state.setTheme)
+
   const navigate = useNavigate()
 
   const queryClient = useQueryClient()
@@ -139,6 +145,18 @@ export function SettingsPage() {
       />
 
       <div className="mx-auto max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
+        {/* Appearance */}
+        <Card className="space-y-3">
+          <h2 className="font-extrabold text-foreground">Внешний вид</h2>
+
+          <SettingRow
+            title="Тёмная тема"
+            description="Изменить оформление приложения."
+            checked={theme === 'dark'}
+            onChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+          />
+        </Card>
+
         {/* University account */}
         <Card className="space-y-2">
           <h2 className="font-extrabold text-foreground">Университетская почта</h2>

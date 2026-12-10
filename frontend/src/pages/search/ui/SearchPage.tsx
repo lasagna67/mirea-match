@@ -68,7 +68,7 @@ export function SearchPage() {
             <SlidersHorizontal size={20} />
 
             {activeCount > 0 && (
-              <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-white">
+              <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
                 {activeCount}
               </span>
             )}

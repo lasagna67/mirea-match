@@ -94,6 +94,8 @@ export function UserProfilePage() {
                   <img
                     src={candidate.photos[0]}
                     alt={`${candidate.firstName} ${candidate.lastName}`}
+                    loading="eager"
+                    decoding="async"
                     className="size-full object-cover"
                   />
                 ) : (
@@ -112,6 +114,8 @@ export function UserProfilePage() {
                       key={index}
                       src={photo}
                       alt={`Фотография ${index + 2}`}
+                      loading="lazy"
+                      decoding="async"
                       className="aspect-square w-full rounded-card object-cover"
                     />
                   ))}

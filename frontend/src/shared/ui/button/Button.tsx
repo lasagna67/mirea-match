@@ -12,10 +12,13 @@ type ButtonProps = ComponentProps<'button'> & {
 }
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-white hover:bg-accent',
+  primary: 'bg-primary text-on-primary hover:bg-accent',
+
   secondary: 'border border-input-border bg-background text-primary hover:bg-selected',
+
   ghost: 'text-primary hover:bg-selected',
-  danger: 'bg-error text-white hover:opacity-90',
+
+  danger: 'bg-error text-on-error hover:opacity-90',
 }
 
 const sizes: Record<ButtonSize, string> = {
@@ -42,7 +45,7 @@ export function Button({
       aria-busy={loading}
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-button font-semibold transition-colors',
-        'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none',
+        'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
         'disabled:opacity-50',
         variants[variant],
         sizes[size],

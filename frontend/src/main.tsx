@@ -7,7 +7,25 @@ import '@/app/styles/index.css'
 import { App } from '@/app/App'
 import { enableMocking } from '@/app/mocks/enable-mocking'
 
+import { useThemeStore } from '@/shared/model/theme.store'
+
+import type { Theme } from '@/shared/model/theme.store'
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme
+}
+
 async function bootstrap() {
+  applyTheme(useThemeStore.getState().theme)
+
+  const unsubscribe = useThemeStore.subscribe((state, previousState) => {
+    if (state.theme !== previousState.theme) {
+      applyTheme(state.theme)
+    }
+  })
+
+  import.meta.hot?.dispose(unsubscribe)
+
   await enableMocking()
 
   createRoot(document.getElementById('root')!).render(

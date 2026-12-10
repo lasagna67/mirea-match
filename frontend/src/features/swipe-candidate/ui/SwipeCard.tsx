@@ -158,7 +158,7 @@ export function SwipeCard({ candidate, mode, onSwipe, onOpen }: SwipeCardProps) 
       <motion.div
         style={{ opacity: likeOpacity }}
         aria-hidden="true"
-        className="pointer-events-none absolute top-7 left-5 flex -rotate-6 items-center gap-2 rounded-lg border-2 border-success bg-white/95 px-3 py-2 text-sm font-extrabold text-success"
+        className="pointer-events-none absolute top-7 left-5 flex -rotate-6 items-center gap-2 rounded-lg border-2 border-success bg-background/95 px-3 py-2 text-sm font-extrabold text-success"
       >
         <Check size={20} />
         Интересно
@@ -168,7 +168,7 @@ export function SwipeCard({ candidate, mode, onSwipe, onOpen }: SwipeCardProps) 
       <motion.div
         style={{ opacity: dislikeOpacity }}
         aria-hidden="true"
-        className="pointer-events-none absolute top-7 right-5 flex rotate-6 items-center gap-2 rounded-lg border-2 border-error bg-white/95 px-3 py-2 text-sm font-extrabold text-error"
+        className="pointer-events-none absolute top-7 right-5 flex rotate-6 items-center gap-2 rounded-lg border-2 border-error bg-background/95 px-3 py-2 text-sm font-extrabold text-error"
       >
         <X size={20} />
         Пропустить
