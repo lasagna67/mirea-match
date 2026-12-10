@@ -91,7 +91,7 @@ export function EventsPage() {
             <Link
               to="/events/create"
               aria-label="Создать мероприятие"
-              className="flex size-10 items-center justify-center rounded-full bg-primary text-white"
+              className="flex size-10 items-center justify-center rounded-full bg-primary text-on-primary"
             >
               <Plus size={22} />
             </Link>

@@ -95,7 +95,7 @@ export function EventCalendar({
                 className={cn(
                   'relative flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-bold transition-colors',
 
-                  selected ? 'bg-primary text-white' : 'text-foreground hover:bg-tag',
+                  selected ? 'bg-primary text-on-primary' : 'text-foreground hover:bg-tag',
 
                   count > 0 && !selected && 'bg-selected text-primary',
 
@@ -111,7 +111,7 @@ export function EventCalendar({
                     className={cn(
                       'mt-0.5 text-[10px] leading-none',
 
-                      selected ? 'text-white' : 'text-primary',
+                      selected ? 'text-on-primary' : 'text-primary',
                     )}
                   >
                     {count}

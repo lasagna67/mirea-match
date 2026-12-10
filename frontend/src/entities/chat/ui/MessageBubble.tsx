@@ -39,7 +39,7 @@ export function MessageBubble({
           'max-w-[85%] min-w-0 space-y-2 rounded-2xl px-3.5 py-2.5 md:max-w-[75%]',
 
           isMine
-            ? 'rounded-br-sm bg-primary text-white'
+            ? 'rounded-br-sm bg-primary text-on-primary'
             : 'rounded-bl-sm border border-border bg-background text-foreground',
         )}
       >
@@ -48,7 +48,7 @@ export function MessageBubble({
             className={cn(
               'rounded-lg border-l-2 px-2.5 py-2',
 
-              isMine ? 'border-white/70 bg-white/10' : 'border-primary bg-selected',
+              isMine ? 'border-on-primary/70 bg-on-primary/10' : 'border-primary bg-selected',
             )}
           >
             {replyAuthor && (
@@ -56,7 +56,7 @@ export function MessageBubble({
                 className={cn(
                   'text-xs font-bold',
 
-                  isMine ? 'text-white' : 'text-primary',
+                  isMine ? 'text-on-primary' : 'text-primary',
                 )}
               >
                 {replyAuthor}
@@ -77,7 +77,7 @@ export function MessageBubble({
           className={cn(
             'flex items-center justify-end gap-1 text-[10px]',
 
-            isMine ? 'text-white/75' : 'text-muted',
+            isMine ? 'text-on-primary/75' : 'text-muted',
           )}
         >
           <time dateTime={message.sentAt}>{time}</time>

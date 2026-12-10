@@ -1,7 +1,8 @@
-@theme {
+@theme static {
   /* Brand */
   --color-primary: #2447d8;
   --color-accent: #1e3cc6;
+  --color-on-primary: #ffffff;
 
   /* Text */
   --color-foreground: #14274b;
@@ -14,6 +15,10 @@
   --color-tag: #edf1f8;
   --color-selected: #eaf0ff;
 
+  /* Decorative surfaces */
+  --color-brand-surface: #1e3cc6;
+  --color-on-brand-surface: #ffffff;
+
   /* Borders */
   --color-border: #e0e7f2;
   --color-input-border: #cad5e7;
@@ -22,6 +27,7 @@
   --color-success: #176449;
   --color-error: #a21d3d;
   --color-error-background: #fff4f6;
+  --color-on-error: #ffffff;
 
   /* Events */
   --color-today: #7691eb;
