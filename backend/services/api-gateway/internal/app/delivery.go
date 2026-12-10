@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/pkg/server"
 )
 
@@ -12,7 +12,11 @@ type Delivery struct {
 }
 
 func NewDelivery(infra *Infra) *Delivery {
-	infra.server.Mux().HandleFunc("GET /health", handler.Health)
+	registerRoutes(infra.server.Mux(), routeDependencies{
+		auth:       infra.auth,
+		events:     event.ListHandler{ListEvents: event.NewGRPCList(infra.events)},
+		checkReady: infra.checkEventReady,
+	})
 	return &Delivery{server: infra.server}
 }
 

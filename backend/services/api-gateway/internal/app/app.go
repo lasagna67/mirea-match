@@ -20,7 +20,6 @@ func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	return &App{
 		infra:    infra,
 		delivery: NewDelivery(infra),
@@ -29,10 +28,6 @@ func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
 
 func (app *App) Close() error {
 	return app.infra.Close()
-}
-
-func (app *App) Healthy(ctx context.Context) error {
-	return app.infra.Healthy(ctx)
 }
 
 // Run serves HTTP until the server fails or the context is cancelled.
