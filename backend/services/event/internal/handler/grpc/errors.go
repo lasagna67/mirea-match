@@ -25,6 +25,8 @@ func (s *Handler) eventError(ctx context.Context, operation string, err error) e
 		return status.Error(codes.AlreadyExists, "idempotency key already used for a different payload")
 	case errors.Is(err, domain.ErrTagsUnavailable):
 		return fieldError("tagId", err.Error())
+	case errors.Is(err, domain.ErrAuthorNameUnavailable):
+		return fieldError("organizer.displayName", err.Error())
 	case errors.As(err, &invalid):
 		return fieldError(invalid.Field, invalid.Error())
 	case ctx.Err() != nil:

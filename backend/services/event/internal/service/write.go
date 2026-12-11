@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
@@ -20,7 +21,7 @@ func (s *Service) CreateEvent(ctx context.Context, actor domain.Actor, input Cre
 		return domain.EventDetail{}, err
 	}
 	params := CreateParams{
-		EventDraft: input.EventDraft, AuthorID: actor.ID, AuthorName: actor.OrganizerName(),
+		EventDraft: input.EventDraft, AuthorID: actor.ID,
 		IdempotencyKey: input.IdempotencyKey,
 	}
 	if input.IdempotencyKey != nil {
@@ -34,7 +35,23 @@ func (s *Service) CreateEvent(ctx context.Context, actor domain.Actor, input Cre
 		}
 		fingerprint := sha256.Sum256(payload)
 		params.PayloadHash = fingerprint[:]
+		// A stored response should be replayable even when Profile is unavailable.
+		result, found, err := s.events.FindCreateResult(ctx, actor.ID, *input.IdempotencyKey, params.PayloadHash)
+		if err != nil || found {
+			return result, err
+		}
 	}
+	if s.organizerName == nil {
+		return domain.EventDetail{}, errors.New("organizer profile lookup is unavailable")
+	}
+	name, err := s.organizerName(ctx, actor.ID)
+	if err != nil {
+		return domain.EventDetail{}, fmt.Errorf("resolve organizer name: %w", err)
+	}
+	if !domain.ValidDisplayName(name) {
+		return domain.EventDetail{}, domain.ErrAuthorNameUnavailable
+	}
+	params.AuthorName = name
 	return s.events.CreateEvent(ctx, params)
 }
 

@@ -29,7 +29,14 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	listener := bufconn.Listen(1024 * 1024)
 	t.Cleanup(func() { _ = listener.Close() })
 	server := grpc.NewServer()
-	eventv1.RegisterEventServiceServer(server, eventgrpc.New(service.New(eventRepo{}, nil), slog.Default()))
+	const organizerName = "Анна Петрова"
+	events := service.New(eventRepo{}, nil, func(_ context.Context, userID string) (string, error) {
+		if userID != actorID {
+			return "", errors.New("unexpected organizer ID")
+		}
+		return organizerName, nil
+	})
+	eventv1.RegisterEventServiceServer(server, eventgrpc.New(events, slog.Default()))
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 
@@ -48,12 +55,12 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	defer cancel()
 
 	request := &eventv1.CreateEventRequest{
-		AuthorId: actorID, AuthorName: "Организатор", AuthorRoles: []string{"ADMIN"},
+		AuthorId: actorID, AuthorName: "Имя от вызывающего", AuthorRoles: []string{"ADMIN"},
 		Title: "Встреча", Description: "Описание", Date: "2027-01-20",
 	}
 	response, err := client.CreateEvent(ctx, request)
 	card := response.GetEvent().GetCard()
-	if err != nil || card.GetEventId() != eventID || card.GetOrganizer().GetDisplayName() != request.GetAuthorName() ||
+	if err != nil || card.GetEventId() != eventID || card.GetOrganizer().GetDisplayName() != organizerName ||
 		response.GetEvent().GetDescription() != request.GetDescription() {
 		t.Fatalf("unexpected create response: %v, %v", response, err)
 	}

@@ -37,7 +37,7 @@ func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
 		}
 		return nil, nil
 	})
-	events := New(memberStore{list: store}, profiles)
+	events := New(memberStore{list: store}, profiles, nil)
 	page, err := events.ListEventMembers(t.Context(), viewerID, firstEvent, "", 1)
 	if err != nil || len(page.Items) != 0 || page.NextCursor == nil {
 		t.Fatalf("private first member: %+v, %v", page, err)
@@ -46,7 +46,7 @@ func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].UserID != second.UserID || page.NextCursor != nil {
 		t.Fatalf("visible second member: %+v, %v", page, err)
 	}
-	if _, err := New(memberStore{list: store}, nil).ListEventMembers(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, ErrProfilesUnavailable) {
+	if _, err := New(memberStore{list: store}, nil, nil).ListEventMembers(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, ErrProfilesUnavailable) {
 		t.Fatalf("missing profile adapter: %v", err)
 	}
 }
@@ -84,7 +84,7 @@ func TestCheckMemberChat(t *testing.T) {
 		{"member of own event", memberID, MemberChatState{OwnerID: viewerID, Joined: true}, nil, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			events := New(memberStore{chatState: tt.state, chatError: tt.repoError}, nil)
+			events := New(memberStore{chatState: tt.state, chatError: tt.repoError}, nil, nil)
 			if err := events.CheckMemberChat(t.Context(), actor, firstEvent, tt.targetID); !errors.Is(err, tt.want) {
 				t.Fatalf("got %v, want %v", err, tt.want)
 			}

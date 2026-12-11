@@ -12,6 +12,7 @@ type Repository interface {
 	GetEvent(ctx context.Context, userID, eventID string) (domain.EventDetail, error)
 	JoinEvent(ctx context.Context, userID, eventID string) error
 	LeaveEvent(ctx context.Context, userID, eventID string) error
+	FindCreateResult(ctx context.Context, authorID, key string, payloadHash []byte) (domain.EventDetail, bool, error)
 	CreateEvent(ctx context.Context, params CreateParams) (domain.EventDetail, error)
 	UpdateEvent(ctx context.Context, authorID, eventID string, changes domain.EventChanges) (domain.EventDetail, error)
 	ListMemberRecords(ctx context.Context, eventID string, query MemberQuery) ([]domain.MemberRecord, error)

@@ -24,6 +24,27 @@ const lockCreateKey = `SELECT pg_advisory_xact_lock(hashtextextended(($1::text::
 const loadCreateResult = `SELECT payload_hash, response FROM event_create_requests WHERE author_id = $1::text::uuid AND idempotency_key = $2`
 const saveCreateResult = `INSERT INTO event_create_requests (author_id, idempotency_key, payload_hash, response) VALUES ($1::text::uuid, $2, $3, $4)`
 
+func (r *Events) FindCreateResult(ctx context.Context, authorID, key string, payloadHash []byte) (domain.EventDetail, bool, error) {
+	return readCreateResult(r.pool.QueryRow(ctx, loadCreateResult, authorID, key), payloadHash)
+}
+
+func readCreateResult(row pgx.Row, payloadHash []byte) (domain.EventDetail, bool, error) {
+	var hash, response []byte
+	err := row.Scan(&hash, &response)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.EventDetail{}, false, nil
+	}
+	if err != nil {
+		return domain.EventDetail{}, false, fmt.Errorf("load event creation result: %w", err)
+	}
+	if !bytes.Equal(hash, payloadHash) {
+		return domain.EventDetail{}, false, domain.ErrConflict
+	}
+	var result domain.EventDetail
+	err = json.Unmarshal(response, &result)
+	return result, true, err
+}
+
 func (r *Events) CreateEvent(ctx context.Context, params service.CreateParams) (domain.EventDetail, error) {
 	var result domain.EventDetail
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
@@ -32,20 +53,11 @@ func (r *Events) CreateEvent(ctx context.Context, params service.CreateParams) (
 			if _, err := tx.Exec(ctx, lockCreateKey, params.AuthorID, *params.IdempotencyKey); err != nil {
 				return fmt.Errorf("lock event creation key: %w", err)
 			}
-			var hash, response []byte
-			err := tx.QueryRow(ctx, loadCreateResult, params.AuthorID, *params.IdempotencyKey).Scan(&hash, &response)
-			switch {
-			case err == nil:
-				if !bytes.Equal(hash, params.PayloadHash) {
-					return domain.ErrConflict
-				}
-				return json.Unmarshal(response, &result)
-			case !errors.Is(err, pgx.ErrNoRows):
-				return fmt.Errorf("load event creation result: %w", err)
+			saved, found, err := readCreateResult(tx.QueryRow(ctx, loadCreateResult, params.AuthorID, *params.IdempotencyKey), params.PayloadHash)
+			if err != nil || found {
+				result = saved
+				return err
 			}
-		}
-		if params.AuthorName == "" {
-			return domain.ErrAuthorNameUnavailable
 		}
 		var id string
 		err := tx.QueryRow(ctx, createEvent, params.AuthorID, params.AuthorName, params.Title, params.Description, params.Date).Scan(&id)

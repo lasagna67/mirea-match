@@ -13,10 +13,9 @@ var ErrInvalidSession = errors.New("invalid session")
 const AccessCookieName = "matcher_session"
 
 type Session struct {
-	UserID      string
-	CSRFToken   string
-	Roles       []string
-	DisplayName string
+	UserID    string
+	CSRFToken string
+	Roles     []string
 }
 
 type VerifySession func(ctx context.Context, sessionToken string) (Session, error)
@@ -54,10 +53,6 @@ func UserID(ctx context.Context) string {
 
 func Roles(ctx context.Context) []string {
 	return sessionFromContext(ctx).Roles
-}
-
-func DisplayName(ctx context.Context) string {
-	return sessionFromContext(ctx).DisplayName
 }
 
 func sessionFromContext(ctx context.Context) Session {
