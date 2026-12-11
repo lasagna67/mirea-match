@@ -99,11 +99,11 @@ func (h *Handler) UploadAvatar(ctx context.Context, req *pb.UploadAvatarRequest)
 	if err := requireCaller(req.GetUserId()); err != nil {
 		return nil, err
 	}
-	url, err := h.service.UploadAvatar(ctx, req.GetUserId(), req.GetAvatarUrl())
+	key, err := h.service.UploadAvatar(ctx, req.GetUserId(), req.GetObjectKey())
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.UploadAvatarResponse{AvatarUrl: url}, nil
+	return &pb.UploadAvatarResponse{ObjectKey: key}, nil
 }
 
 func (h *Handler) RemoveAvatar(ctx context.Context, req *pb.RemoveAvatarRequest) (*pb.RemoveAvatarResponse, error) {
@@ -120,11 +120,11 @@ func (h *Handler) UploadResume(ctx context.Context, req *pb.UploadResumeRequest)
 	if err := requireCaller(req.GetUserId()); err != nil {
 		return nil, err
 	}
-	url, err := h.service.UploadResume(ctx, req.GetUserId(), req.GetResumeUrl())
+	key, err := h.service.UploadResume(ctx, req.GetUserId(), req.GetObjectKey())
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.UploadResumeResponse{ResumeUrl: url}, nil
+	return &pb.UploadResumeResponse{ObjectKey: key}, nil
 }
 
 func (h *Handler) RemoveResume(ctx context.Context, req *pb.RemoveResumeRequest) (*pb.RemoveResumeResponse, error) {
@@ -202,6 +202,12 @@ func rpcError(err error) error {
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidAvatarLink.Error())
 	case errors.Is(err, profileerrors.ErrInvalidResumeLink):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidResumeLink.Error())
+	case errors.Is(err, profileerrors.ErrInvalidMediaObjectKey):
+		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidMediaObjectKey.Error())
+	case errors.Is(err, profileerrors.ErrMediaObjectNotFound):
+		return status.Error(codes.NotFound, profileerrors.ErrMediaObjectNotFound.Error())
+	case errors.Is(err, profileerrors.ErrAvatarStorageUnavailable):
+		return status.Error(codes.Unavailable, profileerrors.ErrAvatarStorageUnavailable.Error())
 	case errors.Is(err, profileerrors.ErrDatabaseUnavailable):
 		return status.Error(codes.Unavailable, profileerrors.ErrDatabaseUnavailable.Error())
 	case errors.Is(err, profileerrors.ErrMatchCheckUnavailable):

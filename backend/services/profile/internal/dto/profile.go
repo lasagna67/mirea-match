@@ -12,6 +12,7 @@ type Profile struct {
 	Institute          *string
 	Description        *string
 	AvatarLink         *string
+	ResumeLink         *string
 	TagIDs             []string
 	GoalIDs            []string
 	InterestedEventIDs []string
@@ -32,6 +33,7 @@ type OwnProfile struct {
 	GoalIDs                 []string
 	InterestedEventIDs      []string
 	AvatarURL               *string
+	ResumeURL               *string
 	State                   string
 	Privacy                 Privacy
 	UniversityManagedFields []string
@@ -47,6 +49,7 @@ type PublicProfile struct {
 	UserID             string
 	DisplayName        string
 	AvatarURL          *string
+	ResumeURL          *string
 	UniversityVerified *bool
 	Institute          string
 	Course             int

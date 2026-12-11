@@ -9,15 +9,26 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/config"
 	"github.com/lasagna67/mirea-match/backend/services/profile/pkg/grpcserver"
 	"github.com/lasagna67/mirea-match/backend/services/profile/pkg/logger"
+	"github.com/lasagna67/mirea-match/backend/services/profile/pkg/minio"
 	"github.com/lasagna67/mirea-match/backend/services/profile/pkg/postgres"
 )
 
 type Infra struct {
 	server   *grpcserver.Server
 	postgres *postgres.Postgres
+	minio    *minio.MinIO
 }
 
 func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
+	var storage *minio.MinIO
+	if cfg.MinIO.BucketName != "" {
+		var err error
+		storage, err = minio.NewMinIO(cfg.MinIO)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	db, err := postgres.NewPostgres(cfg.Postgres)
 	if err != nil {
 		return nil, err
@@ -26,6 +37,7 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	return &Infra{
 		server:   grpcserver.NewServer(cfg.GRPC, log),
 		postgres: db,
+		minio:    storage,
 	}, nil
 }
 
