@@ -8,51 +8,75 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func (h *Handler) GenerateAvatarUploadURL(ctx context.Context, req *pb.MediaUploadURLRequest) (*pb.MediaUploadURLResponse, error) {
-	return mediaUploadURL(ctx, req, h.service.GenerateAvatarUploadURL)
-}
-
-func (h *Handler) GenerateAvatarDownloadURL(ctx context.Context, req *pb.MediaObjectURLRequest) (*pb.MediaObjectURLResponse, error) {
-	return mediaObjectURL(ctx, req, h.service.GenerateAvatarDownloadURL)
-}
-
-func (h *Handler) GenerateAvatarDeleteURL(ctx context.Context, req *pb.MediaObjectURLRequest) (*pb.MediaObjectURLResponse, error) {
-	return mediaObjectURL(ctx, req, h.service.GenerateAvatarDeleteURL)
-}
-
-func (h *Handler) GenerateResumeUploadURL(ctx context.Context, req *pb.MediaUploadURLRequest) (*pb.MediaUploadURLResponse, error) {
-	return mediaUploadURL(ctx, req, h.service.GenerateResumeUploadURL)
-}
-
-func (h *Handler) GenerateResumeDownloadURL(ctx context.Context, req *pb.MediaObjectURLRequest) (*pb.MediaObjectURLResponse, error) {
-	return mediaObjectURL(ctx, req, h.service.GenerateResumeDownloadURL)
-}
-
-func (h *Handler) GenerateResumeDeleteURL(ctx context.Context, req *pb.MediaObjectURLRequest) (*pb.MediaObjectURLResponse, error) {
-	return mediaObjectURL(ctx, req, h.service.GenerateResumeDeleteURL)
-}
-
-func mediaUploadURL(ctx context.Context, req *pb.MediaUploadURLRequest, generate func(context.Context, string, int64, int64) (string, string, error)) (*pb.MediaUploadURLResponse, error) {
-	if err := requireCaller(req.GetUserId()); err != nil {
+func (h *Handler) GenerateAvatarUploadURL(ctx context.Context, req *pb.GenerateAvatarUploadURLRequest) (*pb.GenerateAvatarUploadURLResponse, error) {
+	key, url, err := mediaUploadURL(ctx, req.GetUserId(), req.GetFileSize(), req.GetMaxSize(), h.service.GenerateAvatarUploadURL)
+	if err != nil {
 		return nil, err
 	}
-	if req.GetFileSize() <= 0 || req.GetMaxSize() <= 0 || req.GetFileSize() > req.GetMaxSize() {
-		return nil, status.Error(codes.InvalidArgument, "file_size must be positive and within max_size")
-	}
-	key, url, err := generate(ctx, req.GetUserId(), req.GetFileSize(), req.GetMaxSize())
-	if err != nil {
-		return nil, rpcError(err)
-	}
-	return &pb.MediaUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
+	return &pb.GenerateAvatarUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
 }
 
-func mediaObjectURL(ctx context.Context, req *pb.MediaObjectURLRequest, generate func(context.Context, string, string) (string, error)) (*pb.MediaObjectURLResponse, error) {
-	if err := requireCaller(req.GetUserId()); err != nil {
+func (h *Handler) GenerateAvatarDownloadURL(ctx context.Context, req *pb.GenerateAvatarDownloadURLRequest) (*pb.GenerateAvatarDownloadURLResponse, error) {
+	url, err := mediaObjectURL(ctx, req.GetUserId(), req.GetObjectKey(), h.service.GenerateAvatarDownloadURL)
+	if err != nil {
 		return nil, err
 	}
-	url, err := generate(ctx, req.GetUserId(), req.GetObjectKey())
+	return &pb.GenerateAvatarDownloadURLResponse{Url: url}, nil
+}
+
+func (h *Handler) GenerateAvatarDeleteURL(ctx context.Context, req *pb.GenerateAvatarDeleteURLRequest) (*pb.GenerateAvatarDeleteURLResponse, error) {
+	url, err := mediaObjectURL(ctx, req.GetUserId(), req.GetObjectKey(), h.service.GenerateAvatarDeleteURL)
 	if err != nil {
-		return nil, rpcError(err)
+		return nil, err
 	}
-	return &pb.MediaObjectURLResponse{Url: url}, nil
+	return &pb.GenerateAvatarDeleteURLResponse{Url: url}, nil
+}
+
+func (h *Handler) GenerateResumeUploadURL(ctx context.Context, req *pb.GenerateResumeUploadURLRequest) (*pb.GenerateResumeUploadURLResponse, error) {
+	key, url, err := mediaUploadURL(ctx, req.GetUserId(), req.GetFileSize(), req.GetMaxSize(), h.service.GenerateResumeUploadURL)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GenerateResumeUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
+}
+
+func (h *Handler) GenerateResumeDownloadURL(ctx context.Context, req *pb.GenerateResumeDownloadURLRequest) (*pb.GenerateResumeDownloadURLResponse, error) {
+	url, err := mediaObjectURL(ctx, req.GetUserId(), req.GetObjectKey(), h.service.GenerateResumeDownloadURL)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GenerateResumeDownloadURLResponse{Url: url}, nil
+}
+
+func (h *Handler) GenerateResumeDeleteURL(ctx context.Context, req *pb.GenerateResumeDeleteURLRequest) (*pb.GenerateResumeDeleteURLResponse, error) {
+	url, err := mediaObjectURL(ctx, req.GetUserId(), req.GetObjectKey(), h.service.GenerateResumeDeleteURL)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GenerateResumeDeleteURLResponse{Url: url}, nil
+}
+
+func mediaUploadURL(ctx context.Context, userID string, fileSize, maxSize int64, generate func(context.Context, string, int64, int64) (string, string, error)) (string, string, error) {
+	if err := requireCaller(userID); err != nil {
+		return "", "", err
+	}
+	if fileSize <= 0 || maxSize <= 0 || fileSize > maxSize {
+		return "", "", status.Error(codes.InvalidArgument, "file_size must be positive and within max_size")
+	}
+	key, url, err := generate(ctx, userID, fileSize, maxSize)
+	if err != nil {
+		return "", "", rpcError(err)
+	}
+	return key, url, nil
+}
+
+func mediaObjectURL(ctx context.Context, userID, key string, generate func(context.Context, string, string) (string, error)) (string, error) {
+	if err := requireCaller(userID); err != nil {
+		return "", err
+	}
+	url, err := generate(ctx, userID, key)
+	if err != nil {
+		return "", rpcError(err)
+	}
+	return url, nil
 }

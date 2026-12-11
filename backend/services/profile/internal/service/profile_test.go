@@ -98,7 +98,7 @@ func TestAvatarLinkErrors(t *testing.T) {
 	svc = NewServiceWithStorage(profileReaderStub{setAvatarLink: func(string, *string) error {
 		return profileerrors.ErrProfileNotFound
 	}}, mediaStorageStub{exists: true})
-	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-" + userID + "/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
 		t.Fatalf("UploadAvatar() for a missing profile = %q, %v", got, err)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {

@@ -20,14 +20,14 @@ func TestGenerateAvatarUploadURL(t *testing.T) {
 		return "avatar-key", "upload-url", nil
 	}})
 
-	_, err := h.GenerateAvatarUploadURL(t.Context(), &pb.MediaUploadURLRequest{
+	_, err := h.GenerateAvatarUploadURL(t.Context(), &pb.GenerateAvatarUploadURLRequest{
 		UserId: userID, FileSize: 21, MaxSize: 20,
 	})
 	if status.Code(err) != codes.InvalidArgument || called {
 		t.Fatalf("oversized upload reached service or returned the wrong status: %v", err)
 	}
 
-	got, err := h.GenerateAvatarUploadURL(t.Context(), &pb.MediaUploadURLRequest{
+	got, err := h.GenerateAvatarUploadURL(t.Context(), &pb.GenerateAvatarUploadURLRequest{
 		UserId: userID, FileSize: 10, MaxSize: 20,
 	})
 	if err != nil || !called || got.GetObjectKey() != "avatar-key" || got.GetUploadUrl() != "upload-url" {

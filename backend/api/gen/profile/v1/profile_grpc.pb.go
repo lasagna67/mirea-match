@@ -55,12 +55,12 @@ type ProfileServiceClient interface {
 	RemoveAvatar(ctx context.Context, in *RemoveAvatarRequest, opts ...grpc.CallOption) (*RemoveAvatarResponse, error)
 	UploadResume(ctx context.Context, in *UploadResumeRequest, opts ...grpc.CallOption) (*UploadResumeResponse, error)
 	RemoveResume(ctx context.Context, in *RemoveResumeRequest, opts ...grpc.CallOption) (*RemoveResumeResponse, error)
-	GenerateAvatarUploadURL(ctx context.Context, in *MediaUploadURLRequest, opts ...grpc.CallOption) (*MediaUploadURLResponse, error)
-	GenerateAvatarDownloadURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error)
-	GenerateAvatarDeleteURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error)
-	GenerateResumeUploadURL(ctx context.Context, in *MediaUploadURLRequest, opts ...grpc.CallOption) (*MediaUploadURLResponse, error)
-	GenerateResumeDownloadURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error)
-	GenerateResumeDeleteURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error)
+	GenerateAvatarUploadURL(ctx context.Context, in *GenerateAvatarUploadURLRequest, opts ...grpc.CallOption) (*GenerateAvatarUploadURLResponse, error)
+	GenerateAvatarDownloadURL(ctx context.Context, in *GenerateAvatarDownloadURLRequest, opts ...grpc.CallOption) (*GenerateAvatarDownloadURLResponse, error)
+	GenerateAvatarDeleteURL(ctx context.Context, in *GenerateAvatarDeleteURLRequest, opts ...grpc.CallOption) (*GenerateAvatarDeleteURLResponse, error)
+	GenerateResumeUploadURL(ctx context.Context, in *GenerateResumeUploadURLRequest, opts ...grpc.CallOption) (*GenerateResumeUploadURLResponse, error)
+	GenerateResumeDownloadURL(ctx context.Context, in *GenerateResumeDownloadURLRequest, opts ...grpc.CallOption) (*GenerateResumeDownloadURLResponse, error)
+	GenerateResumeDeleteURL(ctx context.Context, in *GenerateResumeDeleteURLRequest, opts ...grpc.CallOption) (*GenerateResumeDeleteURLResponse, error)
 	ListCatalog(ctx context.Context, in *ListCatalogRequest, opts ...grpc.CallOption) (*ListCatalogResponse, error)
 	CreateCatalogTerm(ctx context.Context, in *CreateCatalogTermRequest, opts ...grpc.CallOption) (*CreateCatalogTermResponse, error)
 }
@@ -163,9 +163,9 @@ func (c *profileServiceClient) RemoveResume(ctx context.Context, in *RemoveResum
 	return out, nil
 }
 
-func (c *profileServiceClient) GenerateAvatarUploadURL(ctx context.Context, in *MediaUploadURLRequest, opts ...grpc.CallOption) (*MediaUploadURLResponse, error) {
+func (c *profileServiceClient) GenerateAvatarUploadURL(ctx context.Context, in *GenerateAvatarUploadURLRequest, opts ...grpc.CallOption) (*GenerateAvatarUploadURLResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MediaUploadURLResponse)
+	out := new(GenerateAvatarUploadURLResponse)
 	err := c.cc.Invoke(ctx, ProfileService_GenerateAvatarUploadURL_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -173,9 +173,9 @@ func (c *profileServiceClient) GenerateAvatarUploadURL(ctx context.Context, in *
 	return out, nil
 }
 
-func (c *profileServiceClient) GenerateAvatarDownloadURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error) {
+func (c *profileServiceClient) GenerateAvatarDownloadURL(ctx context.Context, in *GenerateAvatarDownloadURLRequest, opts ...grpc.CallOption) (*GenerateAvatarDownloadURLResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MediaObjectURLResponse)
+	out := new(GenerateAvatarDownloadURLResponse)
 	err := c.cc.Invoke(ctx, ProfileService_GenerateAvatarDownloadURL_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -183,9 +183,9 @@ func (c *profileServiceClient) GenerateAvatarDownloadURL(ctx context.Context, in
 	return out, nil
 }
 
-func (c *profileServiceClient) GenerateAvatarDeleteURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error) {
+func (c *profileServiceClient) GenerateAvatarDeleteURL(ctx context.Context, in *GenerateAvatarDeleteURLRequest, opts ...grpc.CallOption) (*GenerateAvatarDeleteURLResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MediaObjectURLResponse)
+	out := new(GenerateAvatarDeleteURLResponse)
 	err := c.cc.Invoke(ctx, ProfileService_GenerateAvatarDeleteURL_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -193,9 +193,9 @@ func (c *profileServiceClient) GenerateAvatarDeleteURL(ctx context.Context, in *
 	return out, nil
 }
 
-func (c *profileServiceClient) GenerateResumeUploadURL(ctx context.Context, in *MediaUploadURLRequest, opts ...grpc.CallOption) (*MediaUploadURLResponse, error) {
+func (c *profileServiceClient) GenerateResumeUploadURL(ctx context.Context, in *GenerateResumeUploadURLRequest, opts ...grpc.CallOption) (*GenerateResumeUploadURLResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MediaUploadURLResponse)
+	out := new(GenerateResumeUploadURLResponse)
 	err := c.cc.Invoke(ctx, ProfileService_GenerateResumeUploadURL_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -203,9 +203,9 @@ func (c *profileServiceClient) GenerateResumeUploadURL(ctx context.Context, in *
 	return out, nil
 }
 
-func (c *profileServiceClient) GenerateResumeDownloadURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error) {
+func (c *profileServiceClient) GenerateResumeDownloadURL(ctx context.Context, in *GenerateResumeDownloadURLRequest, opts ...grpc.CallOption) (*GenerateResumeDownloadURLResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MediaObjectURLResponse)
+	out := new(GenerateResumeDownloadURLResponse)
 	err := c.cc.Invoke(ctx, ProfileService_GenerateResumeDownloadURL_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -213,9 +213,9 @@ func (c *profileServiceClient) GenerateResumeDownloadURL(ctx context.Context, in
 	return out, nil
 }
 
-func (c *profileServiceClient) GenerateResumeDeleteURL(ctx context.Context, in *MediaObjectURLRequest, opts ...grpc.CallOption) (*MediaObjectURLResponse, error) {
+func (c *profileServiceClient) GenerateResumeDeleteURL(ctx context.Context, in *GenerateResumeDeleteURLRequest, opts ...grpc.CallOption) (*GenerateResumeDeleteURLResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(MediaObjectURLResponse)
+	out := new(GenerateResumeDeleteURLResponse)
 	err := c.cc.Invoke(ctx, ProfileService_GenerateResumeDeleteURL_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -258,12 +258,12 @@ type ProfileServiceServer interface {
 	RemoveAvatar(context.Context, *RemoveAvatarRequest) (*RemoveAvatarResponse, error)
 	UploadResume(context.Context, *UploadResumeRequest) (*UploadResumeResponse, error)
 	RemoveResume(context.Context, *RemoveResumeRequest) (*RemoveResumeResponse, error)
-	GenerateAvatarUploadURL(context.Context, *MediaUploadURLRequest) (*MediaUploadURLResponse, error)
-	GenerateAvatarDownloadURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error)
-	GenerateAvatarDeleteURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error)
-	GenerateResumeUploadURL(context.Context, *MediaUploadURLRequest) (*MediaUploadURLResponse, error)
-	GenerateResumeDownloadURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error)
-	GenerateResumeDeleteURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error)
+	GenerateAvatarUploadURL(context.Context, *GenerateAvatarUploadURLRequest) (*GenerateAvatarUploadURLResponse, error)
+	GenerateAvatarDownloadURL(context.Context, *GenerateAvatarDownloadURLRequest) (*GenerateAvatarDownloadURLResponse, error)
+	GenerateAvatarDeleteURL(context.Context, *GenerateAvatarDeleteURLRequest) (*GenerateAvatarDeleteURLResponse, error)
+	GenerateResumeUploadURL(context.Context, *GenerateResumeUploadURLRequest) (*GenerateResumeUploadURLResponse, error)
+	GenerateResumeDownloadURL(context.Context, *GenerateResumeDownloadURLRequest) (*GenerateResumeDownloadURLResponse, error)
+	GenerateResumeDeleteURL(context.Context, *GenerateResumeDeleteURLRequest) (*GenerateResumeDeleteURLResponse, error)
 	ListCatalog(context.Context, *ListCatalogRequest) (*ListCatalogResponse, error)
 	CreateCatalogTerm(context.Context, *CreateCatalogTermRequest) (*CreateCatalogTermResponse, error)
 	mustEmbedUnimplementedProfileServiceServer()
@@ -303,22 +303,22 @@ func (UnimplementedProfileServiceServer) UploadResume(context.Context, *UploadRe
 func (UnimplementedProfileServiceServer) RemoveResume(context.Context, *RemoveResumeRequest) (*RemoveResumeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveResume not implemented")
 }
-func (UnimplementedProfileServiceServer) GenerateAvatarUploadURL(context.Context, *MediaUploadURLRequest) (*MediaUploadURLResponse, error) {
+func (UnimplementedProfileServiceServer) GenerateAvatarUploadURL(context.Context, *GenerateAvatarUploadURLRequest) (*GenerateAvatarUploadURLResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateAvatarUploadURL not implemented")
 }
-func (UnimplementedProfileServiceServer) GenerateAvatarDownloadURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error) {
+func (UnimplementedProfileServiceServer) GenerateAvatarDownloadURL(context.Context, *GenerateAvatarDownloadURLRequest) (*GenerateAvatarDownloadURLResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateAvatarDownloadURL not implemented")
 }
-func (UnimplementedProfileServiceServer) GenerateAvatarDeleteURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error) {
+func (UnimplementedProfileServiceServer) GenerateAvatarDeleteURL(context.Context, *GenerateAvatarDeleteURLRequest) (*GenerateAvatarDeleteURLResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateAvatarDeleteURL not implemented")
 }
-func (UnimplementedProfileServiceServer) GenerateResumeUploadURL(context.Context, *MediaUploadURLRequest) (*MediaUploadURLResponse, error) {
+func (UnimplementedProfileServiceServer) GenerateResumeUploadURL(context.Context, *GenerateResumeUploadURLRequest) (*GenerateResumeUploadURLResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateResumeUploadURL not implemented")
 }
-func (UnimplementedProfileServiceServer) GenerateResumeDownloadURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error) {
+func (UnimplementedProfileServiceServer) GenerateResumeDownloadURL(context.Context, *GenerateResumeDownloadURLRequest) (*GenerateResumeDownloadURLResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateResumeDownloadURL not implemented")
 }
-func (UnimplementedProfileServiceServer) GenerateResumeDeleteURL(context.Context, *MediaObjectURLRequest) (*MediaObjectURLResponse, error) {
+func (UnimplementedProfileServiceServer) GenerateResumeDeleteURL(context.Context, *GenerateResumeDeleteURLRequest) (*GenerateResumeDeleteURLResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GenerateResumeDeleteURL not implemented")
 }
 func (UnimplementedProfileServiceServer) ListCatalog(context.Context, *ListCatalogRequest) (*ListCatalogResponse, error) {
@@ -511,7 +511,7 @@ func _ProfileService_RemoveResume_Handler(srv interface{}, ctx context.Context, 
 }
 
 func _ProfileService_GenerateAvatarUploadURL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MediaUploadURLRequest)
+	in := new(GenerateAvatarUploadURLRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -523,13 +523,13 @@ func _ProfileService_GenerateAvatarUploadURL_Handler(srv interface{}, ctx contex
 		FullMethod: ProfileService_GenerateAvatarUploadURL_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).GenerateAvatarUploadURL(ctx, req.(*MediaUploadURLRequest))
+		return srv.(ProfileServiceServer).GenerateAvatarUploadURL(ctx, req.(*GenerateAvatarUploadURLRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ProfileService_GenerateAvatarDownloadURL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MediaObjectURLRequest)
+	in := new(GenerateAvatarDownloadURLRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -541,13 +541,13 @@ func _ProfileService_GenerateAvatarDownloadURL_Handler(srv interface{}, ctx cont
 		FullMethod: ProfileService_GenerateAvatarDownloadURL_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).GenerateAvatarDownloadURL(ctx, req.(*MediaObjectURLRequest))
+		return srv.(ProfileServiceServer).GenerateAvatarDownloadURL(ctx, req.(*GenerateAvatarDownloadURLRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ProfileService_GenerateAvatarDeleteURL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MediaObjectURLRequest)
+	in := new(GenerateAvatarDeleteURLRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -559,13 +559,13 @@ func _ProfileService_GenerateAvatarDeleteURL_Handler(srv interface{}, ctx contex
 		FullMethod: ProfileService_GenerateAvatarDeleteURL_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).GenerateAvatarDeleteURL(ctx, req.(*MediaObjectURLRequest))
+		return srv.(ProfileServiceServer).GenerateAvatarDeleteURL(ctx, req.(*GenerateAvatarDeleteURLRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ProfileService_GenerateResumeUploadURL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MediaUploadURLRequest)
+	in := new(GenerateResumeUploadURLRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -577,13 +577,13 @@ func _ProfileService_GenerateResumeUploadURL_Handler(srv interface{}, ctx contex
 		FullMethod: ProfileService_GenerateResumeUploadURL_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).GenerateResumeUploadURL(ctx, req.(*MediaUploadURLRequest))
+		return srv.(ProfileServiceServer).GenerateResumeUploadURL(ctx, req.(*GenerateResumeUploadURLRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ProfileService_GenerateResumeDownloadURL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MediaObjectURLRequest)
+	in := new(GenerateResumeDownloadURLRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -595,13 +595,13 @@ func _ProfileService_GenerateResumeDownloadURL_Handler(srv interface{}, ctx cont
 		FullMethod: ProfileService_GenerateResumeDownloadURL_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).GenerateResumeDownloadURL(ctx, req.(*MediaObjectURLRequest))
+		return srv.(ProfileServiceServer).GenerateResumeDownloadURL(ctx, req.(*GenerateResumeDownloadURLRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _ProfileService_GenerateResumeDeleteURL_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MediaObjectURLRequest)
+	in := new(GenerateResumeDeleteURLRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -613,7 +613,7 @@ func _ProfileService_GenerateResumeDeleteURL_Handler(srv interface{}, ctx contex
 		FullMethod: ProfileService_GenerateResumeDeleteURL_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProfileServiceServer).GenerateResumeDeleteURL(ctx, req.(*MediaObjectURLRequest))
+		return srv.(ProfileServiceServer).GenerateResumeDeleteURL(ctx, req.(*GenerateResumeDeleteURLRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }

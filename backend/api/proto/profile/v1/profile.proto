@@ -19,34 +19,73 @@ service ProfileService {
   rpc RemoveAvatar(RemoveAvatarRequest) returns (RemoveAvatarResponse);
   rpc UploadResume(UploadResumeRequest) returns (UploadResumeResponse);
   rpc RemoveResume(RemoveResumeRequest) returns (RemoveResumeResponse);
-  rpc GenerateAvatarUploadURL(MediaUploadURLRequest) returns (MediaUploadURLResponse);
-  rpc GenerateAvatarDownloadURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
-  rpc GenerateAvatarDeleteURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
-  rpc GenerateResumeUploadURL(MediaUploadURLRequest) returns (MediaUploadURLResponse);
-  rpc GenerateResumeDownloadURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
-  rpc GenerateResumeDeleteURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
+  rpc GenerateAvatarUploadURL(GenerateAvatarUploadURLRequest) returns (GenerateAvatarUploadURLResponse);
+  rpc GenerateAvatarDownloadURL(GenerateAvatarDownloadURLRequest) returns (GenerateAvatarDownloadURLResponse);
+  rpc GenerateAvatarDeleteURL(GenerateAvatarDeleteURLRequest) returns (GenerateAvatarDeleteURLResponse);
+  rpc GenerateResumeUploadURL(GenerateResumeUploadURLRequest) returns (GenerateResumeUploadURLResponse);
+  rpc GenerateResumeDownloadURL(GenerateResumeDownloadURLRequest) returns (GenerateResumeDownloadURLResponse);
+  rpc GenerateResumeDeleteURL(GenerateResumeDeleteURLRequest) returns (GenerateResumeDeleteURLResponse);
   rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
   rpc CreateCatalogTerm(CreateCatalogTermRequest) returns (CreateCatalogTermResponse);
 }
 
-message MediaUploadURLRequest {
+message GenerateAvatarUploadURLRequest {
   string user_id = 1;
   int64 file_size = 2;
   // The trusted gateway supplies the limit in bytes.
   int64 max_size = 3;
 }
 
-message MediaUploadURLResponse {
+message GenerateAvatarUploadURLResponse {
   string object_key = 1;
   string upload_url = 2;
 }
 
-message MediaObjectURLRequest {
+message GenerateAvatarDownloadURLRequest {
   string user_id = 1;
   string object_key = 2;
 }
 
-message MediaObjectURLResponse {
+message GenerateAvatarDownloadURLResponse {
+  string url = 1;
+}
+
+message GenerateAvatarDeleteURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateAvatarDeleteURLResponse {
+  string url = 1;
+}
+
+message GenerateResumeUploadURLRequest {
+  string user_id = 1;
+  int64 file_size = 2;
+  // The trusted gateway supplies the limit in bytes.
+  int64 max_size = 3;
+}
+
+message GenerateResumeUploadURLResponse {
+  string object_key = 1;
+  string upload_url = 2;
+}
+
+message GenerateResumeDownloadURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateResumeDownloadURLResponse {
+  string url = 1;
+}
+
+message GenerateResumeDeleteURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateResumeDeleteURLResponse {
   string url = 1;
 }
 
