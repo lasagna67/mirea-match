@@ -13,7 +13,6 @@ type PrivacyChanges struct {
 	DiscoveryEnabled  *bool   `json:"discoveryEnabled"`
 	ShowAcademicGroup *bool   `json:"showAcademicGroup"`
 	ProfileAccess     *string `json:"profileAccess"`
-	DiscoveryPaused   *bool   `json:"discoveryPaused"`
 }
 
 func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +28,7 @@ func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
 	var invalid []string
 	for name, value := range fields {
 		switch name {
-		case "discoveryEnabled", "showAcademicGroup", "profileAccess", "discoveryPaused":
+		case "discoveryEnabled", "showAcademicGroup", "profileAccess":
 		default:
 			httpresponse.BadRequest(w, r, "Запрос содержит неизвестное поле.")
 			return
@@ -46,11 +45,11 @@ func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
 		httpresponse.ValidationError(w, r, invalid...)
 		return
 	}
-	if h.Backend == nil {
+	if h.Profile == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	result, err := h.Backend.UpdatePrivacy(r.Context(), middleware.UserID(r.Context()), changes)
+	result, err := h.Profile.UpdatePrivacy(r.Context(), middleware.UserID(r.Context()), changes)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusUnprocessableEntity)

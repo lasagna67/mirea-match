@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/chat"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/match"
@@ -53,7 +53,7 @@ func TestEventRoutesOverGRPC(t *testing.T) {
 			return middleware.Session{UserID: eventActorID, CSRFToken: "csrf", Roles: []string{"ADMIN"}}, nil
 		},
 		events:     event.NewGRPCHandler(app.infra.events, nil),
-		profiles:   profile.Handler{Backend: unusedProfileBackend{}},
+		profiles:   profile.Handler{Profile: unusedProfileBackend{}, Catalog: unusedProfileBackend{}, Avatar: unusedProfileBackend{}},
 		matches:    match.Handler{Backend: unusedMatchBackend{}},
 		chats:      chat.Handler{Backend: unusedChatBackend{}},
 		moderation: moderation.Handler{Backend: unusedModerationBackend{}},

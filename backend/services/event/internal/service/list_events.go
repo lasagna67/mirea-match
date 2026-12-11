@@ -3,79 +3,27 @@ package service
 import (
 	"context"
 	"encoding/base64"
-	"errors"
-	"strings"
-	"time"
+
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
 
-type Relation string
-
-const (
-	RelationCreated Relation = "created"
-	RelationJoined  Relation = "joined"
-)
-
-type ListRequest struct {
-	UserID   string
-	Relation Relation
-	TagIDs   []string
-	DateFrom string
-	DateTo   string
-	Cursor   string
-	Limit    int
-}
-
-type ListQuery struct {
-	UserID   string
-	Relation Relation
-	DateFrom string
-	DateTo   string
-	After    Position
-	Limit    int
-}
-
-type Position struct {
-	Date    string
-	EventID string
-}
-
-type EventCard struct {
-	ID          string
-	Title       string
-	Summary     string
-	Date        string
-	AuthorID    string
-	AuthorName  string
-	MemberCount int32
-	Joined      bool
-}
-
-type EventPage struct {
-	Items      []EventCard
-	NextCursor *string
-}
-
-var (
-	ErrInvalidQuery    = errors.New("invalid event list query")
-	ErrTagsUnavailable = errors.New("event tag filtering is unavailable")
-)
-
-func (s *EventService) ListEvents(ctx context.Context, request ListRequest) (EventPage, error) {
-	if !uuidPattern.MatchString(request.UserID) {
-		return EventPage{}, ErrIdentityRequired
+func (s *Service) ListEvents(ctx context.Context, request ListRequest) (EventPage, error) {
+	if !domain.ValidID(request.UserID) {
+		return EventPage{}, domain.ErrIdentityRequired
 	}
 	if request.Relation != "" && request.Relation != RelationCreated && request.Relation != RelationJoined ||
-		!optionalDate(request.DateFrom) || !optionalDate(request.DateTo) ||
+		request.DateFrom != "" && !domain.ValidDate(request.DateFrom) ||
+		request.DateTo != "" && !domain.ValidDate(request.DateTo) ||
 		request.DateFrom != "" && request.DateTo != "" && request.DateFrom >= request.DateTo ||
 		request.Limit < 0 || request.Limit > 100 {
-		return EventPage{}, ErrInvalidQuery
+		return EventPage{}, domain.ErrInvalidQuery
 	}
 	after, err := decodeCursor(request.Cursor)
 	if err != nil {
 		return EventPage{}, err
 	}
 	if len(request.TagIDs) != 0 {
-		return EventPage{}, ErrTagsUnavailable
+		return EventPage{}, domain.ErrTagsUnavailable
 	}
 	limit := request.Limit
 	if limit == 0 {
@@ -94,31 +42,4 @@ func (s *EventService) ListEvents(ctx context.Context, request ListRequest) (Eve
 	last := items[limit-1]
 	next := base64.RawURLEncoding.EncodeToString([]byte(last.Date + "/" + last.ID))
 	return EventPage{Items: items[:limit], NextCursor: &next}, nil
-}
-
-func optionalDate(date string) bool {
-	if date == "" {
-		return true
-	}
-	_, err := time.Parse(time.DateOnly, date)
-	return err == nil && !strings.HasPrefix(date, "0000-")
-}
-
-func decodeCursor(cursor string) (Position, error) {
-	if cursor == "" {
-		return Position{}, nil
-	}
-	const cursorSize = len("2006-01-02/00000000-0000-0000-0000-000000000000")
-	if len(cursor) != base64.RawURLEncoding.EncodedLen(cursorSize) {
-		return Position{}, ErrInvalidQuery
-	}
-	raw, err := base64.RawURLEncoding.Strict().DecodeString(cursor)
-	if err != nil {
-		return Position{}, ErrInvalidQuery
-	}
-	date, id, found := strings.Cut(string(raw), "/")
-	if !found || date == "" || !optionalDate(date) || !uuidPattern.MatchString(id) {
-		return Position{}, ErrInvalidQuery
-	}
-	return Position{Date: date, EventID: id}, nil
 }

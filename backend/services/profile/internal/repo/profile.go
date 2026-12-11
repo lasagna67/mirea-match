@@ -1,0 +1,365 @@
+package repo
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
+	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
+	"github.com/lasagna67/mirea-match/backend/services/profile/pkg/postgres"
+)
+
+type Repository interface {
+	GetProfile(ctx context.Context, userID string) (dto.Profile, error)
+	ReplaceProfile(ctx context.Context, userID string, changes dto.Changes) (profile dto.Profile, created bool, err error)
+	UpdateProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, error)
+	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
+	SetAvatarLink(ctx context.Context, userID string, link *string) error
+	SetResumeLink(ctx context.Context, userID string, link *string) error
+	GetCatalogTerms(ctx context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error)
+	ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
+	CreateCatalogTerm(ctx context.Context, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
+}
+
+type PostgresRepository struct {
+	db *postgres.Postgres
+}
+
+var _ Repository = (*PostgresRepository)(nil)
+
+func NewRepository(db *postgres.Postgres) *PostgresRepository {
+	return &PostgresRepository{db: db}
+}
+
+type profileQuerier interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+// GetProfile reads the profile and its related IDs in a single snapshot.
+func (r *PostgresRepository) GetProfile(ctx context.Context, userID string) (dto.Profile, error) {
+	if r.db == nil {
+		return dto.Profile{}, profileerrors.ErrDatabaseUnavailable
+	}
+	return getProfile(ctx, r.db.Pool(), userID)
+}
+
+func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Profile, error) {
+	const query = `
+		SELECT p.id::text, p.user_id::text, p.first_name, p.last_name,
+		       p.academic_group, p.course, p.institute, p.description, p.image_s3_link,
+		       p.resume_s3_link,
+		       p.profile_access::text, p.discovery_enabled, p.show_academic_group,
+		       p.created_at, p.updated_at,
+		       ARRAY(SELECT pt.tag_id::text FROM profile_tags pt
+		             WHERE pt.profile_id = p.id ORDER BY pt.position, pt.tag_id),
+		       ARRAY(SELECT pg.goal_id::text FROM profile_goals pg
+		             WHERE pg.profile_id = p.id ORDER BY pg.position, pg.goal_id),
+		       ARRAY(SELECT ct.event_id::text FROM custom_tags ct
+		             WHERE ct.profile_id = p.id ORDER BY ct.created_at, ct.event_id)
+		FROM profiles p
+		WHERE p.user_id = $1::text::uuid`
+
+	var profile dto.Profile
+	err := db.QueryRow(ctx, query, userID).Scan(
+		&profile.ID, &profile.UserID, &profile.FirstName, &profile.LastName,
+		&profile.AcademicGroup, &profile.Course, &profile.Institute, &profile.Description, &profile.AvatarLink,
+		&profile.ResumeLink,
+		&profile.Privacy.ProfileAccess, &profile.Privacy.DiscoveryEnabled,
+		&profile.Privacy.ShowAcademicGroup, &profile.CreatedAt, &profile.UpdatedAt,
+		&profile.TagIDs, &profile.GoalIDs, &profile.InterestedEventIDs,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dto.Profile{}, profileerrors.ErrProfileNotFound
+	}
+	if err != nil {
+		return dto.Profile{}, fmt.Errorf("get profile: %w", err)
+	}
+	return profile, nil
+}
+
+func (r *PostgresRepository) ReplaceProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, bool, error) {
+	return r.writeProfile(ctx, userID, changes, true)
+}
+
+func (r *PostgresRepository) UpdateProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, error) {
+	profile, _, err := r.writeProfile(ctx, userID, changes, false)
+	return profile, err
+}
+
+func (r *PostgresRepository) UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error) {
+	if r.db == nil {
+		return dto.Privacy{}, profileerrors.ErrDatabaseUnavailable
+	}
+
+	const query = `
+		UPDATE profiles SET
+			discovery_enabled = COALESCE($2, discovery_enabled),
+			show_academic_group = COALESCE($3, show_academic_group),
+			profile_access = COALESCE($4::text::profile_access_mode, profile_access),
+			updated_at = now()
+		WHERE user_id = $1::text::uuid
+		RETURNING discovery_enabled, show_academic_group, profile_access::text`
+
+	var privacy dto.Privacy
+	err := r.db.Pool().QueryRow(ctx, query,
+		userID, changes.DiscoveryEnabled, changes.ShowAcademicGroup, changes.ProfileAccess,
+	).Scan(&privacy.DiscoveryEnabled, &privacy.ShowAcademicGroup, &privacy.ProfileAccess)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dto.Privacy{}, profileerrors.ErrProfileNotFound
+	}
+	if err != nil {
+		return dto.Privacy{}, fmt.Errorf("update profile privacy: %w", err)
+	}
+	return privacy, nil
+}
+
+func (r *PostgresRepository) SetAvatarLink(ctx context.Context, userID string, link *string) error {
+	return r.setProfileLink(ctx, userID, "image_s3_link", link)
+}
+
+func (r *PostgresRepository) SetResumeLink(ctx context.Context, userID string, link *string) error {
+	return r.setProfileLink(ctx, userID, "resume_s3_link", link)
+}
+
+func (r *PostgresRepository) setProfileLink(ctx context.Context, userID string, column string, link *string) error {
+	if r.db == nil {
+		return profileerrors.ErrDatabaseUnavailable
+	}
+
+	query := fmt.Sprintf(`
+		UPDATE profiles SET
+			%[1]s = $2,
+			updated_at = CASE WHEN %[1]s IS DISTINCT FROM $2 THEN now() ELSE updated_at END
+		WHERE user_id = $1::text::uuid`, pgx.Identifier{column}.Sanitize())
+
+	result, err := r.db.Pool().Exec(ctx, query, userID, link)
+	if err != nil {
+		return fmt.Errorf("set profile %s: %w", column, err)
+	}
+	if result.RowsAffected() == 0 {
+		return profileerrors.ErrProfileNotFound
+	}
+	return nil
+}
+
+// writeProfile locks the profile row before replacing any lists and reads the result before committing.
+func (r *PostgresRepository) writeProfile(ctx context.Context, userID string, changes dto.Changes, replace bool) (dto.Profile, bool, error) {
+	if r.db == nil {
+		return dto.Profile{}, false, profileerrors.ErrDatabaseUnavailable
+	}
+
+	var profile dto.Profile
+	var created bool
+	err := pgx.BeginFunc(ctx, r.db.Pool(), func(tx pgx.Tx) error {
+		if replace {
+			tag, err := tx.Exec(ctx, `
+				INSERT INTO profiles (user_id, first_name, last_name)
+				VALUES ($1::text::uuid, $2, $3)
+				ON CONFLICT (user_id) DO NOTHING`, userID, changes.FirstName, changes.LastName)
+			if err != nil {
+				return fmt.Errorf("insert profile: %w", err)
+			}
+			created = tag.RowsAffected() == 1
+		}
+
+		var profileID string
+		err := tx.QueryRow(ctx, `
+			UPDATE profiles SET
+				first_name = COALESCE($2, first_name),
+				last_name = COALESCE($3, last_name),
+				academic_group = CASE WHEN $8 THEN $4 ELSE COALESCE($4, academic_group) END,
+				course = CASE WHEN $8 THEN $5 ELSE COALESCE($5, course) END,
+				institute = CASE WHEN $8 THEN $6 ELSE COALESCE($6, institute) END,
+				description = CASE WHEN $8 THEN $7 ELSE COALESCE($7, description) END,
+				updated_at = now()
+			WHERE user_id = $1::text::uuid
+			RETURNING id::text`,
+			userID, changes.FirstName, changes.LastName, changes.AcademicGroup, changes.Course,
+			changes.Institute, changes.Bio, replace,
+		).Scan(&profileID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return profileerrors.ErrProfileNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("update profile: %w", err)
+		}
+
+		if err := writeProfileLists(ctx, tx, profileID, changes, replace); err != nil {
+			return err
+		}
+		profile, err = getProfile(ctx, tx, userID)
+		return err
+	})
+	if err != nil {
+		return dto.Profile{}, false, err
+	}
+	return profile, created, nil
+}
+
+func writeProfileLists(ctx context.Context, tx pgx.Tx, profileID string, changes dto.Changes, replace bool) error {
+	lists := []struct {
+		table, column string
+		ids           *[]string
+		ordered       bool
+	}{
+		{table: "profile_tags", column: "tag_id", ids: changes.TagIDs, ordered: true},
+		{table: "profile_goals", column: "goal_id", ids: changes.GoalIDs, ordered: true},
+		{table: "custom_tags", column: "event_id", ids: changes.InterestedEventIDs},
+	}
+	for _, list := range lists {
+		if list.ids == nil && !replace {
+			continue
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM "+list.table+" WHERE profile_id = $1::text::uuid", profileID); err != nil {
+			return fmt.Errorf("clear %s: %w", list.table, err)
+		}
+		if list.ids == nil || len(*list.ids) == 0 {
+			continue
+		}
+
+		columns, values := "profile_id, "+list.column, "$1::text::uuid, item.id::uuid"
+		if list.ordered {
+			columns += ", position"
+			values += ", (item.ordinality - 1)::int"
+		}
+		query := "INSERT INTO " + list.table + " (" + columns + ") SELECT " + values +
+			" FROM unnest($2::text[]) WITH ORDINALITY AS item(id, ordinality)"
+		if _, err := tx.Exec(ctx, query, profileID, *list.ids); err != nil {
+			return fmt.Errorf("save %s: %w", list.table, err)
+		}
+	}
+	return nil
+}
+
+func catalogTable(kind dto.CatalogKind) (string, error) {
+	switch kind {
+	case dto.CatalogTags:
+		return "tags", nil
+	case dto.CatalogGoals:
+		return "goals", nil
+	default:
+		return "", fmt.Errorf("%w: unknown catalog kind %q", profileerrors.ErrInvalidCatalogInput, kind)
+	}
+}
+
+const catalogColumns = `term.id::text, term.title,
+	CASE WHEN term.event_id IS NULL THEN 'GLOBAL' ELSE 'EVENT' END AS scope,
+	COALESCE(term.event_id::text, '') AS event_id, term.origin`
+
+func (r *PostgresRepository) ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error) {
+	table, err := catalogTable(kind)
+	if err != nil {
+		return dto.CatalogPage{}, err
+	}
+	if query.Limit < 1 || query.Limit > 100 {
+		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+	}
+	var after pgtype.UUID
+	if query.Cursor != "" {
+		if len(query.Cursor) != base64.RawURLEncoding.EncodedLen(16) {
+			return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+		}
+		id, err := base64.RawURLEncoding.Strict().DecodeString(query.Cursor)
+		if err != nil {
+			return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+		}
+		copy(after.Bytes[:], id)
+		after.Valid = true
+	}
+	if r.db == nil {
+		return dto.CatalogPage{}, profileerrors.ErrDatabaseUnavailable
+	}
+
+	sql := "SELECT " + catalogColumns + " FROM " + table + ` term
+		WHERE (term.event_id IS NULL OR term.event_id = NULLIF($1::text, '')::uuid)
+		  AND ($2::text = '' OR strpos(lower(term.title), lower($2)) > 0)
+		  AND ($3::uuid IS NULL OR term.id > $3)
+		ORDER BY term.id
+		LIMIT $4`
+	rows, err := r.db.Pool().Query(ctx, sql, query.EventID, query.Query, after, query.Limit+1)
+	if err != nil {
+		return dto.CatalogPage{}, fmt.Errorf("list %s catalog: %w", kind, err)
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByName[dto.CatalogTerm])
+	if err != nil {
+		return dto.CatalogPage{}, fmt.Errorf("read %s catalog: %w", kind, err)
+	}
+	page := dto.CatalogPage{Items: items}
+	if len(items) > query.Limit {
+		page.Items = items[:query.Limit]
+		var id pgtype.UUID
+		if err := id.Scan(page.Items[query.Limit-1].ID); err != nil {
+			return dto.CatalogPage{}, fmt.Errorf("encode catalog cursor: %w", err)
+		}
+		cursor := base64.RawURLEncoding.EncodeToString(id.Bytes[:])
+		page.NextCursor = &cursor
+	}
+	return page, nil
+}
+
+func (r *PostgresRepository) CreateCatalogTerm(ctx context.Context, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
+	table, err := catalogTable(kind)
+	if err != nil {
+		return dto.CatalogTerm{}, false, err
+	}
+	if r.db == nil {
+		return dto.CatalogTerm{}, false, profileerrors.ErrDatabaseUnavailable
+	}
+
+	insert := "INSERT INTO " + table + ` AS term (title, event_id, origin)
+		VALUES ($1, $2::text::uuid, 'USER')
+		ON CONFLICT DO NOTHING
+		RETURNING ` + catalogColumns
+	var result dto.CatalogTerm
+	err = r.db.Pool().QueryRow(ctx, insert, term.Title, term.EventID).
+		Scan(&result.ID, &result.Title, &result.Scope, &result.EventID, &result.Origin)
+	if err == nil {
+		return result, true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return dto.CatalogTerm{}, false, fmt.Errorf("create %s catalog term: %w", kind, err)
+	}
+
+	// A separate statement can see the row inserted by a concurrent request.
+	selectExisting := "SELECT " + catalogColumns + " FROM " + table + ` term
+		WHERE term.event_id IS NOT DISTINCT FROM $2::text::uuid
+		  AND lower(btrim(term.title)) = lower(btrim($1::text))`
+	err = r.db.Pool().QueryRow(ctx, selectExisting, term.Title, term.EventID).
+		Scan(&result.ID, &result.Title, &result.Scope, &result.EventID, &result.Origin)
+	if err != nil {
+		return dto.CatalogTerm{}, false, fmt.Errorf("read existing %s catalog term: %w", kind, err)
+	}
+	return result, false, nil
+}
+
+// GetCatalogTerms resolves stored IDs in their original order.
+func (r *PostgresRepository) GetCatalogTerms(ctx context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error) {
+	table, err := catalogTable(kind)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []dto.CatalogTerm{}, nil
+	}
+	if r.db == nil {
+		return nil, profileerrors.ErrDatabaseUnavailable
+	}
+
+	query := "SELECT " + catalogColumns + `
+		FROM unnest($1::text[]) WITH ORDINALITY AS requested(id, position)
+		JOIN ` + table + ` term ON term.id = requested.id::uuid
+		ORDER BY requested.position`
+	rows, err := r.db.Pool().Query(ctx, query, ids)
+	if err == nil {
+		var terms []dto.CatalogTerm
+		terms, err = pgx.CollectRows(rows, pgx.RowToStructByName[dto.CatalogTerm])
+		if err == nil {
+			return terms, nil
+		}
+	}
+	return nil, fmt.Errorf("get %s catalog terms: %w", kind, err)
+}

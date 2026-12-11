@@ -5,28 +5,28 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
 
 func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
-	first := MemberRecord{
-		MemberPosition: MemberPosition{ID: firstEvent, JoinedAt: time.Unix(100, 0).UTC()},
-		UserID:         viewerID,
+	first := domain.MemberRecord{
+		ID: firstEvent, JoinedAt: time.Unix(100, 0).UTC(), UserID: viewerID,
 	}
-	second := MemberRecord{
-		MemberPosition: MemberPosition{ID: secondEvent, JoinedAt: first.JoinedAt},
-		UserID:         "f48b72dd-f191-4d2a-abb8-13213955e996",
+	second := domain.MemberRecord{
+		ID: secondEvent, JoinedAt: first.JoinedAt, UserID: "f48b72dd-f191-4d2a-abb8-13213955e996",
 	}
-	store := memberStoreFunc(func(_ context.Context, eventID string, query MemberQuery) ([]MemberRecord, error) {
+	store := memberStoreFunc(func(_ context.Context, eventID string, query MemberQuery) ([]domain.MemberRecord, error) {
 		if eventID != firstEvent || query.Limit != 2 {
 			t.Fatalf("unexpected member query: %q %+v", eventID, query)
 		}
 		if query.After == (MemberPosition{}) {
-			return []MemberRecord{first, second}, nil
+			return []domain.MemberRecord{first, second}, nil
 		}
-		if query.After != first.MemberPosition {
+		if query.After != (MemberPosition{ID: first.ID, JoinedAt: first.JoinedAt}) {
 			t.Fatalf("unexpected position: %+v", query.After)
 		}
-		return []MemberRecord{second}, nil
+		return []domain.MemberRecord{second}, nil
 	})
 	profiles := profileLookupFunc(func(_ context.Context, actor string, ids []string) (map[string]PublicProfile, error) {
 		if actor != viewerID || len(ids) != 1 {
@@ -37,7 +37,7 @@ func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
 		}
 		return nil, nil
 	})
-	events := NewEventService(memberStore{list: store}, profiles)
+	events := New(memberStore{list: store}, profiles)
 	page, err := events.ListEventMembers(t.Context(), viewerID, firstEvent, "", 1)
 	if err != nil || len(page.Items) != 0 || page.NextCursor == nil {
 		t.Fatalf("private first member: %+v, %v", page, err)
@@ -46,36 +46,49 @@ func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].UserID != second.UserID || page.NextCursor != nil {
 		t.Fatalf("visible second member: %+v, %v", page, err)
 	}
-	if _, err := NewEventService(memberStore{list: store}, nil).ListEventMembers(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, ErrProfilesUnavailable) {
+	if _, err := New(memberStore{list: store}, nil).ListEventMembers(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, ErrProfilesUnavailable) {
 		t.Fatalf("missing profile adapter: %v", err)
 	}
 }
 
-type memberStoreFunc func(context.Context, string, MemberQuery) ([]MemberRecord, error)
+type memberStoreFunc func(context.Context, string, MemberQuery) ([]domain.MemberRecord, error)
 
 type memberStore struct {
-	EventStore
+	Repository
 	list      memberStoreFunc
+	chatState MemberChatState
 	chatError error
 }
 
-func (s memberStore) ListMemberRecords(ctx context.Context, eventID string, query MemberQuery) ([]MemberRecord, error) {
+func (s memberStore) ListMemberRecords(ctx context.Context, eventID string, query MemberQuery) ([]domain.MemberRecord, error) {
 	return s.list(ctx, eventID, query)
 }
 
-func (s memberStore) CheckMemberChat(context.Context, string, string, string) error {
-	return s.chatError
+func (s memberStore) GetMemberChatState(context.Context, string, string) (MemberChatState, error) {
+	return s.chatState, s.chatError
 }
 
-func TestCheckMemberChatChecksOwnershipBeforeSelfTarget(t *testing.T) {
-	actor := Actor{ID: viewerID, Roles: []string{"ADMIN"}}
-	events := NewEventService(memberStore{chatError: ErrForbidden}, nil)
-	if err := events.CheckMemberChat(t.Context(), actor, firstEvent, viewerID); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("foreign event with self target: %v", err)
-	}
-	events = NewEventService(memberStore{}, nil)
-	if err := events.CheckMemberChat(t.Context(), actor, firstEvent, viewerID); !errors.Is(err, ErrEventNotFound) {
-		t.Fatalf("own event with self target: %v", err)
+func TestCheckMemberChat(t *testing.T) {
+	const memberID = "f48b72dd-f191-4d2a-abb8-13213955e996"
+	actor := domain.Actor{ID: viewerID, Roles: []string{"ADMIN"}}
+	for _, tt := range []struct {
+		name, targetID string
+		state          MemberChatState
+		repoError      error
+		want           error
+	}{
+		{"foreign event with self target", viewerID, MemberChatState{OwnerID: memberID}, nil, domain.ErrForbidden},
+		{"own event with self target", viewerID, MemberChatState{OwnerID: viewerID, Joined: true}, nil, domain.ErrEventNotFound},
+		{"non-member", memberID, MemberChatState{OwnerID: viewerID}, nil, domain.ErrEventNotFound},
+		{"missing event", memberID, MemberChatState{}, domain.ErrEventNotFound, domain.ErrEventNotFound},
+		{"member of own event", memberID, MemberChatState{OwnerID: viewerID, Joined: true}, nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			events := New(memberStore{chatState: tt.state, chatError: tt.repoError}, nil)
+			if err := events.CheckMemberChat(t.Context(), actor, firstEvent, tt.targetID); !errors.Is(err, tt.want) {
+				t.Fatalf("got %v, want %v", err, tt.want)
+			}
+		})
 	}
 }
 

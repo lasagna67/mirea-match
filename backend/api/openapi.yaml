@@ -39,11 +39,11 @@ x-decisions:
     - Оба режима
     question: Кто создаёт событийные значения и как обрабатываются дубликаты?
   avatar-upload:
-    status: open
-    proposal: Начать с multipart PUT.
-    variants:
-    - Multipart через API
-    - Временная ссылка прямой загрузки с подтверждением
+    status: agreed
+    fixed: >-
+      Gateway выдаёт временную ссылку загрузки. Веб-клиент отправляет файл напрямую в MinIO
+      и передаёт ключ объекта в Gateway для подтверждения. Profile проверяет принадлежность ключа,
+      наличие объекта, размер и формат по содержимому до сохранения аватара.
   discovery-modes:
     status: open
     proposal: Режимы как редактируемые пресеты фильтров. Подтверждённые мэтчи всегда исключаются.
@@ -425,7 +425,7 @@ paths:
         - profile_db.profile_goals
         - profile_db.custom_tags
         status: partial
-        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из image_s3_link, tagIds/goalIds упорядочены
           по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
           требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
           не SQL NOT NULL.
@@ -532,7 +532,7 @@ paths:
         - profile_db.profile_goals
         - profile_db.custom_tags
         status: partial
-        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из image_s3_link, tagIds/goalIds упорядочены
           по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
           требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
           не SQL NOT NULL.
@@ -607,7 +607,7 @@ paths:
         - profile_db.profile_goals
         - profile_db.custom_tags
         status: partial
-        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из s3_link, tagIds/goalIds упорядочены
+        notes: userId=profiles.user_id (не profiles.id), bio=description, avatarUrl из image_s3_link, tagIds/goalIds упорядочены
           по position, interestedEventIds=custom_tags.event_id. state вычисляется. privacy и universityManagedFields
           требуют политики/хранилища или доверенного источника; для PUT/PATCH обязательность полей — правило API,
           не SQL NOT NULL.
@@ -673,8 +673,7 @@ paths:
       - Profile
       operationId: updateProfilePrivacy
       summary: Настроить видимость
-      description: Отключение группы применяется ко всем публичным представлениям. profileAccess и discoveryPaused
-        включаются по результату обсуждения политики.
+      description: Отключение группы применяется ко всем публичным представлениям.
       x-status: proposed
       x-decisions:
       - privacy-policy
@@ -714,19 +713,19 @@ paths:
       x-db:
         tables:
         - profile_db.profiles
-        status: requires-extension
-        notes: Нет полей discovery_enabled, show_academic_group, profile_access, discovery_paused; добавить поля
-          или отдельную таблицу настроек.
-  /me/profile/avatar:
-    put:
+        status: compatible
+        notes: Настройки хранятся в полях discovery_enabled, show_academic_group и profile_access.
+  /me/profile/avatar/upload-url:
+    post:
       tags:
       - Profile
-      operationId: uploadProfileAvatar
-      summary: Загрузить фотографию анкеты
-      description: Базовый вариант — multipart. В прототипе принимаются JPEG, PNG и WebP размером до 10 МБ. Сервер
-        проверяет содержимое файла. При прямой загрузке в объектное хранилище потребуется отдельный двухшаговый
-        поток.
-      x-status: proposed
+      operationId: createProfileAvatarUploadUrl
+      summary: Получить ссылку для прямой загрузки аватара
+      description: >-
+        Ссылка действительна 15 минут и подписана на точный размер файла. Клиент отправляет
+        файл напрямую в MinIO методом PUT по uploadUrl, передавая исходные байты в теле запроса.
+        После успешного PUT клиент подтверждает загрузку по ключу objectKey.
+      x-status: agreed
       x-decisions:
       - avatar-upload
       security:
@@ -735,28 +734,59 @@ paths:
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-                  description: Бинарное содержимое JPEG, PNG или WebP, до 10 МБ.
-              required:
-              - file
-              additionalProperties: false
+              $ref: '#/components/schemas/AvatarUploadURLRequest'
             example:
-              file: <binary image data>
+              sizeBytes: 123456
       responses:
         '200':
-          description: Фотография сохранена.
+          description: Ссылка загрузки и ключ для подтверждения.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvatarUploaded'
+                $ref: '#/components/schemas/AvatarUploadURL'
               example:
-                avatarUrl: /media/avatars/example.webp
+                uploadUrl: https://minio.example.org/matcher-media/avatars/user-example/upload-token?X-Amz-Expires=900
+                objectKey: avatars/user-example/upload-token
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /me/profile/avatar:
+    put:
+      tags:
+      - Profile
+      operationId: uploadProfileAvatar
+      summary: Подтвердить загрузку аватара
+      description: >-
+        Принимает objectKey, выданный для текущего пользователя. Profile проверяет принадлежность ключа,
+        наличие объекта, размер до 10 МиБ и формат по содержимому файла. Допустимы JPEG, PNG и WebP.
+        Формат или размер вне этих ограничений дают 422. После успешного подтверждения клиент может
+        перечитать GET /me/profile, чтобы получить avatarUrl для отображения.
+      x-status: agreed
+      x-decisions:
+      - avatar-upload
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarUploadConfirmation'
+            example:
+              objectKey: avatars/user-example/upload-token
+      responses:
+        '204':
+          description: Аватар сохранён.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -773,7 +803,7 @@ paths:
         tables:
         - profile_db.profiles
         status: compatible
-        notes: s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет s3_link.
+        notes: После подтверждения image_s3_link хранит ключ объекта аватара в MinIO.
     delete:
       tags:
       - Profile
@@ -798,7 +828,7 @@ paths:
         tables:
         - profile_db.profiles
         status: compatible
-        notes: s3_link хранит ключ/ссылку одного аватара; объектное хранилище вне ERD. Удаление обнуляет s3_link.
+        notes: Удаление аватара из анкеты обнуляет image_s3_link.
   /tags:
     get:
       tags:
@@ -2751,7 +2781,8 @@ paths:
       operationId: createUserReport
       summary: Пожаловаться на пользователя
       description: Автор жалобы определяется из сессии. MVP принимает жалобу на пользователя. Причины согласуются
-        с модераторами и проверяются сервером.
+        с модераторами и проверяются сервером. Gateway учитывает до пяти прошедших валидацию запросов
+        на пользователя за последние 60 минут. При превышении лимита возвращается 429 с Retry-After.
       x-status: agreed
       x-decisions:
       - moderation-workflow
@@ -3202,9 +3233,6 @@ components:
           - LINKS
           - MATCHES_ONLY
           x-db-extension-required: true
-        discoveryPaused:
-          type: boolean
-          x-db-extension-required: true
       additionalProperties: false
       minProperties: 1
     ProfilePrivacy:
@@ -3221,9 +3249,6 @@ components:
           enum:
           - LINKS
           - MATCHES_ONLY
-          x-db-extension-required: true
-        discoveryPaused:
-          type: boolean
           x-db-extension-required: true
       required:
       - discoveryEnabled
@@ -3391,7 +3416,7 @@ components:
           - string
           - 'null'
           format: uri-reference
-          description: URL формируется из profiles.s3_link; может быть null.
+          description: URL формируется из profiles.image_s3_link; может быть null.
         state:
           type: string
           enum:
@@ -3453,7 +3478,7 @@ components:
           - string
           - 'null'
           format: uri-reference
-          description: URL формируется из profiles.s3_link; может быть null.
+          description: URL формируется из profiles.image_s3_link; может быть null.
         universityVerified:
           type: boolean
           description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного
@@ -3503,7 +3528,7 @@ components:
           - string
           - 'null'
           format: uri-reference
-          description: URL формируется из profiles.s3_link; может быть null.
+          description: URL формируется из profiles.image_s3_link; может быть null.
         universityVerified:
           type: boolean
           description: Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного
@@ -3555,14 +3580,38 @@ components:
       - items
       - nextCursor
       additionalProperties: false
-    AvatarUploaded:
+    AvatarUploadURLRequest:
       type: object
       properties:
-        avatarUrl:
-          type: string
-          format: uri-reference
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+          description: Точный размер загружаемого файла в байтах.
       required:
-      - avatarUrl
+      - sizeBytes
+      additionalProperties: false
+    AvatarUploadURL:
+      type: object
+      properties:
+        uploadUrl:
+          type: string
+          format: uri
+        objectKey:
+          type: string
+          minLength: 1
+      required:
+      - uploadUrl
+      - objectKey
+      additionalProperties: false
+    AvatarUploadConfirmation:
+      type: object
+      properties:
+        objectKey:
+          type: string
+          minLength: 1
+      required:
+      - objectKey
       additionalProperties: false
     DiscoveryMode:
       type: string
@@ -4165,7 +4214,7 @@ components:
           description: Значение reports.reason (enum report_reason); точные значения в ERD не перечислены.
         description:
           type: string
-          maxLength: 2000
+          maxLength: 1000
       required:
       - targetUserId
       - reasonCode

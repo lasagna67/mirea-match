@@ -1,5 +1,280 @@
+
+//protoc -I backend/api/gen/profile/v1  --go_out=paths=source_relative:backend/api/gen/profile --go-grpc_out=paths=source_relative:backend/api/gen/profile backend/api/gen/profile/v1/profile.proto
+
+
 syntax = "proto3";
 
 package profile.v1;
 
-option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/profile/v1;profilev1";
+option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1;profilev1";
+
+// The gateway supplies the verified caller ID in user_id or viewer_id.
+service ProfileService {
+  rpc GetOwnProfile(GetOwnProfileRequest) returns (GetOwnProfileResponse);
+  rpc GetPublicProfile(GetPublicProfileRequest) returns (GetPublicProfileResponse);
+  rpc ReplaceOwnProfile(ReplaceOwnProfileRequest) returns (ReplaceOwnProfileResponse);
+  rpc UpdateOwnProfile(UpdateOwnProfileRequest) returns (UpdateOwnProfileResponse);
+  rpc UpdatePrivacy(UpdatePrivacyRequest) returns (UpdatePrivacyResponse);
+  rpc UploadAvatar(UploadAvatarRequest) returns (UploadAvatarResponse);
+  rpc RemoveAvatar(RemoveAvatarRequest) returns (RemoveAvatarResponse);
+  rpc UploadResume(UploadResumeRequest) returns (UploadResumeResponse);
+  rpc RemoveResume(RemoveResumeRequest) returns (RemoveResumeResponse);
+  rpc GenerateAvatarUploadURL(GenerateAvatarUploadURLRequest) returns (GenerateAvatarUploadURLResponse);
+  rpc GenerateAvatarDownloadURL(GenerateAvatarDownloadURLRequest) returns (GenerateAvatarDownloadURLResponse);
+  rpc GenerateAvatarDeleteURL(GenerateAvatarDeleteURLRequest) returns (GenerateAvatarDeleteURLResponse);
+  rpc GenerateResumeUploadURL(GenerateResumeUploadURLRequest) returns (GenerateResumeUploadURLResponse);
+  rpc GenerateResumeDownloadURL(GenerateResumeDownloadURLRequest) returns (GenerateResumeDownloadURLResponse);
+  rpc GenerateResumeDeleteURL(GenerateResumeDeleteURLRequest) returns (GenerateResumeDeleteURLResponse);
+  rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
+  rpc CreateCatalogTerm(CreateCatalogTermRequest) returns (CreateCatalogTermResponse);
+}
+
+message GenerateAvatarUploadURLRequest {
+  string user_id = 1;
+  int64 file_size = 2;
+  // The trusted gateway supplies the limit in bytes.
+  int64 max_size = 3;
+}
+
+message GenerateAvatarUploadURLResponse {
+  string object_key = 1;
+  string upload_url = 2;
+}
+
+message GenerateAvatarDownloadURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateAvatarDownloadURLResponse {
+  string url = 1;
+}
+
+message GenerateAvatarDeleteURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateAvatarDeleteURLResponse {
+  string url = 1;
+}
+
+message GenerateResumeUploadURLRequest {
+  string user_id = 1;
+  int64 file_size = 2;
+  // The trusted gateway supplies the limit in bytes.
+  int64 max_size = 3;
+}
+
+message GenerateResumeUploadURLResponse {
+  string object_key = 1;
+  string upload_url = 2;
+}
+
+message GenerateResumeDownloadURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateResumeDownloadURLResponse {
+  string url = 1;
+}
+
+message GenerateResumeDeleteURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message GenerateResumeDeleteURLResponse {
+  string url = 1;
+}
+
+message GetOwnProfileRequest {
+  string user_id = 1;
+}
+
+message GetOwnProfileResponse {
+  OwnProfile profile = 1;
+}
+
+message GetPublicProfileRequest {
+  string viewer_id = 1;
+  string profile_user_id = 2;
+}
+
+message GetPublicProfileResponse {
+  PublicProfile profile = 1;
+}
+
+message ReplaceOwnProfileRequest {
+  string user_id = 1;
+  // First and last names are required when creating a profile.
+  ProfileChanges changes = 2;
+}
+
+message ReplaceOwnProfileResponse {
+  OwnProfile profile = 1;
+  bool created = 2;
+}
+
+message UpdateOwnProfileRequest {
+  string user_id = 1;
+  // Omitted fields keep their current values.
+  ProfileChanges changes = 2;
+}
+
+message UpdateOwnProfileResponse {
+  OwnProfile profile = 1;
+}
+
+message UpdatePrivacyRequest {
+  string user_id = 1;
+  PrivacyChanges changes = 2;
+}
+
+message UpdatePrivacyResponse {
+  Privacy privacy = 1;
+}
+
+message UploadAvatarRequest {
+  string user_id = 1;
+  // Object key returned by GenerateAvatarUploadURL.
+  string object_key = 2;
+}
+
+message UploadAvatarResponse {
+  string object_key = 1;
+}
+
+message RemoveAvatarRequest {
+  string user_id = 1;
+}
+
+message RemoveAvatarResponse {}
+
+message UploadResumeRequest {
+  string user_id = 1;
+  // Object key returned by GenerateResumeUploadURL.
+  string object_key = 2;
+}
+
+message UploadResumeResponse {
+  string object_key = 1;
+}
+
+message RemoveResumeRequest {
+  string user_id = 1;
+}
+
+message RemoveResumeResponse {}
+
+enum CatalogKind {
+  CATALOG_KIND_UNSPECIFIED = 0;
+  CATALOG_KIND_TAGS = 1;
+  CATALOG_KIND_GOALS = 2;
+}
+
+message ListCatalogRequest {
+  string user_id = 1;
+  CatalogKind kind = 2;
+  string query = 3;
+  optional string event_id = 4;
+  string cursor = 5;
+  // Zero uses the default of 20. Explicit limits must be 1 through 100.
+  int32 limit = 6;
+}
+
+message ListCatalogResponse {
+  repeated CatalogTerm items = 1;
+  optional string next_cursor = 2;
+}
+
+message CreateCatalogTermRequest {
+  string user_id = 1;
+  CatalogKind kind = 2;
+  string title = 3;
+  // GLOBAL or EVENT. Event-scoped terms require event_id.
+  string scope = 4;
+  optional string event_id = 5;
+}
+
+message CreateCatalogTermResponse {
+  CatalogTerm term = 1;
+  bool created = 2;
+}
+
+message OwnProfile {
+  string user_id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string institute = 4;
+  int32 course = 5;
+  string academic_group = 6;
+  optional string bio = 7;
+  repeated string tag_ids = 8;
+  repeated string goal_ids = 9;
+  repeated string interested_event_ids = 10;
+  optional string avatar_url = 11;
+  // INCOMPLETE or COMPLETE.
+  string state = 12;
+  Privacy privacy = 13;
+  repeated string university_managed_fields = 14;
+  optional string resume_url = 15;
+}
+
+message PublicProfile {
+  string user_id = 1;
+  string display_name = 2;
+  optional string avatar_url = 3;
+  optional bool university_verified = 4;
+  string institute = 5;
+  int32 course = 6;
+  string academic_group = 7;
+  optional string bio = 8;
+  repeated CatalogTerm tags = 9;
+  repeated CatalogTerm goals = 10;
+  optional string resume_url = 11;
+}
+
+message ProfileChanges {
+  optional string first_name = 1;
+  optional string last_name = 2;
+  optional string institute = 3;
+  optional int32 course = 4;
+  optional string academic_group = 5;
+  optional string bio = 6;
+  // In a partial update, omitting a list keeps it. Sending an empty list clears it.
+  IdList tag_ids = 7;
+  IdList goal_ids = 8;
+  IdList interested_event_ids = 9;
+}
+
+message IdList {
+  repeated string ids = 1;
+}
+
+message Privacy {
+  reserved 4;
+
+  bool discovery_enabled = 1;
+  bool show_academic_group = 2;
+  // LINKS or MATCHES_ONLY.
+  string profile_access = 3;
+}
+
+message PrivacyChanges {
+  reserved 4;
+
+  optional bool discovery_enabled = 1;
+  optional bool show_academic_group = 2;
+  // LINKS or MATCHES_ONLY.
+  optional string profile_access = 3;
+}
+
+message CatalogTerm {
+  string id = 1;
+  string title = 2;
+  string scope = 3;
+  optional string event_id = 4;
+  string origin = 5;
+}

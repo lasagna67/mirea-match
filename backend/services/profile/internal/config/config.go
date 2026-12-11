@@ -8,6 +8,7 @@ import (
 type GRPCConfig = shared.GRPCConfig
 type LoggingConfig = shared.LoggingConfig
 type PostgresConfig = shared.PostgresConfig
+type MinIOConfig = shared.MinIOConfig
 
 type Config struct {
 	AppName     string
@@ -15,6 +16,7 @@ type Config struct {
 	GRPC        GRPCConfig
 	Logging     LoggingConfig
 	Postgres    PostgresConfig
+	MinIO       MinIOConfig
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -32,6 +34,10 @@ func ParseEnvConfig() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	minio, err := shared.ReadMinIO(values)
+	if err != nil {
+		return nil, err
+	}
 
 	return &Config{
 		AppName:     service,
@@ -39,5 +45,6 @@ func ParseEnvConfig() (*Config, error) {
 		GRPC:        transport,
 		Logging:     shared.ReadLogging(values),
 		Postgres:    postgres,
+		MinIO:       minio,
 	}, nil
 }

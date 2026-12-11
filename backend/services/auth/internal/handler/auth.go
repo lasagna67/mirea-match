@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	authv1 "github.com/lasagna67/mirea-match/backend/api/proto/auth/v1"
+	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	"github.com/lasagna67/mirea-match/backend/services/auth/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

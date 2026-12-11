@@ -1,3 +1,4 @@
+
 name: Backend CI
 
 on:
@@ -35,11 +36,15 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          go-version-file: backend/go.work
+          cache-dependency-path: |
+            backend/**/go.mod
+            backend/**/go.sum
+            backend/go.work
+            backend/go.work.sum
 
       - name: Download dependencies
-        run: go mod download
+        run: make deps
 
       - name: Check formatting
         run: make fmt-check

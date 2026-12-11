@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	authv1 "github.com/lasagna67/mirea-match/backend/api/proto/auth/v1"
+	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	"github.com/lasagna67/mirea-match/backend/services/auth/internal/handler"
 	"github.com/lasagna67/mirea-match/backend/services/auth/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/auth/internal/service"

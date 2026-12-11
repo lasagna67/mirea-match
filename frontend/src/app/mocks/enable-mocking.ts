@@ -6,6 +6,10 @@ export async function enableMocking() {
   const { worker } = await import('./browser')
 
   await worker.start({
-    onUnhandledRequest: 'bypass',
+    onUnhandledRequest(request, print) {
+      if (import.meta.env.MODE === 'e2e' && new URL(request.url).pathname.startsWith('/api/')) {
+        print.error()
+      }
+    },
   })
 }
