@@ -15,6 +15,7 @@ type Config struct {
 	GRPC        GRPCConfig
 	Logging     LoggingConfig
 	Postgres    PostgresConfig
+	RedisURL    string
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -39,5 +40,6 @@ func ParseEnvConfig() (*Config, error) {
 		GRPC:        transport,
 		Logging:     shared.ReadLogging(values),
 		Postgres:    postgres,
+		RedisURL:    values.Get("REDIS_URL", "redis://auth-redis:6379/0"),
 	}, nil
 }

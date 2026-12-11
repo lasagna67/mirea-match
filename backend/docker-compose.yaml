@@ -14,6 +14,19 @@ services:
       timeout: 3s
       retries: 30
 
+  auth-redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    volumes:
+      - auth-redis-data:/data
+    networks:
+      - auth-sessions
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   goose:
     image: ghcr.io/pressly/goose:v3.30.2
 
@@ -46,6 +59,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      auth-redis:
+        condition: service_healthy
+    networks:
+      - default
+      - auth-sessions
     env_file:
       - ./services/auth/.env
     environment:
@@ -174,6 +192,11 @@ services:
         mc mb --ignore-existing "storage/$$MINIO_BUCKET_NAME"
 
 
+networks:
+  auth-sessions:
+    internal: true
+
 volumes:
+  auth-redis-data:
   postgres-data:
   minio_data:

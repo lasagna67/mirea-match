@@ -113,7 +113,7 @@ pull:
 	$(COMPOSE) pull
 
 infra-up:
-	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) up -d --wait postgres auth-redis
 
 up: infra-up
 	$(MAKE) migrate-all
