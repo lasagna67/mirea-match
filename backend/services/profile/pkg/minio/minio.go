@@ -8,5 +8,5 @@ import (
 type MinIO = shared.MinIO
 
 func NewMinIO(cfg config.MinIOConfig) (*MinIO, error) {
-	return shared.NewMinIO(cfg.Endpoint, cfg.RootUser, cfg.RootPassword, cfg.BucketName, cfg.UseSSL)
+	return shared.NewMinIOWithPublicEndpoint(cfg.Endpoint, cfg.PublicEndpoint, cfg.RootUser, cfg.RootPassword, cfg.BucketName, cfg.UseSSL)
 }

@@ -12,9 +12,14 @@ import (
 type MinIO struct {
 	client *sdk.Client
 	bucket string
+	signer *sdk.Client
 }
 
 func NewMinIO(endpoint, accessKey, secretKey, bucket string, useSSL bool) (*MinIO, error) {
+	return NewMinIOWithPublicEndpoint(endpoint, "", accessKey, secretKey, bucket, useSSL)
+}
+
+func NewMinIOWithPublicEndpoint(endpoint, publicEndpoint, accessKey, secretKey, bucket string, useSSL bool) (*MinIO, error) {
 	if bucket == "" {
 		return nil, errors.New("MinIO bucket name is required")
 	}
@@ -26,7 +31,27 @@ func NewMinIO(endpoint, accessKey, secretKey, bucket string, useSSL bool) (*MinI
 	if err != nil {
 		return nil, errors.New("invalid MinIO client configuration")
 	}
-	return &MinIO{client: client, bucket: bucket}, nil
+	storage := &MinIO{client: client, bucket: bucket}
+	if publicEndpoint != "" {
+		storage.signer, err = sdk.New(publicEndpoint, &sdk.Options{
+			Creds:        credentials.NewStaticV4(accessKey, secretKey, ""),
+			Secure:       useSSL,
+			Region:       "us-east-1",
+			BucketLookup: sdk.BucketLookupPath,
+		})
+		if err != nil {
+			return nil, errors.New("invalid MinIO public endpoint")
+		}
+	}
+	return storage, nil
+}
+
+// signingClient uses the browser-facing host without routing server operations through it.
+func (m *MinIO) signingClient() *sdk.Client {
+	if m.signer != nil {
+		return m.signer
+	}
+	return m.client
 }
 
 func (m *MinIO) Client() *sdk.Client {

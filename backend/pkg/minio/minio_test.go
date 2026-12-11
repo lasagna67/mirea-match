@@ -18,6 +18,27 @@ func TestNewMinIO(t *testing.T) {
 	}
 }
 
+func TestSignedURLsUsePublicEndpoint(t *testing.T) {
+	storage, err := NewMinIOWithPublicEndpoint("minio:9000", "localhost:9000", "test-user", "test-password", "test-bucket", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawURL, err := storage.GenerateDownloadURL(t.Context(), "test-object")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedURL, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signedURL.Host != "localhost:9000" || signedURL.Path != "/test-bucket/test-object" || signedURL.Query().Get("X-Amz-Signature") == "" {
+		t.Fatal("expected a signed URL for the public endpoint")
+	}
+	if storage.Client().EndpointURL().Host != "minio:9000" {
+		t.Fatal("expected server operations to keep using the internal endpoint")
+	}
+}
+
 func TestGenerateUploadURLChecksAndSignsSize(t *testing.T) {
 	client, err := sdk.New("minio:9000", &sdk.Options{
 		Creds:  credentials.NewStaticV4("test-user", "test-password", ""),

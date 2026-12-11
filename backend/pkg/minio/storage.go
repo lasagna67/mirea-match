@@ -33,7 +33,7 @@ func (m *MinIO) GenerateUploadURL(ctx context.Context, key string, size, maxSize
 
 	headers := make(http.Header)
 	headers.Set("Content-Length", strconv.FormatInt(size, 10))
-	url, err := m.client.PresignHeader(ctx, http.MethodPut, m.bucket, key, signedURLTTL, nil, headers)
+	url, err := m.signingClient().PresignHeader(ctx, http.MethodPut, m.bucket, key, signedURLTTL, nil, headers)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO upload URL: %w", err)
 	}
@@ -41,7 +41,7 @@ func (m *MinIO) GenerateUploadURL(ctx context.Context, key string, size, maxSize
 }
 
 func (m *MinIO) GenerateDownloadURL(ctx context.Context, key string) (string, error) {
-	url, err := m.client.PresignedGetObject(ctx, m.bucket, key, signedURLTTL, nil)
+	url, err := m.signingClient().PresignedGetObject(ctx, m.bucket, key, signedURLTTL, nil)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO download URL: %w", err)
 	}
@@ -49,7 +49,7 @@ func (m *MinIO) GenerateDownloadURL(ctx context.Context, key string) (string, er
 }
 
 func (m *MinIO) GenerateDeleteURL(ctx context.Context, key string) (string, error) {
-	url, err := m.client.Presign(ctx, http.MethodDelete, m.bucket, key, signedURLTTL, nil)
+	url, err := m.signingClient().Presign(ctx, http.MethodDelete, m.bucket, key, signedURLTTL, nil)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO delete URL: %w", err)
 	}
