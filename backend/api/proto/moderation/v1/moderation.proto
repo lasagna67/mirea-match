@@ -2,4 +2,4 @@ syntax = "proto3";
 
 package moderation.v1;
 
-option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/moderation/v1;moderationv1";
+option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/moderation/v1;moderationv1";
