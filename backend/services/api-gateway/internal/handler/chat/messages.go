@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
@@ -14,34 +13,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
-
-type MessageQuery struct {
-	Before string
-	After  string
-	Limit  int
-}
-
-type MessagePage struct {
-	Items      []Message `json:"items"`
-	NextCursor *string   `json:"nextCursor"`
-	SyncCursor string    `json:"syncCursor"`
-}
-
-type Message struct {
-	MessageID       string    `json:"messageId"`
-	ChatID          string    `json:"chatId"`
-	SenderUserID    string    `json:"senderUserId"`
-	ClientMessageID string    `json:"clientMessageId,omitempty"`
-	Text            string    `json:"text"`
-	ReplyToID       *string   `json:"replyToId"`
-	SentAt          time.Time `json:"sentAt"`
-}
-
-type SendMessageInput struct {
-	ClientMessageID string  `json:"clientMessageId"`
-	Text            string  `json:"text"`
-	ReplyToID       *string `json:"replyToId"`
-}
 
 func (h Handler) listMessages(w http.ResponseWriter, r *http.Request) {
 	chatID := r.PathValue("chatId")

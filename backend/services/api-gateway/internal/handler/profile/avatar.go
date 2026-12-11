@@ -10,11 +10,6 @@ import (
 
 const maxAvatarSize = 10 * 1024 * 1024
 
-type AvatarUploadURL struct {
-	UploadURL string `json:"uploadUrl"`
-	ObjectKey string `json:"objectKey"`
-}
-
 func (h Handler) createAvatarUploadURL(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		SizeBytes int64 `json:"sizeBytes"`

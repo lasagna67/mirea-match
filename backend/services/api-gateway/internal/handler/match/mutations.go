@@ -1,7 +1,6 @@
 package match
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
@@ -9,15 +8,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
-
-type DismissalBackend interface {
-	// DismissIncomingLike hides the incoming like without changing the swipe.
-	DismissIncomingLike(ctx context.Context, userID, fromUserID string) error
-}
-
-type CancellationBackend interface {
-	CancelMatch(ctx context.Context, userID, matchID string) (Match, error)
-}
 
 func (h Handler) dismissIncomingLike(w http.ResponseWriter, r *http.Request) {
 	fromUserID := r.PathValue("fromUserId")

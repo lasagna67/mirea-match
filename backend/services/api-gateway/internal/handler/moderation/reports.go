@@ -1,7 +1,6 @@
 package moderation
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -15,54 +14,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-type Backend interface {
-	CreateReport(ctx context.Context, reporterID string, input CreateReportInput) (ReportReceipt, error)
-	ListReports(ctx context.Context, adminID string, query ReportQuery) (ReportPage, error)
-	GetReport(ctx context.Context, adminID, reportID string) (AdminReport, error)
-	UpdateReportStatus(ctx context.Context, adminID, reportID string, input UpdateStatusInput) (AdminReport, error)
-}
-
-type Handler struct {
-	Backend Backend
-}
-
-type CreateReportInput struct {
-	TargetUserID string  `json:"targetUserId"`
-	ReasonCode   string  `json:"reasonCode"`
-	Description  *string `json:"description"`
-}
-
-type UpdateStatusInput struct {
-	Status         string  `json:"status"`
-	ResolutionNote *string `json:"resolutionNote"`
-}
-
-type ReportQuery struct {
-	Status     string
-	Pagination httpinput.Pagination
-}
-
-type ReportReceipt struct {
-	ReportID  string    `json:"reportId"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"createdAt"`
-}
-
-type AdminReport struct {
-	ReportReceipt
-	ReporterUserID string     `json:"reporterUserId"`
-	TargetUserID   string     `json:"targetUserId"`
-	ReasonCode     string     `json:"reasonCode"`
-	Description    *string    `json:"description,omitempty"`
-	ResolutionNote *string    `json:"resolutionNote,omitempty"`
-	UpdatedAt      *time.Time `json:"updatedAt,omitempty"`
-}
-
-type ReportPage struct {
-	Items      []AdminReport `json:"items"`
-	NextCursor *string       `json:"nextCursor"`
-}
-
 var reasonPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
 
 const (
@@ -70,16 +21,6 @@ const (
 	maxReportDescriptionLength = 1000
 	maxResolutionNoteLength    = 2000
 )
-
-func (h Handler) RegisterRoutes(mux *http.ServeMux) {
-	limiter := newReportLimiter(time.Now)
-	mux.HandleFunc("POST /api/v1/reports", middleware.RequireCSRF(func(w http.ResponseWriter, r *http.Request) {
-		h.create(w, r, limiter)
-	}))
-	mux.HandleFunc("GET /api/v1/admin/reports", middleware.RequireAdmin(h.list))
-	mux.HandleFunc("GET /api/v1/admin/reports/{reportId}", middleware.RequireAdmin(h.get))
-	mux.HandleFunc("PATCH /api/v1/admin/reports/{reportId}", middleware.RequireAdmin(middleware.RequireCSRF(h.update)))
-}
 
 func (h Handler) create(w http.ResponseWriter, r *http.Request, limiter *reportLimiter) {
 	var input CreateReportInput

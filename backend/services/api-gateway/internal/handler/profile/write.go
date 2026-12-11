@@ -13,17 +13,6 @@ import (
 )
 
 // Changes preserves the difference between an omitted field and an empty value.
-type Changes struct {
-	FirstName          *string   `json:"firstName"`
-	LastName           *string   `json:"lastName"`
-	Institute          *string   `json:"institute"`
-	Course             *int      `json:"course"`
-	AcademicGroup      *string   `json:"academicGroup"`
-	Bio                *string   `json:"bio"`
-	TagIDs             *[]string `json:"tagIds"`
-	GoalIDs            *[]string `json:"goalIds"`
-	InterestedEventIDs *[]string `json:"interestedEventIds"`
-}
 
 func (h Handler) replaceOwn(w http.ResponseWriter, r *http.Request) {
 	changes, ok := readChanges(w, r, true)

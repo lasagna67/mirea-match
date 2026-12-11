@@ -9,10 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
-	"github.com/lasagna67/mirea-match/backend/pkg/logger"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/config"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -29,30 +27,13 @@ func newProfileRoutesOverGRPC(t *testing.T, upstream profilev1.ProfileServiceSer
 	t.Cleanup(func() { _ = listener.Close() })
 	server := grpc.NewServer()
 	profilev1.RegisterProfileServiceServer(server, upstream)
+	authv1.RegisterAuthServiceServer(server, testSessionAuthServer{})
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 
 	t.Setenv("API_GATEWAY_PROFILE_GRPC_ADDR", listener.Addr().String())
-	cfg, err := config.ParseEnvConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	log, err := logger.NewLogger(cfg.AppName, "error", "json", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	infra, err := NewInfra(*cfg, log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := infra.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	infra.auth.Backend = profileSessionAuth{}
-	NewDelivery(infra)
-	return infra.server.Mux()
+	t.Setenv("API_GATEWAY_AUTH_GRPC_ADDR", listener.Addr().String())
+	return newTestApp(t, "127.0.0.1", "0").infra.server.Mux()
 }
 
 func TestOwnProfileOverGRPC(t *testing.T) {
@@ -223,15 +204,4 @@ func (s *testOwnProfileServer) UpdatePrivacy(_ context.Context, req *profilev1.U
 		return nil, status.Error(codes.InvalidArgument, "unexpected privacy patch")
 	}
 	return &profilev1.UpdatePrivacyResponse{Privacy: &profilev1.Privacy{ProfileAccess: "MATCHES_ONLY"}}, nil
-}
-
-type profileSessionAuth struct{ auth.Backend }
-
-func (profileSessionAuth) CurrentSession(context.Context, string) (auth.SessionInfo, error) {
-	return auth.SessionInfo{
-		Account: auth.Account{
-			UserID: eventActorID, Email: "student@example.org", Roles: []string{"STUDENT"}, ProfileState: "INCOMPLETE",
-		},
-		CSRFToken: "test-csrf", AccessExpiresIn: 60,
-	}, nil
 }

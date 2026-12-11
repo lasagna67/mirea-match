@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
+	"strings"
 
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
@@ -13,11 +16,22 @@ type Delivery struct {
 	server *server.Server
 }
 
-func NewDelivery(infra *Infra) *Delivery {
+func NewDelivery(infra *Infra, authAllowedOrigins []string) *Delivery {
+	profiles := profile.NewGRPCHandler(infra.profiles)
+	authHandler := auth.NewGRPCHandler(infra.auth, authAllowedOrigins, func(ctx context.Context, userID string) (string, error) {
+		account, err := profiles.Profile.GetOwnProfile(ctx, userID)
+		if err != nil {
+			return "", err
+		}
+		if !strings.EqualFold(account.UserID, userID) {
+			return "", errors.New("Profile returned data for a different account")
+		}
+		return account.State, nil
+	})
 	registerRoutes(infra.server.Mux(), routeDependencies{
-		auth:       infra.auth,
+		auth:       authHandler,
 		events:     event.NewGRPCHandler(infra.events, nil),
-		profiles:   profile.NewGRPCHandler(infra.profiles),
+		profiles:   profiles,
 		moderation: moderation.NewGRPCHandler(infra.moderation),
 		checkReady: infra.checkEventReady,
 	})

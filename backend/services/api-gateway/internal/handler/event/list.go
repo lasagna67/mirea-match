@@ -1,7 +1,6 @@
 package event
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -14,52 +13,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
-
-type ListHandler struct {
-	ListEvents func(ctx context.Context, query ListQuery) (Page, error)
-}
-
-type ListQuery struct {
-	UserID   string
-	Relation string
-	TagIDs   []string
-	DateFrom string
-	DateTo   string
-	Cursor   string
-	Limit    int
-}
-
-type Page struct {
-	Items      []Card  `json:"items"`
-	NextCursor *string `json:"nextCursor"`
-}
-
-type Card struct {
-	EventID        string        `json:"eventId"`
-	Title          string        `json:"title"`
-	Summary        string        `json:"summary,omitempty"`
-	Date           string        `json:"date"`
-	Organizer      UserPreview   `json:"organizer"`
-	MemberCount    int           `json:"memberCount"`
-	MemberPreviews []UserPreview `json:"memberPreviews,omitempty"`
-	Joined         bool          `json:"joined"`
-	Tags           []Tag         `json:"tags,omitempty"`
-}
-
-type UserPreview struct {
-	UserID             string  `json:"userId"`
-	DisplayName        string  `json:"displayName"`
-	AvatarURL          *string `json:"avatarUrl"`
-	UniversityVerified *bool   `json:"universityVerified,omitempty"`
-}
-
-type Tag struct {
-	ID      string  `json:"id"`
-	Title   string  `json:"title"`
-	Scope   string  `json:"scope"`
-	EventID *string `json:"eventId,omitempty"`
-	Origin  *string `json:"origin,omitempty"`
-}
 
 func (h ListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	query, err := parseEventListQuery(r.URL.RawQuery)

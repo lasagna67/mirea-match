@@ -2,22 +2,11 @@ package match
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
-
-type IncomingLike struct {
-	Sender    UserPreview `json:"sender"`
-	CreatedAt time.Time   `json:"createdAt"`
-}
-
-type IncomingLikePage struct {
-	Items      []IncomingLike `json:"items"`
-	NextCursor *string        `json:"nextCursor"`
-}
 
 func (h Handler) listIncomingLikes(w http.ResponseWriter, r *http.Request) {
 	pagination, err := readPagination(r.URL.RawQuery)

@@ -1,24 +1,12 @@
 package chat
 
 import (
-	"context"
 	"net/http"
-	"time"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
-
-type ReadCursorBackend interface {
-	// UpdateReadCursor returns the stored cursor, which can only advance.
-	UpdateReadCursor(ctx context.Context, userID, chatID, lastReadMessageID string) (ReadCursor, error)
-}
-
-type ReadCursor struct {
-	LastReadMessageID string    `json:"lastReadMessageId"`
-	UpdatedAt         time.Time `json:"updatedAt"`
-}
 
 func (h Handler) updateReadCursor(w http.ResponseWriter, r *http.Request) {
 	chatID := r.PathValue("chatId")

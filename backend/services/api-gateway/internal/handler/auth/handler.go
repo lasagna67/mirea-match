@@ -22,8 +22,6 @@ const (
 	maxLoginBody      = 8 * 1024
 )
 
-// Backend is the HTTP adapter's dependency. The Auth team's gRPC client
-// will be adapted to this interface once their wire contract is available.
 type Backend interface {
 	Login(ctx context.Context, email, password string) (IssuedSession, error)
 	Refresh(ctx context.Context, refreshToken string) (IssuedSession, error)
@@ -31,30 +29,10 @@ type Backend interface {
 	CurrentSession(ctx context.Context, accessToken string) (SessionInfo, error)
 }
 
-type Account struct {
-	UserID       string   `json:"userId"`
-	Email        string   `json:"email"`
-	Roles        []string `json:"roles"`
-	ProfileState string   `json:"profileState"`
-}
-
-type SessionInfo struct {
-	Account         Account `json:"account"`
-	CSRFToken       string  `json:"csrfToken"`
-	AccessExpiresIn int     `json:"accessExpiresIn"`
-	DisplayName     string  `json:"-"`
-}
-
-type IssuedSession struct {
-	Info             SessionInfo
-	AccessToken      string
-	RefreshToken     string
-	RefreshExpiresIn int
-}
-
 type Handler struct {
 	Backend        Backend
 	AllowedOrigins []string
+	ProfileState   func(context.Context, string) (string, error)
 }
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
@@ -72,7 +50,7 @@ func (h Handler) VerifySession(ctx context.Context, token string) (middleware.Se
 	if err != nil {
 		return middleware.Session{}, err
 	}
-	if !validSessionInfo(session) {
+	if !validSessionIdentity(session) {
 		return middleware.Session{}, errors.New("Auth returned an invalid session")
 	}
 	return middleware.Session{
@@ -103,7 +81,7 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests)
 		return
 	}
-	writeSession(w, r, session)
+	h.writeSession(w, r, session)
 }
 
 func (h Handler) refresh(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +102,7 @@ func (h Handler) refresh(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests)
 		return
 	}
-	writeSession(w, r, session)
+	h.writeSession(w, r, session)
 }
 
 func (h Handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -166,11 +144,11 @@ func (h Handler) me(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RPCError(w, r, err, http.StatusUnauthorized)
 		return
 	}
-	if !validSessionInfo(session) {
+	if !validSessionIdentity(session) {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	httpresponse.JSON(w, http.StatusOK, session)
+	h.writeSessionInfo(w, r, session)
 }
 
 func (h Handler) checkOrigin(w http.ResponseWriter, r *http.Request) bool {
@@ -206,30 +184,47 @@ func validEmail(email string) bool {
 	return err == nil && address.Address == email
 }
 
-func validSessionInfo(info SessionInfo) bool {
+func validSessionIdentity(info SessionInfo) bool {
 	if !httpinput.IsUUID(info.Account.UserID) || !validEmail(info.Account.Email) ||
 		len(info.Account.Roles) == 0 || info.CSRFToken == "" || info.AccessExpiresIn < 1 {
 		return false
 	}
 	for i, role := range info.Account.Roles {
-		if (role != "STUDENT" && role != "ADMIN") || slices.Contains(info.Account.Roles[:i], role) {
+		if (role != "STUDENT" && role != "TEACHER" && role != "ADMIN") || slices.Contains(info.Account.Roles[:i], role) {
 			return false
 		}
 	}
-	return info.Account.ProfileState == "INCOMPLETE" || info.Account.ProfileState == "COMPLETE"
+	return true
 }
 
-func writeSession(w http.ResponseWriter, r *http.Request, session IssuedSession) {
+func (h Handler) writeSession(w http.ResponseWriter, r *http.Request, session IssuedSession) {
 	access := sessionCookie(middleware.AccessCookieName, session.AccessToken, accessCookiePath, session.Info.AccessExpiresIn)
 	refresh := sessionCookie(refreshCookieName, session.RefreshToken, refreshCookiePath, session.RefreshExpiresIn)
 	if session.AccessToken == "" || session.RefreshToken == "" || session.RefreshExpiresIn < 1 ||
-		access.Valid() != nil || refresh.Valid() != nil || !validSessionInfo(session.Info) {
+		access.Valid() != nil || refresh.Valid() != nil || !validSessionIdentity(session.Info) {
 		httpresponse.Unavailable(w, r)
 		return
 	}
 	http.SetCookie(w, access)
 	http.SetCookie(w, refresh)
-	httpresponse.JSON(w, http.StatusOK, session.Info)
+	// Auth has already rotated the tokens. Keep the new cookies if Profile is unavailable.
+	h.writeSessionInfo(w, r, session.Info)
+}
+
+func (h Handler) writeSessionInfo(w http.ResponseWriter, r *http.Request, info SessionInfo) {
+	if info.Account.ProfileState == "" && h.ProfileState != nil {
+		state, err := h.ProfileState(r.Context(), info.Account.UserID)
+		if err != nil {
+			httpresponse.Unavailable(w, r)
+			return
+		}
+		info.Account.ProfileState = state
+	}
+	if info.Account.ProfileState != "INCOMPLETE" && info.Account.ProfileState != "COMPLETE" {
+		httpresponse.Unavailable(w, r)
+		return
+	}
+	httpresponse.JSON(w, http.StatusOK, info)
 }
 
 func sessionCookie(name, value, path string, maxAge int) *http.Cookie {

@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 
+	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	moderationv1 "github.com/lasagna67/mirea-match/backend/api/gen/moderation/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/config"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/grpcclient"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/pkg/logger"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/pkg/server"
 	"google.golang.org/grpc"
@@ -26,7 +26,8 @@ type Infra struct {
 	profiles       profilev1.ProfileServiceClient
 	moderationConn *grpc.ClientConn
 	moderation     moderationv1.ModerationServiceClient
-	auth           auth.Handler
+	authConn       *grpc.ClientConn
+	auth           authv1.AuthServiceClient
 }
 
 func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
@@ -43,6 +44,10 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create Moderation gRPC client: %w", err), profileConn.Close(), conn.Close())
 	}
+	authConn, err := grpcclient.New(cfg.AuthGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("create Auth gRPC client: %w", err), moderationConn.Close(), profileConn.Close(), conn.Close())
+	}
 	return &Infra{
 		server:         server.NewServer(cfg.HTTP, log),
 		eventConn:      conn,
@@ -51,12 +56,13 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 		profiles:       profilev1.NewProfileServiceClient(profileConn),
 		moderationConn: moderationConn,
 		moderation:     moderationv1.NewModerationServiceClient(moderationConn),
-		auth:           auth.Handler{AllowedOrigins: cfg.AuthAllowedOrigins},
+		authConn:       authConn,
+		auth:           authv1.NewAuthServiceClient(authConn),
 	}, nil
 }
 
 func (infra *Infra) Close() error {
-	return errors.Join(infra.server.Close(), infra.eventConn.Close(), infra.profileConn.Close(), infra.moderationConn.Close())
+	return errors.Join(infra.server.Close(), infra.eventConn.Close(), infra.profileConn.Close(), infra.moderationConn.Close(), infra.authConn.Close())
 }
 
 func (infra *Infra) checkEventReady(ctx context.Context) error {

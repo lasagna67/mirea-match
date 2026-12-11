@@ -2,11 +2,10 @@ package event
 
 import (
 	"context"
-	"net/http"
-
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
+	"net/http"
 )
 
 type Backend interface {
@@ -23,6 +22,10 @@ type MemberChatBackend interface {
 	OpenMemberChat(ctx context.Context, authorID, eventID, studentID string) (result httpdto.Chat, created bool, err error)
 }
 
+type ListHandler struct {
+	ListEvents func(ctx context.Context, query ListQuery) (Page, error)
+}
+
 type Handler struct {
 	ListHandler
 	Backend    Backend
@@ -32,10 +35,10 @@ type Handler struct {
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/events", h.ListHandler)
 	mux.HandleFunc("GET /api/v1/events/{eventId}", h.get)
-	mux.HandleFunc("POST /api/v1/events", middleware.RequireAdmin(middleware.RequireCSRF(h.create)))
-	mux.HandleFunc("PATCH /api/v1/events/{eventId}", middleware.RequireAdmin(middleware.RequireCSRF(h.update)))
+	mux.HandleFunc("POST /api/v1/events", requireOrganizer(middleware.RequireCSRF(h.create)))
+	mux.HandleFunc("PATCH /api/v1/events/{eventId}", requireOrganizer(middleware.RequireCSRF(h.update)))
 	mux.HandleFunc("GET /api/v1/events/{eventId}/members", h.listMembers)
 	mux.HandleFunc("PUT /api/v1/events/{eventId}/members/me", middleware.RequireCSRF(h.join))
 	mux.HandleFunc("DELETE /api/v1/events/{eventId}/members/me", middleware.RequireCSRF(h.leave))
-	mux.HandleFunc("POST /api/v1/events/{eventId}/members/{studentId}/chat", middleware.RequireAdmin(middleware.RequireCSRF(h.openMemberChat)))
+	mux.HandleFunc("POST /api/v1/events/{eventId}/members/{studentId}/chat", requireOrganizer(middleware.RequireCSRF(h.openMemberChat)))
 }

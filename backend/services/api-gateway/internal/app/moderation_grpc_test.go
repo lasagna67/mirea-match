@@ -9,10 +9,8 @@ import (
 	"testing"
 	"time"
 
+	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	moderationv1 "github.com/lasagna67/mirea-match/backend/api/gen/moderation/v1"
-	"github.com/lasagna67/mirea-match/backend/pkg/logger"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/config"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -37,30 +35,13 @@ func TestModerationOverGRPC(t *testing.T) {
 	server := grpc.NewServer()
 	upstream := &moderationGRPCServer{requestIDs: make(chan string, 1)}
 	moderationv1.RegisterModerationServiceServer(server, upstream)
+	authv1.RegisterAuthServiceServer(server, testSessionAuthServer{})
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 
 	t.Setenv("API_GATEWAY_MODERATION_GRPC_ADDR", listener.Addr().String())
-	cfg, err := config.ParseEnvConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	log, err := logger.NewLogger(cfg.AppName, "error", "json", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	infra, err := NewInfra(*cfg, log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := infra.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	infra.auth.Backend = moderationSessionAuth{}
-	NewDelivery(infra)
-	routes := infra.server.Mux()
+	t.Setenv("API_GATEWAY_AUTH_GRPC_ADDR", listener.Addr().String())
+	routes := newTestApp(t, "127.0.0.1", "0").infra.server.Mux()
 
 	const adminReports = "/api/v1/admin/reports"
 	const report = adminReports + "/" + moderationReportID
@@ -167,15 +148,4 @@ func testModerationReport(state moderationv1.ReportStatus) *moderationv1.Report 
 		ReportId: moderationReportID, ReporterUserId: eventActorID, TargetUserId: moderationTargetID,
 		ReasonCode: "spam", Description: "Спам", Status: state, CreatedAt: createdAt, UpdatedAt: createdAt,
 	}
-}
-
-type moderationSessionAuth struct{ auth.Backend }
-
-func (moderationSessionAuth) CurrentSession(_ context.Context, token string) (auth.SessionInfo, error) {
-	return auth.SessionInfo{
-		Account: auth.Account{
-			UserID: eventActorID, Email: "reporter@example.org", Roles: []string{token}, ProfileState: "COMPLETE",
-		},
-		CSRFToken: "test-csrf", AccessExpiresIn: 60,
-	}, nil
 }
