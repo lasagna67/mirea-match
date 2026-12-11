@@ -9,7 +9,7 @@ import (
 )
 
 func (s *Handler) CreateEvent(ctx context.Context, req *eventv1.CreateEventRequest) (*eventv1.CreateEventResponse, error) {
-	actor := domain.Actor{ID: req.GetAuthorId(), Name: req.GetAuthorName(), Roles: req.GetAuthorRoles()}
+	actor := domain.Actor{ID: req.GetAuthorId(), Roles: req.GetAuthorRoles()}
 	detail, err := s.events.CreateEvent(ctx, actor, service.CreateInput{
 		EventDraft:     domain.EventDraft{Title: req.GetTitle(), Description: req.GetDescription(), Date: req.GetDate()},
 		IdempotencyKey: req.IdempotencyKey, TagsPresent: req.GetTags() != nil,

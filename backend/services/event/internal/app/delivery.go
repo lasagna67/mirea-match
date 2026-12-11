@@ -21,7 +21,7 @@ type Delivery struct {
 
 func NewDelivery(infra *Infra, log *logger.Logger) *Delivery {
 	store := repo.NewEvents(infra.postgres.Pool())
-	events := service.New(store, nil)
+	events := service.New(store, nil, profileNames{client: infra.profiles}.organizerName)
 	eventv1.RegisterEventServiceServer(infra.server, grpc.New(events, log.Logger))
 	infra.server.RegisterHealth()
 	return &Delivery{server: infra.server, events: store, log: log}

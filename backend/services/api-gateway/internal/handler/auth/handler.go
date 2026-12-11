@@ -55,7 +55,6 @@ func (h Handler) VerifySession(ctx context.Context, token string) (middleware.Se
 	}
 	return middleware.Session{
 		UserID: session.Account.UserID, CSRFToken: session.CSRFToken, Roles: session.Account.Roles,
-		DisplayName: session.DisplayName,
 	}, nil
 }
 

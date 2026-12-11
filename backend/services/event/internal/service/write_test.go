@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"strings"
 	"testing"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
@@ -16,17 +15,16 @@ func TestCreateEventPreservesStoredFingerprint(t *testing.T) {
 		EventDraft:  domain.EventDraft{Title: "Meetup", Description: "Description", Date: "2027-01-20"},
 		TagsPresent: true, IdempotencyKey: &key,
 	}
-	actor := domain.Actor{ID: viewerID, Roles: []string{"ADMIN"}, Name: strings.Repeat("a", 162)}
+	actor := domain.Actor{ID: viewerID, Roles: []string{"ADMIN"}}
 	existing := domain.EventDetail{EventCard: domain.EventCard{ID: firstEvent, AuthorName: "Original organizer"}}
-	events := New(createStore{create: func(_ context.Context, params CreateParams) (domain.EventDetail, error) {
+	events := New(createStore{find: func(_ context.Context, authorID, idempotencyKey string, fingerprint []byte) (domain.EventDetail, bool, error) {
 		const previousPayload = `{"Title":"Meetup","Description":"Description","Date":"2027-01-20","TagsPresent":true}`
 		previous := sha256.Sum256([]byte(previousPayload))
-		if params.IdempotencyKey == nil || *params.IdempotencyKey != key ||
-			!bytes.Equal(params.PayloadHash, previous[:]) || params.AuthorID != actor.ID || params.AuthorName != "" {
-			t.Fatalf("unexpected create parameters: %+v", params)
+		if idempotencyKey != key || !bytes.Equal(fingerprint, previous[:]) || authorID != actor.ID {
+			t.Fatalf("unexpected saved result lookup for %s / %s / %x", authorID, idempotencyKey, fingerprint)
 		}
-		return existing, nil
-	}}, nil)
+		return existing, true, nil
+	}}, nil, nil)
 	result, err := events.CreateEvent(t.Context(), actor, input, nil)
 	if err != nil || result != existing {
 		t.Fatalf("got %+v, %v, want stored event %+v", result, err, existing)
@@ -35,9 +33,9 @@ func TestCreateEventPreservesStoredFingerprint(t *testing.T) {
 
 type createStore struct {
 	Repository
-	create func(context.Context, CreateParams) (domain.EventDetail, error)
+	find func(context.Context, string, string, []byte) (domain.EventDetail, bool, error)
 }
 
-func (s createStore) CreateEvent(ctx context.Context, params CreateParams) (domain.EventDetail, error) {
-	return s.create(ctx, params)
+func (s createStore) FindCreateResult(ctx context.Context, authorID, key string, payloadHash []byte) (domain.EventDetail, bool, error) {
+	return s.find(ctx, authorID, key, payloadHash)
 }

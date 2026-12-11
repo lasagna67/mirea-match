@@ -24,7 +24,7 @@ func TestListEventsCursor(t *testing.T) {
 			return []domain.EventCard{first, second}, nil
 		}
 		return []domain.EventCard{second}, nil
-	}}, nil)
+	}}, nil, nil)
 	req := ListRequest{UserID: viewerID, Relation: RelationJoined, Limit: 1}
 	page, err := list.ListEvents(t.Context(), req)
 	if err != nil || len(page.Items) != 1 || page.Items[0] != first || page.NextCursor == nil {
@@ -47,7 +47,7 @@ func TestListEventsRejectsInvalidInput(t *testing.T) {
 	list := New(eventReaderStub{list: func(context.Context, ListQuery) ([]domain.EventCard, error) {
 		t.Fatal("invalid request reached the repository")
 		return nil, nil
-	}}, nil)
+	}}, nil, nil)
 	for _, tt := range []struct {
 		name string
 		req  ListRequest

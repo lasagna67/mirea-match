@@ -8,10 +8,11 @@ type MemberProfiles interface {
 }
 
 type Service struct {
-	events   Repository
-	profiles MemberProfiles
+	events        Repository
+	profiles      MemberProfiles
+	organizerName func(context.Context, string) (string, error)
 }
 
-func New(events Repository, profiles MemberProfiles) *Service {
-	return &Service{events: events, profiles: profiles}
+func New(events Repository, profiles MemberProfiles, organizerName func(context.Context, string) (string, error)) *Service {
+	return &Service{events: events, profiles: profiles, organizerName: organizerName}
 }
