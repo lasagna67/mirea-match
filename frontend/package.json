@@ -13,7 +13,12 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -b --pretty false",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "api:generate": "openapi-typescript ./openapi.yaml -o ./src/shared/api/generated/schema.d.ts"
+    "api:generate": "openapi-typescript ./openapi.yaml -o ./src/shared/api/generated/schema.d.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
@@ -32,6 +37,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.0",
     "@tanstack/react-query-devtools": "^5.108.7",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -43,6 +49,7 @@
     "@vitejs/devtools-rolldown": "^0.8.3",
     "@vitejs/devtools-vite": "^0.8.3",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -72,5 +79,8 @@
         "minimatch": "11.0.12"
       }
     }
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

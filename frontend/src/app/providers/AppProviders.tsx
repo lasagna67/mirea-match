@@ -8,13 +8,14 @@ import { PWAUpdatePrompt } from '@/app/pwa/PWAUpdatePrompt'
 
 import { queryClient } from '@/shared/api/query-client'
 
-const ReactQueryDevtools = import.meta.env.DEV
-  ? lazy(() =>
-      import('@tanstack/react-query-devtools').then((module) => ({
-        default: module.ReactQueryDevtools,
-      })),
-    )
-  : null
+const ReactQueryDevtools =
+  import.meta.env.DEV && import.meta.env.VITE_ENABLE_QUERY_DEVTOOLS === 'true'
+    ? lazy(() =>
+        import('@tanstack/react-query-devtools').then((module) => ({
+          default: module.ReactQueryDevtools,
+        })),
+      )
+    : null
 
 export function AppProviders({ children }: PropsWithChildren) {
   return (
