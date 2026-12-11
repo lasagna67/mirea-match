@@ -100,8 +100,8 @@ func TestCatalogCreates(t *testing.T) {
 	}
 }
 
-func callCatalog(backend profile.Backend, method, path, body, csrf string, session bool) *httptest.ResponseRecorder {
-	handler := profileRoutes(backend, middleware.Session{UserID: settingsUserID, CSRFToken: settingsCSRF})
+func callCatalog(backend profile.CatalogBackend, method, path, body, csrf string, session bool) *httptest.ResponseRecorder {
+	handler := profileRoutes(profile.Handler{Catalog: backend}, middleware.Session{UserID: settingsUserID, CSRFToken: settingsCSRF})
 	req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
 	if session {
 		req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "access"})
@@ -118,7 +118,6 @@ func callCatalog(backend profile.Backend, method, path, body, csrf string, sessi
 }
 
 type testCatalogBackend struct {
-	profile.Backend
 	userID  string
 	kind    profile.CatalogKind
 	query   profile.CatalogQuery

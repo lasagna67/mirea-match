@@ -6,7 +6,7 @@ import (
 	_ "time/tzdata"
 
 	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
-	"github.com/lasagna67/mirea-match/backend/services/event/internal/handler"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/handler/grpc"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 	"github.com/lasagna67/mirea-match/backend/services/event/pkg/grpcserver"
@@ -21,8 +21,8 @@ type Delivery struct {
 
 func NewDelivery(infra *Infra, log *logger.Logger) *Delivery {
 	store := repo.NewEvents(infra.postgres.Pool())
-	events := service.NewEventService(store, nil)
-	eventv1.RegisterEventServiceServer(infra.server, handler.NewEventServer(events, log.Logger))
+	events := service.New(store, nil)
+	eventv1.RegisterEventServiceServer(infra.server, grpc.New(events, log.Logger))
 	infra.server.RegisterHealth()
 	return &Delivery{server: infra.server, events: store, log: log}
 }

@@ -1,11 +1,7 @@
 package profile_test
 
 import (
-	"bytes"
-	"image"
-	"image/png"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,59 +49,28 @@ func TestProfilePrivacy(t *testing.T) {
 	}
 }
 
-func TestProfileAvatarUpload(t *testing.T) {
-	var pngImage bytes.Buffer
-	if err := png.Encode(&pngImage, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
-		t.Fatal(err)
-	}
-	oversized := make([]byte, 10*1024*1024+1)
-	copy(oversized, pngImage.Bytes())
+func TestProfileAvatarRequestValidation(t *testing.T) {
 	tests := []struct {
-		name      string
-		data      []byte
-		extraPart bool
-		csrf      string
-		status    int
+		name, method, path, body string
+		contentType              string
+		status                   int
 	}{
-		{"real PNG despite filename", pngImage.Bytes(), false, settingsCSRF, 200},
-		{"invalid image", []byte("not an image"), false, settingsCSRF, 422},
-		{"oversized image", oversized, false, settingsCSRF, 422},
-		{"extra field", pngImage.Bytes(), true, settingsCSRF, 400},
-		{"missing CSRF", pngImage.Bytes(), false, "", 403},
+		{"missing size", http.MethodPost, "/avatar/upload-url", `{}`, "application/json", 422},
+		{"null size", http.MethodPost, "/avatar/upload-url", `{"sizeBytes":null}`, "application/json", 422},
+		{"zero size", http.MethodPost, "/avatar/upload-url", `{"sizeBytes":0}`, "application/json", 422},
+		{"oversize", http.MethodPost, "/avatar/upload-url", `{"sizeBytes":10485761}`, "application/json", 422},
+		{"non-integer size", http.MethodPost, "/avatar/upload-url", `{"sizeBytes":1.5}`, "application/json", 400},
+		{"extra field", http.MethodPost, "/avatar/upload-url", `{"sizeBytes":1,"userId":"someone else"}`, "application/json", 400},
+		{"empty key", http.MethodPut, "/avatar", `{"objectKey":""}`, "application/json", 422},
+		{"numeric key", http.MethodPut, "/avatar", `{"objectKey":42}`, "application/json", 400},
+		{"duplicate key", http.MethodPut, "/avatar", `{"objectKey":"one","objectKey":"two"}`, "application/json", 400},
+		{"multipart", http.MethodPut, "/avatar", "file content", "multipart/form-data; boundary=example", 400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			backend := &testProfileBackend{}
-			var body bytes.Buffer
-			form := multipart.NewWriter(&body)
-			file, err := form.CreateFormFile("file", "avatar.jpg")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := file.Write(tt.data); err != nil {
-				t.Fatal(err)
-			}
-			if tt.extraPart {
-				if err := form.WriteField("extra", "field"); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := form.Close(); err != nil {
-				t.Fatal(err)
-			}
-			res := callProfileSettings(backend, http.MethodPut, "/avatar", form.FormDataContentType(), tt.csrf, &body)
+			res := callProfileSettings(&testProfileBackend{}, tt.method, tt.path, tt.contentType, settingsCSRF, strings.NewReader(tt.body))
 			if res.Code != tt.status {
 				t.Fatalf("status = %d, want %d, response = %s", res.Code, tt.status, res.Body)
-			}
-			if tt.status != 200 {
-				if backend.viewer != "" {
-					t.Fatal("invalid upload reached Profile")
-				}
-				return
-			}
-			if backend.viewer != settingsUserID || backend.avatar.ContentType != "image/png" ||
-				!bytes.Equal(backend.avatar.Data, tt.data) || !strings.Contains(res.Body.String(), `"avatarUrl":"/media/avatars/example.png"`) {
-				t.Fatalf("unexpected avatar upload or response: %s", res.Body)
 			}
 		})
 	}
@@ -119,8 +84,8 @@ func TestProfileAvatarDelete(t *testing.T) {
 	}
 }
 
-func callProfileSettings(backend profile.Backend, method, path, contentType, csrf string, body io.Reader) *httptest.ResponseRecorder {
-	routes := profileRoutes(backend, middleware.Session{UserID: settingsUserID, CSRFToken: settingsCSRF})
+func callProfileSettings(backend *testProfileBackend, method, path, contentType, csrf string, body io.Reader) *httptest.ResponseRecorder {
+	routes := profileRoutes(profile.Handler{Profile: backend, Avatar: backend}, middleware.Session{UserID: settingsUserID, CSRFToken: settingsCSRF})
 	req := httptest.NewRequest(method, "/api/v1/me/profile"+path, body)
 	req.AddCookie(&http.Cookie{Name: "matcher_session", Value: "access"})
 	if contentType != "" {

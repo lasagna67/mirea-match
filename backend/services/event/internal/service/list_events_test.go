@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
 
 const (
@@ -13,15 +15,15 @@ const (
 )
 
 func TestListEventsCursor(t *testing.T) {
-	first := EventCard{ID: firstEvent, Date: "2027-01-20"}
-	second := EventCard{ID: secondEvent, Date: first.Date}
+	first := domain.EventCard{ID: firstEvent, Date: "2027-01-20"}
+	second := domain.EventCard{ID: secondEvent, Date: first.Date}
 	var lastQuery ListQuery
-	list := NewEventService(eventReaderStub{list: func(_ context.Context, query ListQuery) ([]EventCard, error) {
+	list := New(eventReaderStub{list: func(_ context.Context, query ListQuery) ([]domain.EventCard, error) {
 		lastQuery = query
 		if query.After.EventID == "" {
-			return []EventCard{first, second}, nil
+			return []domain.EventCard{first, second}, nil
 		}
-		return []EventCard{second}, nil
+		return []domain.EventCard{second}, nil
 	}}, nil)
 	req := ListRequest{UserID: viewerID, Relation: RelationJoined, Limit: 1}
 	page, err := list.ListEvents(t.Context(), req)
@@ -42,7 +44,7 @@ func TestListEventsCursor(t *testing.T) {
 }
 
 func TestListEventsRejectsInvalidInput(t *testing.T) {
-	list := NewEventService(eventReaderStub{list: func(context.Context, ListQuery) ([]EventCard, error) {
+	list := New(eventReaderStub{list: func(context.Context, ListQuery) ([]domain.EventCard, error) {
 		t.Fatal("invalid request reached the repository")
 		return nil, nil
 	}}, nil)
@@ -51,13 +53,13 @@ func TestListEventsRejectsInvalidInput(t *testing.T) {
 		req  ListRequest
 		want error
 	}{
-		{"missing identity", ListRequest{}, ErrIdentityRequired},
-		{"unknown relation", ListRequest{UserID: viewerID, Relation: "saved"}, ErrInvalidQuery},
-		{"unknown cursor", ListRequest{UserID: viewerID, Cursor: "invalid"}, ErrInvalidQuery},
-		{"same range bounds", ListRequest{UserID: viewerID, DateFrom: "2027-01-20", DateTo: "2027-01-20"}, ErrInvalidQuery},
-		{"invalid date", ListRequest{UserID: viewerID, DateFrom: "2027-02-29"}, ErrInvalidQuery},
-		{"invalid limit", ListRequest{UserID: viewerID, Limit: 101}, ErrInvalidQuery},
-		{"tags disabled", ListRequest{UserID: viewerID, TagIDs: []string{firstEvent}}, ErrTagsUnavailable},
+		{"missing identity", ListRequest{}, domain.ErrIdentityRequired},
+		{"unknown relation", ListRequest{UserID: viewerID, Relation: "saved"}, domain.ErrInvalidQuery},
+		{"unknown cursor", ListRequest{UserID: viewerID, Cursor: "invalid"}, domain.ErrInvalidQuery},
+		{"same range bounds", ListRequest{UserID: viewerID, DateFrom: "2027-01-20", DateTo: "2027-01-20"}, domain.ErrInvalidQuery},
+		{"invalid date", ListRequest{UserID: viewerID, DateFrom: "2027-02-29"}, domain.ErrInvalidQuery},
+		{"invalid limit", ListRequest{UserID: viewerID, Limit: 101}, domain.ErrInvalidQuery},
+		{"tags disabled", ListRequest{UserID: viewerID, TagIDs: []string{firstEvent}}, domain.ErrTagsUnavailable},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := list.ListEvents(t.Context(), tt.req); !errors.Is(err, tt.want) {
@@ -68,15 +70,10 @@ func TestListEventsRejectsInvalidInput(t *testing.T) {
 }
 
 type eventReaderStub struct {
-	EventStore
-	list func(context.Context, ListQuery) ([]EventCard, error)
-	get  func(context.Context, string, string) (EventDetail, error)
+	Repository
+	list func(context.Context, ListQuery) ([]domain.EventCard, error)
 }
 
-func (s eventReaderStub) ListEvents(ctx context.Context, query ListQuery) ([]EventCard, error) {
+func (s eventReaderStub) ListEvents(ctx context.Context, query ListQuery) ([]domain.EventCard, error) {
 	return s.list(ctx, query)
-}
-
-func (s eventReaderStub) GetEvent(ctx context.Context, userID, eventID string) (EventDetail, error) {
-	return s.get(ctx, userID, eventID)
 }

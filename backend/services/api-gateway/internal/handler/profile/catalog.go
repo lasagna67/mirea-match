@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -13,6 +14,11 @@ import (
 )
 
 type CatalogKind string
+
+type CatalogBackend interface {
+	ListCatalog(ctx context.Context, userID string, kind CatalogKind, query CatalogQuery) (CatalogPage, error)
+	CreateCatalogTerm(ctx context.Context, userID string, kind CatalogKind, term CatalogTermInput) (result CatalogTerm, created bool, err error)
+}
 
 const (
 	CatalogTags  CatalogKind = "tags"
@@ -44,11 +50,11 @@ func (h Handler) listCatalog(kind CatalogKind) http.HandlerFunc {
 			httpresponse.BadRequest(w, r, err.Error())
 			return
 		}
-		if h.Backend == nil {
+		if h.Catalog == nil {
 			httpresponse.Unavailable(w, r)
 			return
 		}
-		page, err := h.Backend.ListCatalog(r.Context(), middleware.UserID(r.Context()), kind, query)
+		page, err := h.Catalog.ListCatalog(r.Context(), middleware.UserID(r.Context()), kind, query)
 		if err != nil {
 			httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound)
 			return
@@ -66,11 +72,11 @@ func (h Handler) createCatalogTerm(kind CatalogKind) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if h.Backend == nil {
+		if h.Catalog == nil {
 			httpresponse.Unavailable(w, r)
 			return
 		}
-		term, created, err := h.Backend.CreateCatalogTerm(r.Context(), middleware.UserID(r.Context()), kind, input)
+		term, created, err := h.Catalog.CreateCatalogTerm(r.Context(), middleware.UserID(r.Context()), kind, input)
 		if err != nil {
 			httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 				http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests)

@@ -46,7 +46,8 @@ func registerRoutes(mux *http.ServeMux, deps routeDependencies) {
 }
 
 func (deps routeDependencies) ready(w http.ResponseWriter, r *http.Request) {
-	if deps.verifySession == nil || deps.events.ListEvents == nil || deps.events.Backend == nil || deps.profiles.Backend == nil ||
+	if deps.verifySession == nil || deps.events.ListEvents == nil || deps.events.Backend == nil ||
+		deps.profiles.Profile == nil || deps.profiles.Catalog == nil || deps.profiles.Avatar == nil ||
 		deps.matches.Backend == nil || deps.chats.Backend == nil || deps.moderation.Backend == nil || deps.checkReady == nil {
 		httpresponse.Unavailable(w, r)
 		return

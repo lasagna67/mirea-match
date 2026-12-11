@@ -10,22 +10,24 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-// Backend supplies the private and public projections separately. Profile
-// applies its visibility rules using the verified viewer ID.
-type Backend interface {
+type ProfileBackend interface {
 	GetOwnProfile(ctx context.Context, userID string) (OwnProfile, error)
 	GetPublicProfile(ctx context.Context, viewerID, profileUserID string) (PublicProfile, error)
 	ReplaceOwnProfile(ctx context.Context, userID string, changes Changes) (result OwnProfile, created bool, err error)
 	UpdateOwnProfile(ctx context.Context, userID string, changes Changes) (OwnProfile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes PrivacyChanges) (Privacy, error)
-	UploadAvatar(ctx context.Context, userID string, avatar AvatarUpload) (string, error)
+}
+
+type AvatarBackend interface {
+	CreateAvatarUploadURL(ctx context.Context, userID string, sizeBytes int64) (AvatarUploadURL, error)
+	ConfirmAvatarUpload(ctx context.Context, userID, objectKey string) error
 	RemoveAvatar(ctx context.Context, userID string) error
-	ListCatalog(ctx context.Context, userID string, kind CatalogKind, query CatalogQuery) (CatalogPage, error)
-	CreateCatalogTerm(ctx context.Context, userID string, kind CatalogKind, term CatalogTermInput) (result CatalogTerm, created bool, err error)
 }
 
 type Handler struct {
-	Backend Backend
+	Profile ProfileBackend
+	Catalog CatalogBackend
+	Avatar  AvatarBackend
 }
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
@@ -33,7 +35,8 @@ func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/me/profile", middleware.RequireCSRF(h.replaceOwn))
 	mux.HandleFunc("PATCH /api/v1/me/profile", middleware.RequireCSRF(h.updateOwn))
 	mux.HandleFunc("PATCH /api/v1/me/profile/privacy", middleware.RequireCSRF(h.updatePrivacy))
-	mux.HandleFunc("PUT /api/v1/me/profile/avatar", middleware.RequireCSRF(h.uploadAvatar))
+	mux.HandleFunc("POST /api/v1/me/profile/avatar/upload-url", middleware.RequireCSRF(h.createAvatarUploadURL))
+	mux.HandleFunc("PUT /api/v1/me/profile/avatar", middleware.RequireCSRF(h.confirmAvatarUpload))
 	mux.HandleFunc("DELETE /api/v1/me/profile/avatar", middleware.RequireCSRF(h.removeAvatar))
 	mux.HandleFunc("GET /api/v1/profiles/{userId}", h.getPublic)
 	mux.HandleFunc("GET /api/v1/tags", h.listCatalog(CatalogTags))
@@ -43,12 +46,12 @@ func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 }
 
 func (h Handler) getOwn(w http.ResponseWriter, r *http.Request) {
-	if h.Backend == nil {
+	if h.Profile == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
 	userID := middleware.UserID(r.Context())
-	result, err := h.Backend.GetOwnProfile(r.Context(), userID)
+	result, err := h.Profile.GetOwnProfile(r.Context(), userID)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusUnauthorized)
 		return
@@ -62,11 +65,11 @@ func (h Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 		httpresponse.NotFound(w, r)
 		return
 	}
-	if h.Backend == nil {
+	if h.Profile == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	result, err := h.Backend.GetPublicProfile(r.Context(), middleware.UserID(r.Context()), profileUserID)
+	result, err := h.Profile.GetPublicProfile(r.Context(), middleware.UserID(r.Context()), profileUserID)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusUnauthorized, http.StatusNotFound)
 		return

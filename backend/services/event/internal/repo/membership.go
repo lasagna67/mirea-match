@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 )
 
@@ -51,7 +51,7 @@ func (r *Events) changeMembership(ctx context.Context, query, userID, eventID st
 		return fmt.Errorf("change event membership: %w", err)
 	}
 	if !active {
-		return service.ErrEventNotFound
+		return domain.ErrEventNotFound
 	}
 	return nil
 }
@@ -71,7 +71,7 @@ WHERE e.id = $1::text::uuid AND ` + activeEvent + `
 ORDER BY m.created_at, m.id
 `
 
-func (r *Events) ListMemberRecords(ctx context.Context, eventID string, query service.MemberQuery) ([]service.MemberRecord, error) {
+func (r *Events) ListMemberRecords(ctx context.Context, eventID string, query service.MemberQuery) ([]domain.MemberRecord, error) {
 	var joined *time.Time
 	if !query.After.JoinedAt.IsZero() {
 		joined = &query.After.JoinedAt
@@ -81,7 +81,7 @@ func (r *Events) ListMemberRecords(ctx context.Context, eventID string, query se
 		return nil, fmt.Errorf("query event members: %w", err)
 	}
 	defer rows.Close()
-	var records []service.MemberRecord
+	var records []domain.MemberRecord
 	found := false
 	for rows.Next() {
 		found = true
@@ -91,40 +91,33 @@ func (r *Events) ListMemberRecords(ctx context.Context, eventID string, query se
 			return nil, fmt.Errorf("scan event member: %w", err)
 		}
 		if id != nil {
-			records = append(records, service.MemberRecord{
-				MemberPosition: service.MemberPosition{ID: *id, JoinedAt: *at}, UserID: *userID,
-			})
+			records = append(records, domain.MemberRecord{ID: *id, UserID: *userID, JoinedAt: *at})
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read event members: %w", err)
 	}
 	if !found {
-		return nil, service.ErrEventNotFound
+		return nil, domain.ErrEventNotFound
 	}
 	return records, nil
 }
 
-const checkMemberChat = `
+const getMemberChatState = `
 SELECT e.author_id::text, EXISTS (
     SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = $2::text::uuid
 )
 FROM events e WHERE e.id = $1::text::uuid AND ` + activeEvent
 
-func (r *Events) CheckMemberChat(ctx context.Context, authorID, eventID, studentID string) error {
-	var ownerID string
-	var joined bool
-	err := r.pool.QueryRow(ctx, checkMemberChat, eventID, studentID).Scan(&ownerID, &joined)
+func (r *Events) GetMemberChatState(ctx context.Context, eventID, studentID string) (service.MemberChatState, error) {
+	var state service.MemberChatState
+	err := r.pool.QueryRow(ctx, getMemberChatState, eventID, studentID).Scan(&state.OwnerID, &state.Joined)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return service.ErrEventNotFound
+		return service.MemberChatState{}, domain.ErrEventNotFound
 	case err != nil:
-		return fmt.Errorf("check event member chat access: %w", err)
-	case !strings.EqualFold(ownerID, authorID):
-		return service.ErrForbidden
-	case !joined:
-		return service.ErrEventNotFound
+		return service.MemberChatState{}, fmt.Errorf("check event member chat access: %w", err)
 	default:
-		return nil
+		return state, nil
 	}
 }

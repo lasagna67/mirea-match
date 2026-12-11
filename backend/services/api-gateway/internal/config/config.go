@@ -17,6 +17,8 @@ type Config struct {
 	HTTP               HTTPConfig
 	Logging            LoggingConfig
 	EventGRPCAddr      string
+	ProfileGRPCAddr    string
+	ModerationGRPCAddr string
 	AuthAllowedOrigins []string
 }
 
@@ -35,6 +37,14 @@ func ParseEnvConfig() (*Config, error) {
 	if eventAddr == "" {
 		return nil, errors.New("API_GATEWAY_EVENT_GRPC_ADDR must not be empty")
 	}
+	profileAddr := strings.TrimSpace(values.Get("PROFILE_GRPC_ADDR", "profile:50051"))
+	if profileAddr == "" {
+		return nil, errors.New("API_GATEWAY_PROFILE_GRPC_ADDR must not be empty")
+	}
+	moderationAddr := strings.TrimSpace(values.Get("MODERATION_GRPC_ADDR", "moderation:50051"))
+	if moderationAddr == "" {
+		return nil, errors.New("API_GATEWAY_MODERATION_GRPC_ADDR must not be empty")
+	}
 	var origins []string
 	for _, origin := range strings.Split(values.Get("AUTH_ALLOWED_ORIGINS", ""), ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
@@ -47,6 +57,8 @@ func ParseEnvConfig() (*Config, error) {
 		HTTP:               transport,
 		Logging:            shared.ReadLogging(values),
 		EventGRPCAddr:      eventAddr,
+		ProfileGRPCAddr:    profileAddr,
+		ModerationGRPCAddr: moderationAddr,
 		AuthAllowedOrigins: origins,
 	}, nil
 }
