@@ -1,0 +1,212 @@
+package handler
+
+import (
+	"context"
+	"errors"
+
+	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile"
+	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
+	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
+	"github.com/lasagna67/mirea-match/backend/services/profile/internal/service"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+type Handler struct {
+	pb.UnimplementedProfileServiceServer
+	service service.Service
+}
+
+func NewHandler(profiles service.Service) *Handler {
+	return &Handler{service: profiles}
+}
+
+func (h *Handler) GetOwnProfile(ctx context.Context, req *pb.GetOwnProfileRequest) (*pb.GetOwnProfileResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	profile, err := h.service.GetOwnProfile(ctx, req.GetUserId())
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetOwnProfileResponse{Profile: toOwnProfile(profile)}, nil
+}
+
+func (h *Handler) GetPublicProfile(ctx context.Context, req *pb.GetPublicProfileRequest) (*pb.GetPublicProfileResponse, error) {
+	if err := requireCaller(req.GetViewerId()); err != nil {
+		return nil, err
+	}
+	if !validUUID(req.GetProfileUserId()) {
+		return nil, status.Error(codes.InvalidArgument, "profile_user_id must be a UUID")
+	}
+	profile, err := h.service.GetPublicProfile(ctx, req.GetViewerId(), req.GetProfileUserId())
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetPublicProfileResponse{Profile: toPublicProfile(profile)}, nil
+}
+
+func (h *Handler) ReplaceOwnProfile(ctx context.Context, req *pb.ReplaceOwnProfileRequest) (*pb.ReplaceOwnProfileResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	changes, err := fromProfileChanges(req.GetChanges())
+	if err != nil {
+		return nil, err
+	}
+	profile, created, err := h.service.ReplaceOwnProfile(ctx, req.GetUserId(), changes)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.ReplaceOwnProfileResponse{Profile: toOwnProfile(profile), Created: created}, nil
+}
+
+func (h *Handler) UpdateOwnProfile(ctx context.Context, req *pb.UpdateOwnProfileRequest) (*pb.UpdateOwnProfileResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	changes, err := fromProfileChanges(req.GetChanges())
+	if err != nil {
+		return nil, err
+	}
+	profile, err := h.service.UpdateOwnProfile(ctx, req.GetUserId(), changes)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.UpdateOwnProfileResponse{Profile: toOwnProfile(profile)}, nil
+}
+
+func (h *Handler) UpdatePrivacy(ctx context.Context, req *pb.UpdatePrivacyRequest) (*pb.UpdatePrivacyResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	input := req.GetChanges()
+	if input == nil {
+		return nil, status.Error(codes.InvalidArgument, "privacy changes are required")
+	}
+	privacy, err := h.service.UpdatePrivacy(ctx, req.GetUserId(), dto.PrivacyChanges{
+		DiscoveryEnabled:  input.DiscoveryEnabled,
+		ShowAcademicGroup: input.ShowAcademicGroup,
+		ProfileAccess:     input.ProfileAccess,
+	})
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.UpdatePrivacyResponse{Privacy: toPrivacy(privacy)}, nil
+}
+
+func (h *Handler) UploadAvatar(ctx context.Context, req *pb.UploadAvatarRequest) (*pb.UploadAvatarResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	url, err := h.service.UploadAvatar(ctx, req.GetUserId(), req.GetAvatarUrl())
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.UploadAvatarResponse{AvatarUrl: url}, nil
+}
+
+func (h *Handler) RemoveAvatar(ctx context.Context, req *pb.RemoveAvatarRequest) (*pb.RemoveAvatarResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	if err := h.service.RemoveAvatar(ctx, req.GetUserId()); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.RemoveAvatarResponse{}, nil
+}
+
+func (h *Handler) UploadResume(ctx context.Context, req *pb.UploadResumeRequest) (*pb.UploadResumeResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	url, err := h.service.UploadResume(ctx, req.GetUserId(), req.GetResumeUrl())
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.UploadResumeResponse{ResumeUrl: url}, nil
+}
+
+func (h *Handler) RemoveResume(ctx context.Context, req *pb.RemoveResumeRequest) (*pb.RemoveResumeResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	if err := h.service.RemoveResume(ctx, req.GetUserId()); err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.RemoveResumeResponse{}, nil
+}
+
+func (h *Handler) ListCatalog(ctx context.Context, req *pb.ListCatalogRequest) (*pb.ListCatalogResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	kind, err := fromCatalogKind(req.GetKind())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.service.ListCatalog(ctx, req.GetUserId(), kind, dto.CatalogQuery{
+		Query:   req.GetQuery(),
+		EventID: req.GetEventId(),
+		Cursor:  req.GetCursor(),
+		Limit:   int(req.GetLimit()),
+	})
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.ListCatalogResponse{Items: toCatalogTerms(page.Items), NextCursor: page.NextCursor}, nil
+}
+
+func (h *Handler) CreateCatalogTerm(ctx context.Context, req *pb.CreateCatalogTermRequest) (*pb.CreateCatalogTermResponse, error) {
+	if err := requireCaller(req.GetUserId()); err != nil {
+		return nil, err
+	}
+	kind, err := fromCatalogKind(req.GetKind())
+	if err != nil {
+		return nil, err
+	}
+	term, created, err := h.service.CreateCatalogTerm(ctx, req.GetUserId(), kind, dto.CatalogTermInput{
+		Title:   req.GetTitle(),
+		Scope:   req.GetScope(),
+		EventID: req.EventId,
+	})
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.CreateCatalogTermResponse{Term: toCatalogTerm(term), Created: created}, nil
+}
+
+func requireCaller(id string) error {
+	if id == "" {
+		return status.Error(codes.Unauthenticated, "profile caller is required")
+	}
+	if !validUUID(id) {
+		return status.Error(codes.InvalidArgument, "caller ID must be a UUID")
+	}
+	return nil
+}
+
+func rpcError(err error) error {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return status.FromContextError(err).Err()
+	case errors.Is(err, profileerrors.ErrProfileNotFound):
+		return status.Error(codes.NotFound, profileerrors.ErrProfileNotFound.Error())
+	case errors.Is(err, profileerrors.ErrViewerRequired):
+		return status.Error(codes.Unauthenticated, profileerrors.ErrViewerRequired.Error())
+	case errors.Is(err, profileerrors.ErrInvalidCatalogInput):
+		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidCatalogInput.Error())
+	case errors.Is(err, profileerrors.ErrInvalidPrivacyChanges):
+		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidPrivacyChanges.Error())
+	case errors.Is(err, profileerrors.ErrInvalidAvatarLink):
+		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidAvatarLink.Error())
+	case errors.Is(err, profileerrors.ErrInvalidResumeLink):
+		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidResumeLink.Error())
+	case errors.Is(err, profileerrors.ErrDatabaseUnavailable):
+		return status.Error(codes.Unavailable, profileerrors.ErrDatabaseUnavailable.Error())
+	case errors.Is(err, profileerrors.ErrMatchCheckUnavailable):
+		return status.Error(codes.Unavailable, profileerrors.ErrMatchCheckUnavailable.Error())
+	default:
+		return status.Error(codes.Internal, "profile operation failed")
+	}
+}

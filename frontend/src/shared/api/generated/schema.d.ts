@@ -147,7 +147,7 @@ export interface paths {
         head?: never;
         /**
          * Настроить видимость
-         * @description Отключение группы применяется ко всем публичным представлениям. profileAccess и discoveryPaused включаются по результату обсуждения политики.
+         * @description Отключение группы применяется ко всем публичным представлениям.
          */
         patch: operations["updateProfilePrivacy"];
         trace?: never;
@@ -738,14 +738,12 @@ export interface components {
             showAcademicGroup?: boolean;
             /** @enum {string} */
             profileAccess?: "LINKS" | "MATCHES_ONLY";
-            discoveryPaused?: boolean;
         };
         ProfilePrivacy: {
             discoveryEnabled: boolean;
             showAcademicGroup: boolean;
             /** @enum {string} */
             profileAccess?: "LINKS" | "MATCHES_ONLY";
-            discoveryPaused?: boolean;
         };
         ProfileReplace: {
             firstName: string;
@@ -795,7 +793,7 @@ export interface components {
             interestedEventIds?: components["schemas"]["Id"][];
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.s3_link; может быть null.
+             * @description URL формируется из profiles.image_s3_link; может быть null.
              */
             avatarUrl?: string | null;
             /** @enum {string} */
@@ -817,7 +815,7 @@ export interface components {
             displayName: string;
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.s3_link; может быть null.
+             * @description URL формируется из profiles.image_s3_link; может быть null.
              */
             avatarUrl?: string | null;
             /** @description Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного источника. */
@@ -835,7 +833,7 @@ export interface components {
             displayName: string;
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.s3_link; может быть null.
+             * @description URL формируется из profiles.image_s3_link; может быть null.
              */
             avatarUrl?: string | null;
             /** @description Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного источника. */
