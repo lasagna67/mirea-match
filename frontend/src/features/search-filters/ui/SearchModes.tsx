@@ -22,7 +22,7 @@ export function SearchModes({ value, onChange }: SearchModesProps) {
             'min-h-11 rounded-button border px-2 text-sm font-bold transition-colors',
 
             value === mode.value
-              ? 'border-primary bg-primary text-white'
+              ? 'border-primary bg-primary text-on-primary'
               : 'border-border bg-surface text-secondary hover:border-primary',
           )}
         >

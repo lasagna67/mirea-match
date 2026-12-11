@@ -18,6 +18,8 @@ import { Avatar } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 import { PageHeader } from '@/shared/ui/page-header'
 
+import { StartChatButton } from '@/features/start-chat'
+
 export function MatchSuccessPage() {
   const navigate = useNavigate()
 
@@ -103,10 +105,11 @@ export function MatchSuccessPage() {
                   name={ownName}
                   src={ownProfile?.photos[0]}
                   size="xl"
-                  className="border-3 border-white"
+                  loading="eager"
+                  className="border-3 border-selected"
                 />
 
-                <div className="z-10 -mx-2 grid size-11 shrink-0 place-items-center rounded-full border-3 border-white bg-primary text-white">
+                <div className="z-10 -mx-2 grid size-11 shrink-0 place-items-center rounded-full border-3 border-selected bg-primary text-on-primary">
                   <Blend size={22} />
                 </div>
 
@@ -114,7 +117,8 @@ export function MatchSuccessPage() {
                   name={match.participant.displayName}
                   src={match.participant.avatarUrl}
                   size="xl"
-                  className="border-3 border-white"
+                  loading="eager"
+                  className="border-3 border-selected"
                 />
               </div>
 
@@ -129,18 +133,7 @@ export function MatchSuccessPage() {
               </div>
             </motion.section>
 
-            <Button
-              size="lg"
-              disabled={match.chatStatus !== 'READY'}
-              className="w-full"
-              onClick={() => {
-                if (match.chatId) {
-                  navigate(`/chats/${match.chatId}`)
-                }
-              }}
-            >
-              {match.chatStatus === 'READY' ? 'Написать сообщение' : 'Чат ещё не создан'}
-            </Button>
+            <StartChatButton role={role ?? ''} match={match} />
           </>
         )}
 

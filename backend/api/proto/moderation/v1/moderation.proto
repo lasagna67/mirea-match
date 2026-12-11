@@ -2,4 +2,79 @@ syntax = "proto3";
 
 package moderation.v1;
 
-option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/moderation/v1;moderationv1";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/moderation/v1;moderationv1";
+
+service ModerationService {
+  rpc CreateReport(CreateReportRequest) returns (CreateReportResponse);
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse);
+  rpc GetReport(GetReportRequest) returns (GetReportResponse);
+  rpc UpdateReport(UpdateReportRequest) returns (UpdateReportResponse);
+}
+
+// MODERATION REQUESTS
+
+message CreateReportRequest {
+  string reporter_user_id = 1;
+  string target_user_id = 2;
+  string reason_code = 3;
+  string description = 4;
+}
+
+message ListReportsRequest {
+  ReportStatus status = 1;
+  string cursor = 2;
+  int32 limit = 3;
+}
+
+message GetReportRequest {
+  string report_id = 1;
+}
+
+message UpdateReportRequest {
+  string report_id = 1;
+  ReportStatus status = 2;
+}
+
+// MODERATION RESPONSES
+
+message CreateReportResponse {
+  string report_id = 1;
+  ReportStatus status = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
+
+message ListReportsResponse {
+  repeated Report items = 1;
+  optional string next_cursor = 2;
+}
+
+message GetReportResponse {
+  Report report = 1;
+}
+
+message UpdateReportResponse {
+  Report report = 1;
+}
+
+// MODERATION TYPES AND ENUMS
+
+enum ReportStatus {
+  REPORT_STATUS_UNSPECIFIED = 0;
+  REPORT_STATUS_OPEN = 1;
+  REPORT_STATUS_IN_REVIEW = 2;
+  REPORT_STATUS_RESOLVED = 3;
+  REPORT_STATUS_DISMISSED = 4;
+}
+
+message Report {
+  string report_id = 1;
+  string reporter_user_id = 2;
+  string target_user_id = 3;
+  string reason_code = 4;
+  string description = 5;
+  ReportStatus status = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}

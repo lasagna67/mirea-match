@@ -21,7 +21,7 @@ func RPCError(w http.ResponseWriter, r *http.Request, err error, allowedStatuses
 		response = badRequest
 		for _, detail := range rpcStatus.Details() {
 			violations, ok := detail.(*errdetails.BadRequest)
-			if !ok {
+			if !ok || !slices.Contains(allowedStatuses, validationFailed.status) {
 				continue
 			}
 			response = validationFailed

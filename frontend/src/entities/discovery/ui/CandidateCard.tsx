@@ -21,6 +21,8 @@ export function CandidateCard({ candidate, mode }: CandidateCardProps) {
             src={candidate.photos[0]}
             alt={fullName}
             draggable={false}
+            loading="eager"
+            decoding="async"
             className="size-full object-cover"
           />
         ) : (
@@ -33,7 +35,7 @@ export function CandidateCard({ candidate, mode }: CandidateCardProps) {
 
         {candidate.goals[0] && (
           <div className="absolute bottom-3 left-3 max-w-[calc(100%-24px)]">
-            <span className="rounded-pill bg-foreground px-3 py-1.5 text-xs font-medium text-white">
+            <span className="rounded-pill bg-foreground px-3 py-1.5 text-xs font-medium text-background">
               {candidate.goals[0]}
             </span>
           </div>

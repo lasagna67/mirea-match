@@ -7,7 +7,10 @@ import (
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/chat"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/match"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
@@ -17,8 +20,11 @@ import (
 type routeDependencies struct {
 	verifySession middleware.VerifySession
 	auth          auth.Handler
+	chats         chat.Handler
 	profiles      profile.Handler
-	events        event.ListHandler
+	matches       match.Handler
+	moderation    moderation.Handler
+	events        event.Handler
 	checkReady    func(context.Context) error
 }
 
@@ -31,13 +37,17 @@ func registerRoutes(mux *http.ServeMux, deps routeDependencies) {
 
 	api := http.NewServeMux()
 	deps.auth.RegisterRoutes(api)
+	deps.chats.RegisterRoutes(api)
 	deps.profiles.RegisterRoutes(api)
-	api.Handle("GET /api/v1/events", deps.events)
+	deps.matches.RegisterRoutes(api)
+	deps.moderation.RegisterRoutes(api)
+	deps.events.RegisterRoutes(api)
 	mux.Handle("/api/v1/", requestid.Assign(apiGroup(api, deps.verifySession)))
 }
 
 func (deps routeDependencies) ready(w http.ResponseWriter, r *http.Request) {
-	if deps.verifySession == nil || deps.events.ListEvents == nil || deps.profiles.Backend == nil || deps.checkReady == nil {
+	if deps.verifySession == nil || deps.events.ListEvents == nil || deps.events.Backend == nil || deps.profiles.Backend == nil ||
+		deps.matches.Backend == nil || deps.chats.Backend == nil || deps.moderation.Backend == nil || deps.checkReady == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}

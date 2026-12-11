@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile"
+	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/service"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

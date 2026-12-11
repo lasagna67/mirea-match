@@ -1,0 +1,111 @@
+package repo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
+)
+
+type Events struct {
+	pool *pgxpool.Pool
+}
+
+func NewEvents(pool *pgxpool.Pool) *Events {
+	return &Events{pool: pool}
+}
+
+const moscowToday = `(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date`
+const activeEvent = `e.date >= ` + moscowToday
+
+const cardColumns = `e.id::text, e.title, left(e.description, 250), to_char(e.date, 'YYYY-MM-DD'),
+       e.author_id::text, e.author_name, m.member_count, m.joined`
+
+const eventMembership = `
+CROSS JOIN LATERAL (
+    SELECT count(*)::integer AS member_count, coalesce(bool_or(user_id = $1::text::uuid), false) AS joined
+    FROM event_members
+    WHERE event_id = e.id
+) m
+`
+
+const listEvents = `
+WITH page AS (
+    SELECT e.id, e.title, e.description, e.date, e.author_id, e.author_name
+    FROM events e
+    WHERE ` + activeEvent + `
+      AND e.date >= coalesce(nullif($3, '')::date, '-infinity'::date)
+      AND e.date < coalesce(nullif($4, '')::date, 'infinity'::date)
+      AND ($2 <> 'created' OR e.author_id = $1::text::uuid)
+      AND ($2 <> 'joined' OR EXISTS (
+          SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = $1::text::uuid
+      ))
+      AND ($5 = '' OR (e.date, e.id) > (nullif($5, '')::date, nullif($6, '')::uuid))
+    ORDER BY e.date, e.id
+    LIMIT $7
+)
+SELECT ` + cardColumns + `
+FROM page e
+` + eventMembership + `
+ORDER BY e.date, e.id
+`
+
+const getEvent = `
+SELECT ` + cardColumns + `, e.description
+FROM events e
+` + eventMembership + `
+WHERE e.id = $2::text::uuid AND ` + activeEvent + `
+`
+
+func (r *Events) ListEvents(ctx context.Context, query service.ListQuery) ([]service.EventCard, error) {
+	rows, err := r.pool.Query(ctx, listEvents, query.UserID, string(query.Relation), query.DateFrom, query.DateTo,
+		query.After.Date, query.After.EventID, query.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("query event list: %w", err)
+	}
+	defer rows.Close()
+	items := make([]service.EventCard, 0)
+	for rows.Next() {
+		var event service.EventCard
+		if err := rows.Scan(cardFields(&event)...); err != nil {
+			return nil, fmt.Errorf("scan event card: %w", err)
+		}
+		items = append(items, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read event list: %w", err)
+	}
+	return items, nil
+}
+
+func (r *Events) GetEvent(ctx context.Context, userID, eventID string) (service.EventDetail, error) {
+	return scanEventDetail(r.pool.QueryRow(ctx, getEvent, userID, eventID))
+}
+
+func scanEventDetail(row pgx.Row) (service.EventDetail, error) {
+	var result service.EventDetail
+	err := row.Scan(append(cardFields(&result.EventCard), &result.Description)...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return service.EventDetail{}, service.ErrEventNotFound
+	}
+	if err != nil {
+		return service.EventDetail{}, fmt.Errorf("read event: %w", err)
+	}
+	return result, nil
+}
+
+func cardFields(event *service.EventCard) []any {
+	return []any{&event.ID, &event.Title, &event.Summary, &event.Date, &event.AuthorID, &event.AuthorName,
+		&event.MemberCount, &event.Joined}
+}
+
+func (r *Events) DeleteExpiredEvents(ctx context.Context) error {
+	_, err := r.pool.Exec(ctx, `DELETE FROM events WHERE date < `+moscowToday)
+	if err != nil {
+		return fmt.Errorf("delete expired events: %w", err)
+	}
+	return nil
+}

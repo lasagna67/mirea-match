@@ -14,7 +14,7 @@ type Delivery struct {
 func NewDelivery(infra *Infra) *Delivery {
 	registerRoutes(infra.server.Mux(), routeDependencies{
 		auth:       infra.auth,
-		events:     event.ListHandler{ListEvents: event.NewGRPCList(infra.events)},
+		events:     event.NewGRPCHandler(infra.events, nil),
 		checkReady: infra.checkEventReady,
 	})
 	return &Delivery{server: infra.server}

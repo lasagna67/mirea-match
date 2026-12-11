@@ -2,7 +2,7 @@ package handler
 
 import (
 	"github.com/jackc/pgx/v5/pgtype"
-	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile"
+	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

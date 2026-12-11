@@ -42,7 +42,13 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
         />
       </svg>
 
-      <Avatar name={fullName} src={profile.photos[0]} size="xl" className="border-3 border-white" />
+      <Avatar
+        name={fullName}
+        src={profile.photos[0]}
+        size="xl"
+        loading="eager"
+        className="border-3 border-background"
+      />
 
       <div className="min-w-0 space-y-1">
         <h2 className="text-2xl font-extrabold break-words text-foreground md:text-3xl">
@@ -56,7 +62,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
 
       <Link
         to="/profile/edit"
-        className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-primary px-4 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-accent"
+        className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition-colors hover:bg-accent"
       >
         <Pencil size={16} />
         Редактировать профиль

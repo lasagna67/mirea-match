@@ -2,7 +2,7 @@ import { Brand } from '@/shared/ui/brand'
 
 export function LoginHero() {
   return (
-    <section className="relative flex min-h-52 flex-col overflow-hidden bg-accent px-6 pt-6 pb-7 text-white md:min-h-full md:justify-center md:px-[8%] md:py-24">
+    <section className="relative flex min-h-52 flex-col overflow-hidden bg-brand-surface px-6 pt-6 pb-7 text-white md:min-h-full md:justify-center md:px-[8%] md:py-24">
       {/* Decorative orbits */}
       <svg
         viewBox="0 0 400 400"

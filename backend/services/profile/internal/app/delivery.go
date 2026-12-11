@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile"
+	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/pkg/minio"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/handler"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/repo"

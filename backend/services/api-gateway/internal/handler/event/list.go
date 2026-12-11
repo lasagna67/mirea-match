@@ -80,7 +80,53 @@ func (h ListHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if page.Items == nil {
 		page.Items = []Card{}
 	}
+	for _, card := range page.Items {
+		if !card.valid() {
+			httpresponse.Unavailable(w, r)
+			return
+		}
+	}
 	httpresponse.JSON(w, http.StatusOK, page)
+}
+
+func (c Card) valid() bool {
+	if !httpinput.IsUUID(c.EventID) || c.Title == "" || utf8.RuneCountInString(c.Title) > 120 ||
+		utf8.RuneCountInString(c.Summary) > 250 || c.MemberCount < 0 || len(c.MemberPreviews) > 5 {
+		return false
+	}
+	if _, err := time.Parse(time.DateOnly, c.Date); err != nil || !c.Organizer.valid() {
+		return false
+	}
+	for _, member := range c.MemberPreviews {
+		if !member.valid() {
+			return false
+		}
+	}
+	for _, tag := range c.Tags {
+		if !tag.valid() {
+			return false
+		}
+	}
+	return true
+}
+
+func (u UserPreview) valid() bool {
+	return httpinput.IsUUID(u.UserID) && u.DisplayName != "" && utf8.RuneCountInString(u.DisplayName) <= 161
+}
+
+func (t Tag) valid() bool {
+	if !httpinput.IsUUID(t.ID) || t.Title == "" || utf8.RuneCountInString(t.Title) > 80 ||
+		t.Origin != nil && *t.Origin != "SYSTEM" && *t.Origin != "USER" {
+		return false
+	}
+	switch t.Scope {
+	case "GLOBAL":
+		return t.EventID == nil
+	case "EVENT":
+		return t.EventID != nil && httpinput.IsUUID(*t.EventID)
+	default:
+		return false
+	}
 }
 
 func parseEventListQuery(rawQuery string) (ListQuery, error) {
@@ -129,13 +175,20 @@ func parseEventListQuery(rawQuery string) (ListQuery, error) {
 	if len(query.TagIDs) > 20 {
 		return ListQuery{}, errors.New("Допустимо не больше 20 значений tagId.")
 	}
-	seen := make(map[string]bool, len(query.TagIDs))
-	for _, tagID := range query.TagIDs {
+	if !validTagIDs(query.TagIDs) {
+		return ListQuery{}, errors.New("Каждый tagId должен быть уникальным UUID.")
+	}
+	return query, nil
+}
+
+func validTagIDs(ids []string) bool {
+	seen := make(map[string]bool, len(ids))
+	for _, tagID := range ids {
 		key := strings.ToLower(tagID)
 		if !httpinput.IsUUID(tagID) || seen[key] {
-			return ListQuery{}, errors.New("Каждый tagId должен быть уникальным UUID.")
+			return false
 		}
 		seen[key] = true
 	}
-	return query, nil
+	return true
 }

@@ -2,14 +2,13 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"mime"
+	"errors"
 	"net/http"
 	"net/mail"
 	"slices"
 	"unicode/utf8"
 
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc/codes"
@@ -43,6 +42,7 @@ type SessionInfo struct {
 	Account         Account `json:"account"`
 	CSRFToken       string  `json:"csrfToken"`
 	AccessExpiresIn int     `json:"accessExpiresIn"`
+	DisplayName     string  `json:"-"`
 }
 
 type IssuedSession struct {
@@ -72,22 +72,25 @@ func (h Handler) VerifySession(ctx context.Context, token string) (middleware.Se
 	if err != nil {
 		return middleware.Session{}, err
 	}
-	return middleware.Session{UserID: session.Account.UserID, CSRFToken: session.CSRFToken}, nil
+	if !validSessionInfo(session) {
+		return middleware.Session{}, errors.New("Auth returned an invalid session")
+	}
+	return middleware.Session{
+		UserID: session.Account.UserID, CSRFToken: session.CSRFToken, Roles: session.Account.Roles,
+		DisplayName: session.DisplayName,
+	}, nil
 }
 
 func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 	if !h.checkOrigin(w, r) {
 		return
 	}
-	var body struct{ Email, Password string }
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		httpresponse.BadRequest(w, r, "Требуется тело запроса application/json.")
-		return
+	var body struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLoginBody))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil || decoder.Decode(new(any)) != io.EOF || !validCredentials(body.Email, body.Password) {
+	fields, err := httpinput.DecodeObject(w, r, maxLoginBody, &body)
+	if err != nil || len(fields) != 2 || fields["email"] == nil || fields["password"] == nil || !validCredentials(body.Email, body.Password) {
 		httpresponse.BadRequest(w, r, "Некорректный формат email или пароля.")
 		return
 	}
@@ -204,8 +207,14 @@ func validEmail(email string) bool {
 }
 
 func validSessionInfo(info SessionInfo) bool {
-	if info.Account.UserID == "" || !validEmail(info.Account.Email) || len(info.Account.Roles) == 0 || info.CSRFToken == "" || info.AccessExpiresIn < 1 {
+	if !httpinput.IsUUID(info.Account.UserID) || !validEmail(info.Account.Email) ||
+		len(info.Account.Roles) == 0 || info.CSRFToken == "" || info.AccessExpiresIn < 1 {
 		return false
+	}
+	for i, role := range info.Account.Roles {
+		if (role != "STUDENT" && role != "ADMIN") || slices.Contains(info.Account.Roles[:i], role) {
+			return false
+		}
 	}
 	return info.Account.ProfileState == "INCOMPLETE" || info.Account.ProfileState == "COMPLETE"
 }

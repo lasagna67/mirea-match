@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-
 	"fmt"
 	"time"
 
@@ -29,23 +28,12 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	}, nil
 }
 
-func (infra *Infra) Postgres() *postgres.Postgres {
-	return infra.postgres
-}
-
 func (infra *Infra) Close() error {
 	infra.server.Close()
-	if infra.postgres == nil {
-		return nil
-	}
 	return infra.postgres.Close()
 }
 
 func (infra *Infra) Healthy(ctx context.Context) error {
-	if infra.postgres == nil {
-		return nil
-	}
-
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 

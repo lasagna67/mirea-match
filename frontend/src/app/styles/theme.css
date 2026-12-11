@@ -1,32 +1,38 @@
-@theme {
+@theme static {
   /* Brand */
-  --color-primary: #2447d8;
-  --color-accent: #1e3cc6;
+  --color-primary: #0965d7;
+  --color-accent: #0759bf;
+  --color-on-primary: #ffffff;
 
   /* Text */
-  --color-foreground: #14274b;
-  --color-secondary: #4c607a;
-  --color-muted: #586b87;
+  --color-foreground: #171717;
+  --color-secondary: #525252;
+  --color-muted: #656565;
 
   /* Surfaces */
   --color-background: #ffffff;
-  --color-surface: #f6f8fc;
-  --color-tag: #edf1f8;
-  --color-selected: #eaf0ff;
+  --color-surface: #f6f6f6;
+  --color-tag: #efefef;
+  --color-selected: #e8f1ff;
+
+  /* Decorative surfaces */
+  --color-brand-surface: #0965d7;
+  --color-on-brand-surface: #ffffff;
 
   /* Borders */
-  --color-border: #e0e7f2;
-  --color-input-border: #cad5e7;
+  --color-border: #e5e5e5;
+  --color-input-border: #8c8c8c;
 
   /* States */
   --color-success: #176449;
   --color-error: #a21d3d;
   --color-error-background: #fff4f6;
+  --color-on-error: #ffffff;
 
   /* Events */
-  --color-today: #7691eb;
-  --color-cover-dark: #172f59;
-  --color-cover-light: #e8edfe;
+  --color-today: #0965d7;
+  --color-cover-dark: #12335d;
+  --color-cover-light: #e8f1ff;
 
   /* Typography */
   --font-sans: 'Manrope Variable', sans-serif;

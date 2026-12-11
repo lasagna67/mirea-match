@@ -4,116 +4,153 @@ import { AppLayout } from '@/app/layouts/AppLayout'
 
 import { DemoGuard, DemoHomeRedirect } from '@/app/layouts/DemoGuard'
 
-import { LoginPage } from '@/pages/login'
-import { OnboardingPage } from '@/pages/onboarding'
-import { SearchPage } from '@/pages/search'
-import { SearchFiltersPage } from '@/pages/search-filters'
-import { UserProfilePage } from '@/pages/user-profile'
-import { MatchesPage } from '@/pages/matches'
-import { MatchSuccessPage } from '@/pages/match-success'
-import { EventsPage } from '@/pages/events'
-import { EventDetailsPage } from '@/pages/event-details'
-import { EventCreatePage } from '@/pages/event-create'
-import { ChatsPage } from '@/pages/chats'
-import { ChatPage } from '@/pages/chat'
-import { ProfilePage } from '@/pages/profile'
-import { ProfileEditPage } from '@/pages/profile-edit'
-import { SettingsPage } from '@/pages/settings'
-import { ReportsPage } from '@/pages/reports'
-import { NotFoundPage } from '@/pages/not-found'
 import { ProfileGuard } from '@/app/layouts/ProfileGuard'
+
+import { LoginPage } from '@/pages/login'
+import { NotFoundPage } from '@/pages/not-found'
+
+import { RootLayout } from '@/app/layouts/RootLayout'
+
+import { PageLoader } from '@/shared/ui/page-loader'
 
 export const router = createBrowserRouter([
   {
-    path: '/login',
-    Component: LoginPage,
-  },
-  {
-    Component: DemoGuard,
+    Component: RootLayout,
+    HydrateFallback: PageLoader,
+
     children: [
       {
-        index: true,
-        Component: DemoHomeRedirect,
+        path: '/login',
+        Component: LoginPage,
       },
       {
-        Component: AppLayout,
+        Component: DemoGuard,
+
         children: [
           {
-            Component: ProfileGuard,
+            index: true,
+            Component: DemoHomeRedirect,
+          },
+          {
+            Component: AppLayout,
+
             children: [
               {
-                path: 'search',
-                Component: SearchPage,
+                Component: ProfileGuard,
+
+                children: [
+                  {
+                    path: 'search',
+                    lazy: async () => ({
+                      Component: (await import('@/pages/search')).SearchPage,
+                    }),
+                  },
+                  {
+                    path: 'search/filters',
+                    lazy: async () => ({
+                      Component: (await import('@/pages/search-filters')).SearchFiltersPage,
+                    }),
+                  },
+                  {
+                    path: 'search/:userId',
+                    lazy: async () => ({
+                      Component: (await import('@/pages/user-profile')).UserProfilePage,
+                    }),
+                  },
+                ],
               },
               {
-                path: 'search/filters',
-                Component: SearchFiltersPage,
+                path: 'matches',
+                lazy: async () => ({
+                  Component: (await import('@/pages/matches')).MatchesPage,
+                }),
               },
               {
-                path: 'search/:userId',
-                Component: UserProfilePage,
+                path: 'matches/:matchId/success',
+                lazy: async () => ({
+                  Component: (await import('@/pages/match-success')).MatchSuccessPage,
+                }),
+              },
+              {
+                path: 'events',
+                lazy: async () => ({
+                  Component: (await import('@/pages/events')).EventsPage,
+                }),
+              },
+              {
+                path: 'events/create',
+                lazy: async () => ({
+                  Component: (await import('@/pages/event-create')).EventCreatePage,
+                }),
+              },
+              {
+                path: 'events/:eventId',
+                lazy: async () => ({
+                  Component: (await import('@/pages/event-details')).EventDetailsPage,
+                }),
+              },
+              {
+                path: 'events/:eventId/edit',
+                lazy: async () => ({
+                  Component: (await import('@/pages/event-create')).EventCreatePage,
+                }),
+              },
+              {
+                path: 'chats',
+                lazy: async () => ({
+                  Component: (await import('@/pages/chats')).ChatsPage,
+                }),
+              },
+              {
+                path: 'profile',
+                lazy: async () => ({
+                  Component: (await import('@/pages/profile')).ProfilePage,
+                }),
+              },
+              {
+                path: 'profile/edit',
+                lazy: async () => ({
+                  Component: (await import('@/pages/profile-edit')).ProfileEditPage,
+                }),
+              },
+              {
+                path: 'profile/settings',
+                lazy: async () => ({
+                  Component: (await import('@/pages/settings')).SettingsPage,
+                }),
+              },
+              {
+                path: 'reports',
+                lazy: async () => ({
+                  Component: (await import('@/pages/reports')).ReportsPage,
+                }),
               },
             ],
           },
           {
-            path: 'matches',
-            Component: MatchesPage,
+            element: <ProfileGuard mode="onboarding" />,
+
+            children: [
+              {
+                path: 'onboarding',
+                lazy: async () => ({
+                  Component: (await import('@/pages/onboarding')).OnboardingPage,
+                }),
+              },
+            ],
           },
           {
-            path: 'matches/:matchId/success',
-            Component: MatchSuccessPage,
-          },
-          {
-            path: 'events',
-            Component: EventsPage,
-          },
-          {
-            path: 'events/create',
-            Component: EventCreatePage,
-          },
-          {
-            path: 'events/:eventId',
-            Component: EventDetailsPage,
-          },
-          {
-            path: 'chats',
-            Component: ChatsPage,
-          },
-          {
-            path: 'profile',
-            Component: ProfilePage,
-          },
-          {
-            path: 'profile/edit',
-            Component: ProfileEditPage,
-          },
-          {
-            path: 'profile/settings',
-            Component: SettingsPage,
-          },
-          {
-            path: 'reports',
-            Component: ReportsPage,
+            path: 'chats/:chatId',
+            lazy: async () => ({
+              Component: (await import('@/pages/chat')).ChatPage,
+            }),
           },
         ],
       },
       {
-        element: <ProfileGuard mode="onboarding" />,
-        children: [
-          {
-            path: 'onboarding',
-            Component: OnboardingPage,
-          },
-        ],
-      },
-      {
-        path: 'chats/:chatId',
-        Component: ChatPage,
+        path: '*',
+        Component: NotFoundPage,
       },
     ],
-  },
-  {
-    path: '*',
-    Component: NotFoundPage,
   },
 ])

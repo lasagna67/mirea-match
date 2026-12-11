@@ -104,6 +104,8 @@ export function ProfilePage() {
                           key={index}
                           src={photo}
                           alt={`Фотография ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
                           className="aspect-square w-full rounded-button object-cover"
                         />
                       ))}
