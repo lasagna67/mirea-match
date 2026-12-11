@@ -84,7 +84,7 @@ x-decisions:
     - Хранить монотонный cursor прочтения по участнику
   event-admin-access:
     status: agreed
-    fixed: Событие создаёт администратор из auth_db.admins. Редактирование доступно администратору, создавшему событие.
+    fixed: Событие создаёт ADMIN или TEACHER. Редактирование доступно создавшему событие пользователю с одной из этих ролей.
   event-lifecycle:
     status: agreed
     fixed: >-
@@ -119,9 +119,9 @@ x-decisions:
     question: Согласовать причины и допустимые переходы между статусами.
   auth-session:
     status: proposed
-    proposal: Вход по email/password существующего аккаунта users или admins; регистрация вне публичного API. Краткоживущий
-      access в HttpOnly matcher_session и отдельный ротируемый refresh в HttpOnly matcher_refresh. В ERD нет хранилища
-      сессий и refresh-токенов. Предложены Redis или миграция Auth. Роль ADMIN определяется по записи в auth_db.admins.
+    proposal: Вход по email/password существующего аккаунта из auth_db.users; регистрация вне публичного API.
+      Краткоживущий access в HttpOnly matcher_session и ротируемый refresh в HttpOnly matcher_refresh.
+      Auth хранит сессии в Redis, роль аккаунта хранится в auth_db.users.role.
       Интеграция СДО не входит в эту ревизию.
   chat-creation:
     status: proposed
@@ -132,7 +132,7 @@ x-decisions:
   event-member-chat:
     status: proposed
     proposal: >-
-      Администратор, создавший активное мероприятие, может открыть личный чат со студентом,
+      ADMIN или TEACHER, создавший активное мероприятие, может открыть личный чат со студентом,
       который вступил в него. Event проверяет авторство и участие. Chat переиспользует один диалог на пару.
       Основание доступа хранится в Chat, поэтому удаление мероприятия не удаляет уже открытый диалог.
     question: Какой тип администратора будет иметь право открыть диалог с участником?
@@ -216,10 +216,8 @@ paths:
       x-db:
         tables:
         - auth_db.users
-        - auth_db.admins
         status: partial
-        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
-          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+        notes: Сессии хранятся в Redis. Роль берётся из auth_db.users, profileState возвращает Profile по gRPC.
   /auth/logout:
     post:
       tags:
@@ -266,10 +264,8 @@ paths:
       x-db:
         tables:
         - auth_db.users
-        - auth_db.admins
-        status: requires-extension
-        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
-          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+        status: compatible
+        notes: Auth отзывает access и refresh в серверном хранилище сессий Redis.
   /auth/refresh:
     post:
       tags:
@@ -334,10 +330,8 @@ paths:
       x-db:
         tables:
         - auth_db.users
-        - auth_db.admins
-        status: requires-extension
-        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
-          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+        status: partial
+        notes: Auth обновляет сессию в Redis. Роль берётся из auth_db.users, profileState возвращает Profile по gRPC.
   /me:
     get:
       tags:
@@ -375,10 +369,8 @@ paths:
       x-db:
         tables:
         - auth_db.users
-        - auth_db.admins
         status: partial
-        notes: 'users/admins: id, email, password_hash. Сессии, refresh, CSRF и отзыв требуют серверного хранилища
-          (предложен Redis). Роль ADMIN определяется по записи в admins; profileState — Profile gRPC.'
+        notes: Auth проверяет сессию в Redis. Роль берётся из auth_db.users, profileState возвращает Profile по gRPC.
   /me/profile:
     get:
       tags:
@@ -2138,7 +2130,7 @@ paths:
       operationId: createEvent
       summary: Создать и сразу опубликовать мероприятие
       description: >-
-        Требуется роль ADMIN. Автор определяется из сессии. Дата события раньше текущей даты
+        Требуется роль ADMIN или TEACHER. Автор определяется из сессии. Дата события раньше текущей даты
         по Europe/Moscow даёт 422. Если передан Idempotency-Key, повтор с тем же телом возвращает
         исходный результат, а повтор с другим телом — 409.
       x-status: agreed
@@ -2146,7 +2138,7 @@ paths:
       - event-admin-access
       - event-lifecycle
       - event-tags
-      x-required-role: ADMIN
+      x-allowed-roles: [ADMIN, TEACHER]
       security:
       - sessionCookie: []
         csrfToken: []
@@ -2275,14 +2267,14 @@ paths:
       operationId: updateEvent
       summary: Изменить своё мероприятие
       description: >-
-        Только администратор, создавший мероприятие. Для завершившегося мероприятия возвращается 404.
+        Доступно автору мероприятия с ролью ADMIN или TEACHER. Для завершившегося мероприятия возвращается 404.
         Перенос на дату раньше текущей даты по Europe/Moscow даёт 422.
       x-status: proposed
       x-decisions:
       - event-admin-access
       - event-lifecycle
       - event-tags
-      x-required-role: ADMIN
+      x-allowed-roles: [ADMIN, TEACHER]
       security:
       - sessionCookie: []
         csrfToken: []
@@ -2497,7 +2489,7 @@ paths:
       operationId: createEventMemberChat
       summary: Открыть личный чат с участником своего мероприятия
       description: >-
-        Автор определяется по сессии. Event проверяет, что вызывающий администратор создал мероприятие,
+        Требуется роль ADMIN или TEACHER. Event проверяет, что вызывающий создал мероприятие,
         а studentId принадлежит студенту с действующей записью участия в этом мероприятии.
         Чат открывается без мэтча и без отправки сообщения. При повторном запросе Chat возвращает
         существующий диалог. Для чужого мероприятия или недостаточной роли возвращается 403.
@@ -2507,7 +2499,7 @@ paths:
       x-status: proposed
       x-decisions:
       - event-member-chat
-      x-required-role: ADMIN
+      x-allowed-roles: [ADMIN, TEACHER]
       security:
       - sessionCookie: []
         csrfToken: []
@@ -3088,6 +3080,7 @@ components:
       type: string
       enum:
       - STUDENT
+      - TEACHER
       - ADMIN
     Account:
       type: object
@@ -3104,7 +3097,7 @@ components:
             $ref: '#/components/schemas/Role'
           minItems: 1
           uniqueItems: true
-          description: STUDENT для auth_db.users, ADMIN для auth_db.admins.
+          description: Роль аккаунта из auth_db.users.role. Для текущей модели возвращается один элемент.
         profileState:
           type: string
           enum:

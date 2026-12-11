@@ -39,3 +39,51 @@ type PublicProfile struct {
 }
 
 type CatalogTerm = httpdto.CatalogTerm
+
+type Changes struct {
+	FirstName          *string   `json:"firstName"`
+	LastName           *string   `json:"lastName"`
+	Institute          *string   `json:"institute"`
+	Course             *int      `json:"course"`
+	AcademicGroup      *string   `json:"academicGroup"`
+	Bio                *string   `json:"bio"`
+	TagIDs             *[]string `json:"tagIds"`
+	GoalIDs            *[]string `json:"goalIds"`
+	InterestedEventIDs *[]string `json:"interestedEventIds"`
+}
+
+type PrivacyChanges struct {
+	DiscoveryEnabled  *bool   `json:"discoveryEnabled"`
+	ShowAcademicGroup *bool   `json:"showAcademicGroup"`
+	ProfileAccess     *string `json:"profileAccess"`
+}
+
+type AvatarUploadURL struct {
+	UploadURL string `json:"uploadUrl"`
+	ObjectKey string `json:"objectKey"`
+}
+
+type CatalogKind string
+
+const (
+	CatalogTags  CatalogKind = "tags"
+	CatalogGoals CatalogKind = "goals"
+)
+
+type CatalogQuery struct {
+	Query   string
+	EventID string
+	Cursor  string
+	Limit   int
+}
+
+type CatalogPage struct {
+	Items      []CatalogTerm `json:"items"`
+	NextCursor *string       `json:"nextCursor"`
+}
+
+type CatalogTermInput struct {
+	Title   string  `json:"title"`
+	Scope   string  `json:"scope"`
+	EventID *string `json:"eventId"`
+}

@@ -10,21 +10,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-type CreateInput struct {
-	Title          string
-	Description    string
-	Date           string
-	TagIDs         *[]string
-	IdempotencyKey *string
-}
-
-type UpdateInput struct {
-	Title       *string   `json:"title"`
-	Description *string   `json:"description"`
-	Date        *string   `json:"date"`
-	TagIDs      *[]string `json:"tagIds"`
-}
-
 const maxWriteBody = 32 * 1024
 
 func (h Handler) create(w http.ResponseWriter, r *http.Request) {

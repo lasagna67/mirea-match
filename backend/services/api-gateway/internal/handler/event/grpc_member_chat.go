@@ -5,7 +5,6 @@ import (
 
 	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -24,7 +23,7 @@ func (b grpcMemberChat) OpenMemberChat(ctx context.Context, authorID, eventID, s
 	checkCtx, cancel := context.WithTimeout(ctx, eventRPCTimeout)
 	defer cancel()
 	_, err := b.client.CheckEventMemberChat(checkCtx, &eventv1.CheckEventMemberChatRequest{
-		AuthorId: authorID, EventId: eventID, StudentId: studentID, AuthorRoles: middleware.Roles(ctx),
+		AuthorId: authorID, EventId: eventID, StudentId: studentID, AuthorRoles: organizerRoles(ctx),
 	})
 	if err != nil {
 		return httpdto.Chat{}, false, err

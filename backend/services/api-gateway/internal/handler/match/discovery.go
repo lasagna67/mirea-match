@@ -14,32 +14,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-type DiscoveryQuery struct {
-	Mode       string
-	Institutes []string
-	Courses    []int
-	TagIDs     []string
-	GoalIDs    []string
-	EventID    string
-	Pagination Pagination
-}
-
-type DiscoveryPage struct {
-	Items      []ProfileCard `json:"items"`
-	NextCursor *string       `json:"nextCursor"`
-}
-
-type ProfileCard struct {
-	UserPreview
-	Institute     string                `json:"institute,omitempty"`
-	Course        int                   `json:"course,omitempty"`
-	Bio           *string               `json:"bio,omitempty"`
-	Tags          []httpdto.CatalogTerm `json:"tags"`
-	Goals         []httpdto.CatalogTerm `json:"goals"`
-	SharedTagIDs  []string              `json:"sharedTagIds,omitempty"`
-	SharedGoalIDs []string              `json:"sharedGoalIds,omitempty"`
-}
-
 func (h Handler) listDiscovery(w http.ResponseWriter, r *http.Request) {
 	query, err := readDiscoveryQuery(r.URL.RawQuery)
 	if err != nil {

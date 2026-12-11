@@ -9,12 +9,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-type PrivacyChanges struct {
-	DiscoveryEnabled  *bool   `json:"discoveryEnabled"`
-	ShowAcademicGroup *bool   `json:"showAcademicGroup"`
-	ProfileAccess     *string `json:"profileAccess"`
-}
-
 func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
 	var changes PrivacyChanges
 	fields, ok := readJSONFields(w, r, &changes)

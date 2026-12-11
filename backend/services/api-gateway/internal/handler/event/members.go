@@ -4,22 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
-
-type MemberPage struct {
-	Items      []Member `json:"items"`
-	NextCursor *string  `json:"nextCursor"`
-}
-
-type Member struct {
-	User     UserPreview `json:"user"`
-	JoinedAt time.Time   `json:"joinedAt"`
-}
 
 func (h Handler) listMembers(w http.ResponseWriter, r *http.Request) {
 	eventID := r.PathValue("eventId")

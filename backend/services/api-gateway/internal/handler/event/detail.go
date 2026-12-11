@@ -10,11 +10,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-type Detail struct {
-	Card
-	Description string `json:"description"`
-}
-
 func (h Handler) get(w http.ResponseWriter, r *http.Request) {
 	eventID := r.PathValue("eventId")
 	if !httpinput.IsUUID(eventID) {

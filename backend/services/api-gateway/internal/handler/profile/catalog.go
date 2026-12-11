@@ -1,7 +1,6 @@
 package profile
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -12,36 +11,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
-
-type CatalogKind string
-
-type CatalogBackend interface {
-	ListCatalog(ctx context.Context, userID string, kind CatalogKind, query CatalogQuery) (CatalogPage, error)
-	CreateCatalogTerm(ctx context.Context, userID string, kind CatalogKind, term CatalogTermInput) (result CatalogTerm, created bool, err error)
-}
-
-const (
-	CatalogTags  CatalogKind = "tags"
-	CatalogGoals CatalogKind = "goals"
-)
-
-type CatalogQuery struct {
-	Query   string
-	EventID string
-	Cursor  string
-	Limit   int
-}
-
-type CatalogPage struct {
-	Items      []CatalogTerm `json:"items"`
-	NextCursor *string       `json:"nextCursor"`
-}
-
-type CatalogTermInput struct {
-	Title   string  `json:"title"`
-	Scope   string  `json:"scope"`
-	EventID *string `json:"eventId"`
-}
 
 func (h Handler) listCatalog(kind CatalogKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

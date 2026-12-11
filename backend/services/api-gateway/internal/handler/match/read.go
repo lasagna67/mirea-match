@@ -1,66 +1,17 @@
 package match
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
-
-type Backend interface {
-	ListConfirmedMatches(ctx context.Context, userID string, pagination Pagination) (Page, error)
-	GetMatch(ctx context.Context, userID, matchID string) (Match, error)
-	ListDiscovery(ctx context.Context, userID string, query DiscoveryQuery) (DiscoveryPage, error)
-	ApplySwipe(ctx context.Context, userID, targetUserID, decision string) (*Match, error)
-	ListIncomingLikes(ctx context.Context, userID string, pagination Pagination) (IncomingLikePage, error)
-}
-
-type Handler struct {
-	Backend       Backend
-	Dismissals    DismissalBackend
-	Cancellations CancellationBackend
-}
-
-type Pagination = httpinput.Pagination
-
-type Page struct {
-	Items      []Match `json:"items"`
-	NextCursor *string `json:"nextCursor"`
-}
-
-type Match struct {
-	MatchID     string      `json:"matchId"`
-	Participant UserPreview `json:"participant"`
-	Status      string      `json:"status"`
-	ChatStatus  string      `json:"chatStatus"`
-	ChatID      *string     `json:"chatId"`
-	MatchedAt   time.Time   `json:"matchedAt"`
-}
-
-type UserPreview = httpdto.UserPreview
-
-func (h Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/matches", h.listConfirmed)
-	mux.HandleFunc("GET /api/v1/matches/{matchId}", h.get)
-	mux.HandleFunc("GET /api/v1/discovery", h.listDiscovery)
-	mux.HandleFunc("PUT /api/v1/me/swipes/{targetUserId}", middleware.RequireCSRF(h.applySwipe))
-	mux.HandleFunc("GET /api/v1/me/incoming-likes", h.listIncomingLikes)
-	if h.Dismissals != nil {
-		mux.HandleFunc("PUT /api/v1/me/incoming-likes/{fromUserId}/dismissal", middleware.RequireCSRF(h.dismissIncomingLike))
-	}
-	if h.Cancellations != nil {
-		mux.HandleFunc("PATCH /api/v1/matches/{matchId}", middleware.RequireCSRF(h.cancelMatch))
-	}
-}
 
 func (h Handler) listConfirmed(w http.ResponseWriter, r *http.Request) {
 	pagination, err := readPagination(r.URL.RawQuery)

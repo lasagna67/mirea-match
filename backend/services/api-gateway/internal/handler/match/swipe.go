@@ -9,12 +9,6 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
-type SwipeResult struct {
-	TargetUserID string `json:"targetUserId"`
-	Decision     string `json:"decision"`
-	Match        *Match `json:"match"`
-}
-
 func (h Handler) applySwipe(w http.ResponseWriter, r *http.Request) {
 	target := r.PathValue("targetUserId")
 	if !httpinput.IsUUID(target) {

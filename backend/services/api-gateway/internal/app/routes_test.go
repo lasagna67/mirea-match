@@ -65,12 +65,13 @@ func TestAPIGroup(t *testing.T) {
 }
 
 func TestProtectedRouteWhenAuthIsNotConfigured(t *testing.T) {
-	app := newTestApp(t, "127.0.0.1", "0")
+	mux := http.NewServeMux()
+	registerRoutes(mux, routeDependencies{})
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil)
 	req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "unverified"})
 	resp := httptest.NewRecorder()
 
-	app.infra.server.Mux().ServeHTTP(resp, req)
+	mux.ServeHTTP(resp, req)
 
 	if resp.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503, response = %s", resp.Code, resp.Body)
