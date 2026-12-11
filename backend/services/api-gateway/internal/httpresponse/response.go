@@ -3,6 +3,7 @@ package httpresponse
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/requestid"
 )
@@ -84,6 +85,13 @@ func ValidationError(w http.ResponseWriter, r *http.Request, names ...string) {
 
 func Unavailable(w http.ResponseWriter, r *http.Request) {
 	serviceUnavailable.write(w, r, nil)
+}
+
+func TooManyRequests(w http.ResponseWriter, r *http.Request, retryAfterSeconds int64) {
+	if retryAfterSeconds > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(retryAfterSeconds, 10))
+	}
+	rateLimited.write(w, r, nil)
 }
 
 func NotFound(w http.ResponseWriter, r *http.Request) {

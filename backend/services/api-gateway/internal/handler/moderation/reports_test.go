@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -35,9 +36,12 @@ func TestModerationRoutes(t *testing.T) {
 		call                           string
 	}{
 		{"student submits report", "POST", "/api/v1/reports", reportBody, "STUDENT", true, nil, 201, "create"},
-		{"escaped description at limit", "POST", "/api/v1/reports",
-			strings.Replace(reportBody, "Нежелательные сообщения", strings.Repeat(`\uD83D\uDE00`, 2000), 1),
+		{"escaped description of 1000 characters", "POST", "/api/v1/reports",
+			strings.Replace(reportBody, "Нежелательные сообщения", strings.Repeat(`\uD83D\uDE00`, 1000), 1),
 			"STUDENT", true, nil, 201, "create"},
+		{"escaped description of 1001 characters", "POST", "/api/v1/reports",
+			strings.Replace(reportBody, "Нежелательные сообщения", strings.Repeat(`\uD83D\uDE00`, 1001), 1),
+			"STUDENT", true, nil, 422, ""},
 		{"report without CSRF", "POST", "/api/v1/reports", reportBody, "STUDENT", false, nil, 403, ""},
 		{"invalid reason", "POST", "/api/v1/reports", strings.Replace(reportBody, "spam", "bad reason", 1), "STUDENT", true, nil, 422, ""},
 		{"client cannot set reporter", "POST", "/api/v1/reports", strings.Replace(reportBody, "{", `{"reporterUserId":"untrusted",`, 1),
@@ -113,15 +117,78 @@ func TestModerationRoutes(t *testing.T) {
 	}
 }
 
+func TestReportRateLimitUsesSessionUser(t *testing.T) {
+	const valid = `{"targetUserId":"` + targetID + `","reasonCode":"spam"}`
+	const otherViewerID = "9d8b72dd-f191-4d2a-abb8-13213955e996"
+	backend := &fakeBackend{}
+	mux := http.NewServeMux()
+	moderation.Handler{Backend: backend}.RegisterRoutes(mux)
+	handler := middleware.RequireSession(func(_ context.Context, token string) (middleware.Session, error) {
+		userID := viewerID
+		switch token {
+		case "new-session":
+			userID = strings.ToUpper(viewerID)
+		case "other-session":
+			userID = otherViewerID
+		}
+		return middleware.Session{UserID: userID, CSRFToken: "test-csrf"}, nil
+	}, mux)
+	submit := func(token, body, csrf string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/reports", strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: token})
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-CSRF-Token", csrf)
+		req.Header.Set("X-User-ID", otherViewerID)
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != want {
+			t.Fatalf("status = %d, want %d, response = %s", res.Code, want, res.Body)
+		}
+		return res
+	}
+
+	submit("session", `{`, "test-csrf", http.StatusBadRequest)
+	submit("session", `{"targetUserId":"invalid","reasonCode":"spam"}`, "test-csrf", http.StatusUnprocessableEntity)
+	submit("session", valid, "", http.StatusForbidden)
+
+	backend.err = status.Error(codes.Unavailable, "upstream unavailable")
+	submit("session", valid, "test-csrf", http.StatusServiceUnavailable)
+	backend.err = nil
+	for range 4 {
+		submit("session", valid, "test-csrf", http.StatusCreated)
+	}
+	if backend.actor != viewerID || backend.createCount != 5 {
+		t.Fatalf("unexpected reporter %q or attempts %d", backend.actor, backend.createCount)
+	}
+
+	res := submit("session", valid, "test-csrf", http.StatusTooManyRequests)
+	retry, err := strconv.Atoi(res.Header().Get("Retry-After"))
+	if err != nil || retry < 1 || retry > 3600 || !strings.Contains(res.Body.String(), `"code":"RATE_LIMITED"`) {
+		t.Fatalf("unexpected rate limit response: %v %s", res.Header(), res.Body)
+	}
+	submit("new-session", valid, "test-csrf", http.StatusTooManyRequests)
+	if backend.createCount != 5 {
+		t.Fatalf("rate-limited requests reached Moderation: %d calls", backend.createCount)
+	}
+
+	submit("other-session", valid, "test-csrf", http.StatusCreated)
+	if backend.actor != otherViewerID || backend.createCount != 6 {
+		t.Fatalf("second reporter should have an independent quota, got %q and %d calls", backend.actor, backend.createCount)
+	}
+}
+
 type fakeBackend struct {
 	call, actor, reportID string
 	input                 moderation.CreateReportInput
 	query                 moderation.ReportQuery
 	update                moderation.UpdateStatusInput
 	err                   error
+	createCount           int
 }
 
 func (b *fakeBackend) CreateReport(_ context.Context, reporterID string, input moderation.CreateReportInput) (moderation.ReportReceipt, error) {
+	b.createCount++
 	b.call, b.actor, b.input = "create", reporterID, input
 	return newReport().ReportReceipt, b.err
 }

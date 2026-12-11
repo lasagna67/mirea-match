@@ -53,7 +53,7 @@ func TestEventRoutesOverGRPC(t *testing.T) {
 			return middleware.Session{UserID: eventActorID, CSRFToken: "csrf", Roles: []string{"ADMIN"}}, nil
 		},
 		events:     event.NewGRPCHandler(app.infra.events, nil),
-		profiles:   profile.Handler{Backend: unusedProfileBackend{}},
+		profiles:   profile.Handler{Profile: unusedProfileBackend{}, Catalog: unusedProfileBackend{}, Avatar: unusedProfileBackend{}},
 		matches:    match.Handler{Backend: unusedMatchBackend{}},
 		chats:      chat.Handler{Backend: unusedChatBackend{}},
 		moderation: moderation.Handler{Backend: unusedModerationBackend{}},

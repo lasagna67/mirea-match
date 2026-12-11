@@ -30,12 +30,12 @@ func (h Handler) replaceOwn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.Backend == nil {
+	if h.Profile == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
 	userID := middleware.UserID(r.Context())
-	result, created, err := h.Backend.ReplaceOwnProfile(r.Context(), userID, changes)
+	result, created, err := h.Profile.ReplaceOwnProfile(r.Context(), userID, changes)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusConflict, http.StatusUnprocessableEntity)
@@ -53,12 +53,12 @@ func (h Handler) updateOwn(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.Backend == nil {
+	if h.Profile == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
 	userID := middleware.UserID(r.Context())
-	result, err := h.Backend.UpdateOwnProfile(r.Context(), userID, changes)
+	result, err := h.Profile.UpdateOwnProfile(r.Context(), userID, changes)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity)

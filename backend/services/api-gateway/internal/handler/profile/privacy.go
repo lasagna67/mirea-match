@@ -45,11 +45,11 @@ func (h Handler) updatePrivacy(w http.ResponseWriter, r *http.Request) {
 		httpresponse.ValidationError(w, r, invalid...)
 		return
 	}
-	if h.Backend == nil {
+	if h.Profile == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	result, err := h.Backend.UpdatePrivacy(r.Context(), middleware.UserID(r.Context()), changes)
+	result, err := h.Profile.UpdatePrivacy(r.Context(), middleware.UserID(r.Context()), changes)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusUnprocessableEntity)

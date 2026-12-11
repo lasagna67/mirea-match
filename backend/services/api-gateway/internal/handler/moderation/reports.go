@@ -65,16 +65,23 @@ type ReportPage struct {
 
 var reasonPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
 
-const maxReportBody = 32 * 1024
+const (
+	maxReportBody              = 32 * 1024
+	maxReportDescriptionLength = 1000
+	maxResolutionNoteLength    = 2000
+)
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/reports", middleware.RequireCSRF(h.create))
+	limiter := newReportLimiter(time.Now)
+	mux.HandleFunc("POST /api/v1/reports", middleware.RequireCSRF(func(w http.ResponseWriter, r *http.Request) {
+		h.create(w, r, limiter)
+	}))
 	mux.HandleFunc("GET /api/v1/admin/reports", middleware.RequireAdmin(h.list))
 	mux.HandleFunc("GET /api/v1/admin/reports/{reportId}", middleware.RequireAdmin(h.get))
 	mux.HandleFunc("PATCH /api/v1/admin/reports/{reportId}", middleware.RequireAdmin(middleware.RequireCSRF(h.update)))
 }
 
-func (h Handler) create(w http.ResponseWriter, r *http.Request) {
+func (h Handler) create(w http.ResponseWriter, r *http.Request, limiter *reportLimiter) {
 	var input CreateReportInput
 	fields, err := httpinput.DecodeObject(w, r, maxReportBody, &input)
 	if err != nil {
@@ -96,7 +103,7 @@ func (h Handler) create(w http.ResponseWriter, r *http.Request) {
 	if !reasonPattern.MatchString(input.ReasonCode) {
 		invalid = append(invalid, "reasonCode")
 	}
-	if _, exists := fields["description"]; exists && !validNote(input.Description) {
+	if _, exists := fields["description"]; exists && !validTextLength(input.Description, maxReportDescriptionLength) {
 		invalid = append(invalid, "description")
 	}
 	if len(invalid) != 0 {
@@ -107,7 +114,13 @@ func (h Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	receipt, err := h.Backend.CreateReport(r.Context(), middleware.UserID(r.Context()), input)
+	reporterID := middleware.UserID(r.Context())
+	if retry := limiter.reserve(strings.ToLower(reporterID)); retry > 0 {
+		seconds := int64((retry + time.Second - 1) / time.Second)
+		httpresponse.TooManyRequests(w, r, seconds)
+		return
+	}
+	receipt, err := h.Backend.CreateReport(r.Context(), reporterID, input)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusUnprocessableEntity, http.StatusTooManyRequests)
@@ -189,7 +202,7 @@ func (h Handler) update(w http.ResponseWriter, r *http.Request) {
 	if !validStatus(input.Status) {
 		invalid = append(invalid, "status")
 	}
-	if _, exists := fields["resolutionNote"]; exists && !validNote(input.ResolutionNote) {
+	if _, exists := fields["resolutionNote"]; exists && !validTextLength(input.ResolutionNote, maxResolutionNoteLength) {
 		invalid = append(invalid, "resolutionNote")
 	}
 	if len(invalid) != 0 {
@@ -242,8 +255,8 @@ func validStatus(status string) bool {
 	}
 }
 
-func validNote(note *string) bool {
-	return note != nil && utf8.RuneCountInString(*note) <= 2000
+func validTextLength(value *string, maxLength int) bool {
+	return value != nil && utf8.RuneCountInString(*value) <= maxLength
 }
 
 func (r ReportReceipt) valid() bool {

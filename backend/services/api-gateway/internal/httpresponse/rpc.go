@@ -3,7 +3,6 @@ package httpresponse
 import (
 	"net/http"
 	"slices"
-	"strconv"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
@@ -48,12 +47,13 @@ func RPCError(w http.ResponseWriter, r *http.Request, err error, allowedStatuses
 		return
 	}
 	if response.status == rateLimited.status {
-		writeRetryAfter(w, rpcStatus)
+		TooManyRequests(w, r, retryAfterSeconds(rpcStatus))
+		return
 	}
 	response.write(w, r, fields)
 }
 
-func writeRetryAfter(w http.ResponseWriter, rpcStatus *status.Status) {
+func retryAfterSeconds(rpcStatus *status.Status) int64 {
 	for _, detail := range rpcStatus.Details() {
 		retry, ok := detail.(*errdetails.RetryInfo)
 		if !ok {
@@ -67,7 +67,7 @@ func writeRetryAfter(w http.ResponseWriter, rpcStatus *status.Status) {
 		if delay.GetNanos() > 0 {
 			seconds++
 		}
-		w.Header().Set("Retry-After", strconv.FormatInt(seconds, 10))
-		return
+		return seconds
 	}
+	return 0
 }

@@ -130,6 +130,9 @@ func TestRouteProtection(t *testing.T) {
 		{http.MethodPut, "/api/v1/me/profile", true, http.StatusForbidden},
 		{http.MethodPatch, "/api/v1/me/profile", true, http.StatusForbidden},
 		{http.MethodPatch, "/api/v1/me/profile/privacy", true, http.StatusForbidden},
+		{http.MethodPost, "/api/v1/me/profile/avatar/upload-url", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/me/profile/avatar/upload-url", true, http.StatusForbidden},
+		{http.MethodPut, "/api/v1/me/profile/avatar", false, http.StatusUnauthorized},
 		{http.MethodPut, "/api/v1/me/profile/avatar", true, http.StatusForbidden},
 		{http.MethodDelete, "/api/v1/me/profile/avatar", true, http.StatusForbidden},
 		{http.MethodPost, "/api/v1/tags", true, http.StatusForbidden},
@@ -190,7 +193,11 @@ func TestAlternativeRoutesAreOffByDefault(t *testing.T) {
 }
 
 // These assembly tests require Profile to be configured, but never invoke it.
-type unusedProfileBackend struct{ profile.Backend }
+type unusedProfileBackend struct {
+	profile.AvatarBackend
+	profile.ProfileBackend
+	profile.CatalogBackend
+}
 type unusedMatchBackend struct{ match.Backend }
 type unusedChatBackend struct{ chat.Backend }
 type unusedModerationBackend struct{ moderation.Backend }
@@ -201,7 +208,7 @@ func readyDependencies(check func(context.Context) error) routeDependencies {
 		verifySession: func(context.Context, string) (middleware.Session, error) {
 			return middleware.Session{UserID: "user"}, nil
 		},
-		profiles:   profile.Handler{Backend: unusedProfileBackend{}},
+		profiles:   profile.Handler{Profile: unusedProfileBackend{}, Catalog: unusedProfileBackend{}, Avatar: unusedProfileBackend{}},
 		matches:    match.Handler{Backend: unusedMatchBackend{}},
 		chats:      chat.Handler{Backend: unusedChatBackend{}},
 		moderation: moderation.Handler{Backend: unusedModerationBackend{}},

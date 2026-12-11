@@ -36,7 +36,7 @@ func TestProfileReadRoutes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			backend := &testProfileBackend{err: tt.backendErr}
-			routes := profileRoutes(backend, middleware.Session{UserID: viewer})
+			routes := profileRoutes(profile.Handler{Profile: backend}, middleware.Session{UserID: viewer})
 			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
 			if tt.token != "" {
 				req.AddCookie(&http.Cookie{Name: "matcher_session", Value: tt.token})
@@ -100,7 +100,7 @@ func TestProfileWriteRoutes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			backend := &testProfileBackend{created: tt.created, err: tt.backendErr}
-			routes := profileRoutes(backend, middleware.Session{UserID: userID, CSRFToken: csrf})
+			routes := profileRoutes(profile.Handler{Profile: backend}, middleware.Session{UserID: userID, CSRFToken: csrf})
 			req := httptest.NewRequest(tt.method, "/api/v1/me/profile", strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/json")
 			if tt.token != "" {
@@ -125,9 +125,9 @@ func TestProfileWriteRoutes(t *testing.T) {
 	}
 }
 
-func profileRoutes(backend profile.Backend, session middleware.Session) http.Handler {
+func profileRoutes(handler profile.Handler, session middleware.Session) http.Handler {
 	mux := http.NewServeMux()
-	profile.Handler{Backend: backend}.RegisterRoutes(mux)
+	handler.RegisterRoutes(mux)
 	return middleware.RequireSession(func(_ context.Context, token string) (middleware.Session, error) {
 		if token != "access" {
 			return middleware.Session{}, middleware.ErrInvalidSession
@@ -137,14 +137,13 @@ func profileRoutes(backend profile.Backend, session middleware.Session) http.Han
 }
 
 type testProfileBackend struct {
-	profile.Backend
+	profile.AvatarBackend
 	viewer         string
 	target         string
 	err            error
 	changes        profile.Changes
 	created        bool
 	privacyChanges profile.PrivacyChanges
-	avatar         profile.AvatarUpload
 	removed        bool
 }
 
@@ -171,11 +170,6 @@ func (b *testProfileBackend) UpdateOwnProfile(_ context.Context, userID string, 
 func (b *testProfileBackend) UpdatePrivacy(_ context.Context, userID string, changes profile.PrivacyChanges) (profile.Privacy, error) {
 	b.viewer, b.privacyChanges = userID, changes
 	return profile.Privacy{DiscoveryEnabled: true, ShowAcademicGroup: false}, b.err
-}
-
-func (b *testProfileBackend) UploadAvatar(_ context.Context, userID string, avatar profile.AvatarUpload) (string, error) {
-	b.viewer, b.avatar = userID, avatar
-	return "/media/avatars/example.png", b.err
 }
 
 func (b *testProfileBackend) RemoveAvatar(_ context.Context, userID string) error {
