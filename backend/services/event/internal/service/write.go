@@ -2,100 +2,51 @@ package service
 
 import (
 	"context"
-	"errors"
-	"slices"
-	"strings"
-	"unicode/utf8"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
 
-type Actor struct {
-	ID    string
-	Name  string
-	Roles []string
+func (s *Service) CreateEvent(ctx context.Context, actor domain.Actor, input CreateInput, tagIDs []string) (domain.EventDetail, error) {
+	if err := actor.RequireAdmin(); err != nil {
+		return domain.EventDetail{}, err
+	}
+	if input.IdempotencyKey != nil && !domain.ValidIdempotencyKey(*input.IdempotencyKey) {
+		return domain.EventDetail{}, domain.ErrInvalidQuery
+	}
+	if err := input.Validate(tagIDs); err != nil {
+		return domain.EventDetail{}, err
+	}
+	params := CreateParams{
+		EventDraft: input.EventDraft, AuthorID: actor.ID, AuthorName: actor.OrganizerName(),
+		IdempotencyKey: input.IdempotencyKey,
+	}
+	if input.IdempotencyKey != nil {
+		// Keep the stored fingerprint compatible with requests created before this split.
+		payload, err := json.Marshal(struct {
+			Title, Description, Date string
+			TagsPresent              bool
+		}{input.Title, input.Description, input.Date, input.TagsPresent})
+		if err != nil {
+			return domain.EventDetail{}, fmt.Errorf("encode event creation payload: %w", err)
+		}
+		fingerprint := sha256.Sum256(payload)
+		params.PayloadHash = fingerprint[:]
+	}
+	return s.events.CreateEvent(ctx, params)
 }
 
-type CreateInput struct {
-	AuthorID       string
-	AuthorName     string
-	Title          string
-	Description    string
-	Date           string
-	TagsPresent    bool
-	IdempotencyKey *string
-}
-
-type UpdateInput struct {
-	Title       *string
-	Description *string
-	Date        *string
-	TagsPresent bool
-}
-
-type ValidationError struct{ Field string }
-
-func (e ValidationError) Error() string { return "invalid field " + e.Field }
-
-var ErrAuthorNameUnavailable = errors.New("verified organizer name is unavailable")
-
-func (s *EventService) CreateEvent(ctx context.Context, actor Actor, input CreateInput, tagIDs []string) (EventDetail, error) {
-	if err := requireAdmin(actor); err != nil {
-		return EventDetail{}, err
+func (s *Service) UpdateEvent(ctx context.Context, actor domain.Actor, eventID string, changes domain.EventChanges, tagIDs []string) (domain.EventDetail, error) {
+	if err := actor.RequireAdmin(); err != nil {
+		return domain.EventDetail{}, err
 	}
-	if input.IdempotencyKey != nil && (strings.TrimSpace(*input.IdempotencyKey) == "" || !validText(*input.IdempotencyKey, 128)) {
-		return EventDetail{}, ErrInvalidQuery
+	if !domain.ValidID(eventID) {
+		return domain.EventDetail{}, domain.ErrEventNotFound
 	}
-	if err := validateChanges(&input.Title, &input.Description, &input.Date, tagIDs); err != nil {
-		return EventDetail{}, err
+	if err := changes.Validate(tagIDs); err != nil {
+		return domain.EventDetail{}, err
 	}
-	input.AuthorID = actor.ID
-	input.AuthorName = ""
-	if validText(actor.Name, 161) && strings.TrimSpace(actor.Name) != "" {
-		input.AuthorName = actor.Name
-	}
-	return s.events.CreateEvent(ctx, input)
-}
-
-func (s *EventService) UpdateEvent(ctx context.Context, actor Actor, eventID string, input UpdateInput, tagIDs []string) (EventDetail, error) {
-	if err := requireAdmin(actor); err != nil {
-		return EventDetail{}, err
-	}
-	if !uuidPattern.MatchString(eventID) {
-		return EventDetail{}, ErrEventNotFound
-	}
-	if input.Title == nil && input.Description == nil && input.Date == nil && !input.TagsPresent {
-		return EventDetail{}, ErrInvalidQuery
-	}
-	if err := validateChanges(input.Title, input.Description, input.Date, tagIDs); err != nil {
-		return EventDetail{}, err
-	}
-	return s.events.UpdateEvent(ctx, actor.ID, eventID, input)
-}
-
-func requireAdmin(actor Actor) error {
-	if !uuidPattern.MatchString(actor.ID) {
-		return ErrIdentityRequired
-	}
-	if !slices.Contains(actor.Roles, "ADMIN") {
-		return ErrForbidden
-	}
-	return nil
-}
-
-func validateChanges(title, description, date *string, tagIDs []string) error {
-	switch {
-	case title != nil && !validText(*title, 120):
-		return ValidationError{Field: "title"}
-	case description != nil && !validText(*description, 1500):
-		return ValidationError{Field: "description"}
-	case date != nil && (*date == "" || !optionalDate(*date)):
-		return ValidationError{Field: "date"}
-	case len(tagIDs) != 0:
-		return ValidationError{Field: "tagIds"}
-	default:
-		return nil
-	}
-}
-
-func validText(value string, maxLength int) bool {
-	return value != "" && utf8.ValidString(value) && utf8.RuneCountInString(value) <= maxLength
+	return s.events.UpdateEvent(ctx, actor.ID, eventID, changes)
 }

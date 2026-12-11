@@ -7,12 +7,15 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 )
 
 type Events struct {
 	pool *pgxpool.Pool
 }
+
+var _ service.Repository = (*Events)(nil)
 
 func NewEvents(pool *pgxpool.Pool) *Events {
 	return &Events{pool: pool}
@@ -60,16 +63,16 @@ FROM events e
 WHERE e.id = $2::text::uuid AND ` + activeEvent + `
 `
 
-func (r *Events) ListEvents(ctx context.Context, query service.ListQuery) ([]service.EventCard, error) {
+func (r *Events) ListEvents(ctx context.Context, query service.ListQuery) ([]domain.EventCard, error) {
 	rows, err := r.pool.Query(ctx, listEvents, query.UserID, string(query.Relation), query.DateFrom, query.DateTo,
 		query.After.Date, query.After.EventID, query.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("query event list: %w", err)
 	}
 	defer rows.Close()
-	items := make([]service.EventCard, 0)
+	items := make([]domain.EventCard, 0)
 	for rows.Next() {
-		var event service.EventCard
+		var event domain.EventCard
 		if err := rows.Scan(cardFields(&event)...); err != nil {
 			return nil, fmt.Errorf("scan event card: %w", err)
 		}
@@ -81,23 +84,23 @@ func (r *Events) ListEvents(ctx context.Context, query service.ListQuery) ([]ser
 	return items, nil
 }
 
-func (r *Events) GetEvent(ctx context.Context, userID, eventID string) (service.EventDetail, error) {
+func (r *Events) GetEvent(ctx context.Context, userID, eventID string) (domain.EventDetail, error) {
 	return scanEventDetail(r.pool.QueryRow(ctx, getEvent, userID, eventID))
 }
 
-func scanEventDetail(row pgx.Row) (service.EventDetail, error) {
-	var result service.EventDetail
+func scanEventDetail(row pgx.Row) (domain.EventDetail, error) {
+	var result domain.EventDetail
 	err := row.Scan(append(cardFields(&result.EventCard), &result.Description)...)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return service.EventDetail{}, service.ErrEventNotFound
+		return domain.EventDetail{}, domain.ErrEventNotFound
 	}
 	if err != nil {
-		return service.EventDetail{}, fmt.Errorf("read event: %w", err)
+		return domain.EventDetail{}, fmt.Errorf("read event: %w", err)
 	}
 	return result, nil
 }
 
-func cardFields(event *service.EventCard) []any {
+func cardFields(event *domain.EventCard) []any {
 	return []any{&event.ID, &event.Title, &event.Summary, &event.Date, &event.AuthorID, &event.AuthorName,
 		&event.MemberCount, &event.Joined}
 }

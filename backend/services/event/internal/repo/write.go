@@ -3,13 +3,13 @@ package repo
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 )
 
@@ -24,56 +24,47 @@ const lockCreateKey = `SELECT pg_advisory_xact_lock(hashtextextended(($1::text::
 const loadCreateResult = `SELECT payload_hash, response FROM event_create_requests WHERE author_id = $1::text::uuid AND idempotency_key = $2`
 const saveCreateResult = `INSERT INTO event_create_requests (author_id, idempotency_key, payload_hash, response) VALUES ($1::text::uuid, $2, $3, $4)`
 
-func (r *Events) CreateEvent(ctx context.Context, input service.CreateInput) (service.EventDetail, error) {
-	var result service.EventDetail
+func (r *Events) CreateEvent(ctx context.Context, params service.CreateParams) (domain.EventDetail, error) {
+	var result domain.EventDetail
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		var fingerprint [32]byte
-		if input.IdempotencyKey != nil {
+		if params.IdempotencyKey != nil {
 			// Serialize only the same author/key pair, including its initial write.
-			if _, err := tx.Exec(ctx, lockCreateKey, input.AuthorID, *input.IdempotencyKey); err != nil {
+			if _, err := tx.Exec(ctx, lockCreateKey, params.AuthorID, *params.IdempotencyKey); err != nil {
 				return fmt.Errorf("lock event creation key: %w", err)
 			}
-			payload, err := json.Marshal(struct {
-				Title, Description, Date string
-				TagsPresent              bool
-			}{input.Title, input.Description, input.Date, input.TagsPresent})
-			if err != nil {
-				return fmt.Errorf("encode event creation payload: %w", err)
-			}
-			fingerprint = sha256.Sum256(payload)
 			var hash, response []byte
-			err = tx.QueryRow(ctx, loadCreateResult, input.AuthorID, *input.IdempotencyKey).Scan(&hash, &response)
+			err := tx.QueryRow(ctx, loadCreateResult, params.AuthorID, *params.IdempotencyKey).Scan(&hash, &response)
 			switch {
 			case err == nil:
-				if !bytes.Equal(hash, fingerprint[:]) {
-					return service.ErrConflict
+				if !bytes.Equal(hash, params.PayloadHash) {
+					return domain.ErrConflict
 				}
 				return json.Unmarshal(response, &result)
 			case !errors.Is(err, pgx.ErrNoRows):
 				return fmt.Errorf("load event creation result: %w", err)
 			}
 		}
-		if input.AuthorName == "" {
-			return service.ErrAuthorNameUnavailable
+		if params.AuthorName == "" {
+			return domain.ErrAuthorNameUnavailable
 		}
 		var id string
-		err := tx.QueryRow(ctx, createEvent, input.AuthorID, input.AuthorName, input.Title, input.Description, input.Date).Scan(&id)
+		err := tx.QueryRow(ctx, createEvent, params.AuthorID, params.AuthorName, params.Title, params.Description, params.Date).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return service.ValidationError{Field: "date"}
+			return domain.ValidationError{Field: "date"}
 		}
 		if err != nil {
 			return fmt.Errorf("create event: %w", err)
 		}
-		result, err = scanEventDetail(tx.QueryRow(ctx, getEvent, input.AuthorID, id))
+		result, err = scanEventDetail(tx.QueryRow(ctx, getEvent, params.AuthorID, id))
 		if err != nil {
 			return err
 		}
-		if input.IdempotencyKey != nil {
+		if params.IdempotencyKey != nil {
 			snapshot, err := json.Marshal(result)
 			if err != nil {
 				return fmt.Errorf("encode event creation result: %w", err)
 			}
-			if _, err := tx.Exec(ctx, saveCreateResult, input.AuthorID, *input.IdempotencyKey, fingerprint[:], snapshot); err != nil {
+			if _, err := tx.Exec(ctx, saveCreateResult, params.AuthorID, *params.IdempotencyKey, params.PayloadHash, snapshot); err != nil {
 				return fmt.Errorf("save event creation result: %w", err)
 			}
 		}
@@ -93,25 +84,25 @@ WHERE id = $1::text::uuid
   AND ($4::text IS NULL OR $4::text::date >= ` + moscowToday + `)
 `
 
-func (r *Events) UpdateEvent(ctx context.Context, authorID, eventID string, input service.UpdateInput) (service.EventDetail, error) {
-	var result service.EventDetail
+func (r *Events) UpdateEvent(ctx context.Context, authorID, eventID string, changes domain.EventChanges) (domain.EventDetail, error) {
+	var result domain.EventDetail
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		var ownerID string
 		if err := tx.QueryRow(ctx, lockEvent, eventID).Scan(&ownerID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return service.ErrEventNotFound
+				return domain.ErrEventNotFound
 			}
 			return fmt.Errorf("lock event for update: %w", err)
 		}
 		if !strings.EqualFold(ownerID, authorID) {
-			return service.ErrForbidden
+			return domain.ErrForbidden
 		}
-		tag, err := tx.Exec(ctx, updateEvent, eventID, input.Title, input.Description, input.Date)
+		tag, err := tx.Exec(ctx, updateEvent, eventID, changes.Title, changes.Description, changes.Date)
 		if err != nil {
 			return fmt.Errorf("update event: %w", err)
 		}
 		if tag.RowsAffected() == 0 {
-			return service.ValidationError{Field: "date"}
+			return domain.ValidationError{Field: "date"}
 		}
 		result, err = scanEventDetail(tx.QueryRow(ctx, getEvent, authorID, eventID))
 		return err

@@ -3,56 +3,18 @@ package service
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"strings"
 	"time"
+
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
 
-type PublicProfile struct {
-	DisplayName        string
-	AvatarURL          *string
-	UniversityVerified *bool
-}
-
-type MemberProfiles interface {
-	// VisibleProfiles returns only the public projections this viewer may see.
-	VisibleProfiles(ctx context.Context, viewerID string, userIDs []string) (map[string]PublicProfile, error)
-}
-
-type MemberPosition struct {
-	ID       string
-	JoinedAt time.Time
-}
-
-type MemberRecord struct {
-	MemberPosition
-	UserID string
-}
-
-type MemberQuery struct {
-	After MemberPosition
-	Limit int
-}
-
-type Member struct {
-	UserID   string
-	Profile  PublicProfile
-	JoinedAt time.Time
-}
-
-type MemberPage struct {
-	Items      []Member
-	NextCursor *string
-}
-
-var ErrProfilesUnavailable = errors.New("public profile lookup is unavailable")
-
-func (s *EventService) ListEventMembers(ctx context.Context, viewerID, eventID, cursor string, limit int) (MemberPage, error) {
+func (s *Service) ListEventMembers(ctx context.Context, viewerID, eventID, cursor string, limit int) (MemberPage, error) {
 	if err := validateEventIDs(viewerID, eventID); err != nil {
 		return MemberPage{}, err
 	}
 	if limit < 0 || limit > 100 {
-		return MemberPage{}, ErrInvalidQuery
+		return MemberPage{}, domain.ErrInvalidQuery
 	}
 	if limit == 0 {
 		limit = 20
@@ -91,7 +53,7 @@ func (s *EventService) ListEventMembers(ctx context.Context, viewerID, eventID, 
 		if !found {
 			continue
 		}
-		if !validText(profile.DisplayName, 161) {
+		if !domain.ValidDisplayName(profile.DisplayName) {
 			return MemberPage{}, ErrProfilesUnavailable
 		}
 		page.Items = append(page.Items, Member{UserID: record.UserID, Profile: profile, JoinedAt: record.JoinedAt})
@@ -99,37 +61,22 @@ func (s *EventService) ListEventMembers(ctx context.Context, viewerID, eventID, 
 	return page, nil
 }
 
-func decodeMemberCursor(cursor string) (MemberPosition, error) {
-	if cursor == "" {
-		return MemberPosition{}, nil
+func (s *Service) CheckMemberChat(ctx context.Context, actor domain.Actor, eventID, studentID string) error {
+	if err := actor.RequireAdmin(); err != nil {
+		return err
 	}
-	if len(cursor) > 128 {
-		return MemberPosition{}, ErrInvalidQuery
+	if !domain.ValidID(eventID) || !domain.ValidID(studentID) {
+		return domain.ErrInvalidQuery
 	}
-	raw, err := base64.RawURLEncoding.Strict().DecodeString(cursor)
+	state, err := s.events.GetMemberChatState(ctx, eventID, studentID)
 	if err != nil {
-		return MemberPosition{}, ErrInvalidQuery
-	}
-	joined, id, found := strings.Cut(string(raw), "/")
-	at, err := time.Parse(time.RFC3339Nano, joined)
-	if !found || err != nil || at.IsZero() || !uuidPattern.MatchString(id) {
-		return MemberPosition{}, ErrInvalidQuery
-	}
-	return MemberPosition{ID: id, JoinedAt: at}, nil
-}
-
-func (s *EventService) CheckMemberChat(ctx context.Context, actor Actor, eventID, studentID string) error {
-	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(eventID) || !uuidPattern.MatchString(studentID) {
-		return ErrInvalidQuery
+	if !strings.EqualFold(actor.ID, state.OwnerID) {
+		return domain.ErrForbidden
 	}
-	if err := s.events.CheckMemberChat(ctx, actor.ID, eventID, studentID); err != nil {
-		return err
-	}
-	if strings.EqualFold(actor.ID, studentID) {
-		return ErrEventNotFound
+	if !state.Joined || strings.EqualFold(actor.ID, studentID) {
+		return domain.ErrEventNotFound
 	}
 	return nil
 }
