@@ -19,8 +19,35 @@ service ProfileService {
   rpc RemoveAvatar(RemoveAvatarRequest) returns (RemoveAvatarResponse);
   rpc UploadResume(UploadResumeRequest) returns (UploadResumeResponse);
   rpc RemoveResume(RemoveResumeRequest) returns (RemoveResumeResponse);
+  rpc GenerateAvatarUploadURL(MediaUploadURLRequest) returns (MediaUploadURLResponse);
+  rpc GenerateAvatarDownloadURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
+  rpc GenerateAvatarDeleteURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
+  rpc GenerateResumeUploadURL(MediaUploadURLRequest) returns (MediaUploadURLResponse);
+  rpc GenerateResumeDownloadURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
+  rpc GenerateResumeDeleteURL(MediaObjectURLRequest) returns (MediaObjectURLResponse);
   rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
   rpc CreateCatalogTerm(CreateCatalogTermRequest) returns (CreateCatalogTermResponse);
+}
+
+message MediaUploadURLRequest {
+  string user_id = 1;
+  int64 file_size = 2;
+  // The trusted gateway supplies the limit in bytes.
+  int64 max_size = 3;
+}
+
+message MediaUploadURLResponse {
+  string object_key = 1;
+  string upload_url = 2;
+}
+
+message MediaObjectURLRequest {
+  string user_id = 1;
+  string object_key = 2;
+}
+
+message MediaObjectURLResponse {
+  string url = 1;
 }
 
 message GetOwnProfileRequest {
@@ -72,12 +99,12 @@ message UpdatePrivacyResponse {
 
 message UploadAvatarRequest {
   string user_id = 1;
-  // A prepared link to the avatar.
-  string avatar_url = 2;
+  // Object key returned by GenerateAvatarUploadURL.
+  string object_key = 2;
 }
 
 message UploadAvatarResponse {
-  string avatar_url = 1;
+  string object_key = 1;
 }
 
 message RemoveAvatarRequest {
@@ -88,12 +115,12 @@ message RemoveAvatarResponse {}
 
 message UploadResumeRequest {
   string user_id = 1;
-  // A prepared link to the resume.
-  string resume_url = 2;
+  // Object key returned by GenerateResumeUploadURL.
+  string object_key = 2;
 }
 
 message UploadResumeResponse {
-  string resume_url = 1;
+  string object_key = 1;
 }
 
 message RemoveResumeRequest {
@@ -153,6 +180,7 @@ message OwnProfile {
   string state = 12;
   Privacy privacy = 13;
   repeated string university_managed_fields = 14;
+  optional string resume_url = 15;
 }
 
 message PublicProfile {
@@ -166,6 +194,7 @@ message PublicProfile {
   optional string bio = 8;
   repeated CatalogTerm tags = 9;
   repeated CatalogTerm goals = 10;
+  optional string resume_url = 11;
 }
 
 message ProfileChanges {

@@ -67,19 +67,19 @@ func (r profileReaderStub) SetResumeLink(_ context.Context, userID string, link 
 
 func TestAvatarLink(t *testing.T) {
 	const userID = "00000000-0000-0000-0000-000000000001"
-	const avatarURL = "/media/avatars/example.webp"
+	const avatarKey = "avatars/user-" + userID + "/example.webp"
 	ctx := context.Background()
 	var savedLink *string
-	svc := NewService(profileReaderStub{setAvatarLink: func(id string, link *string) error {
+	svc := NewServiceWithStorage(profileReaderStub{setAvatarLink: func(id string, link *string) error {
 		if id != userID {
 			t.Fatalf("SetAvatarLink() received user ID %q, want %q", id, userID)
 		}
 		savedLink = link
 		return nil
-	}})
+	}}, mediaStorageStub{exists: true})
 
-	got, err := svc.UploadAvatar(ctx, userID, avatarURL)
-	if err != nil || got != avatarURL || savedLink == nil || *savedLink != avatarURL {
+	got, err := svc.UploadAvatar(ctx, userID, avatarKey)
+	if err != nil || got != avatarKey || savedLink == nil || *savedLink != avatarKey {
 		t.Fatalf("UploadAvatar() = %q, %v, stored link = %v", got, err, savedLink)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); err != nil || savedLink != nil {
@@ -91,14 +91,14 @@ func TestAvatarLinkErrors(t *testing.T) {
 	ctx := context.Background()
 	const userID = "00000000-0000-0000-0000-000000000001"
 	svc := NewService(profileReaderStub{})
-	if got, err := svc.UploadAvatar(ctx, userID, "  "); got != "" || !errors.Is(err, profileerrors.ErrInvalidAvatarLink) {
+	if got, err := svc.UploadAvatar(ctx, userID, "  "); got != "" || !errors.Is(err, profileerrors.ErrInvalidMediaObjectKey) {
 		t.Fatalf("UploadAvatar() with a blank link = %q, %v", got, err)
 	}
 
-	svc = NewService(profileReaderStub{setAvatarLink: func(string, *string) error {
+	svc = NewServiceWithStorage(profileReaderStub{setAvatarLink: func(string, *string) error {
 		return profileerrors.ErrProfileNotFound
-	}})
-	if got, err := svc.UploadAvatar(ctx, userID, "/media/avatars/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+	}}, mediaStorageStub{exists: true})
+	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-" + userID + "/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
 		t.Fatalf("UploadAvatar() for a missing profile = %q, %v", got, err)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {
@@ -109,31 +109,31 @@ func TestAvatarLinkErrors(t *testing.T) {
 func TestResumeLink(t *testing.T) {
 	ctx := context.Background()
 	const userID = "00000000-0000-0000-0000-000000000001"
-	const resumeURL = "/media/resumes/example.pdf"
+	const resumeKey = "resumes/user-" + userID + "/example.pdf"
 	var savedLink *string
-	svc := NewService(profileReaderStub{setResumeLink: func(id string, link *string) error {
+	svc := NewServiceWithStorage(profileReaderStub{setResumeLink: func(id string, link *string) error {
 		if id != userID {
 			t.Fatalf("SetResumeLink() received user ID %q, want %q", id, userID)
 		}
 		savedLink = link
 		return nil
-	}})
+	}}, mediaStorageStub{exists: true})
 
-	got, err := svc.UploadResume(ctx, userID, resumeURL)
-	if err != nil || got != resumeURL || savedLink == nil || *savedLink != resumeURL {
+	got, err := svc.UploadResume(ctx, userID, resumeKey)
+	if err != nil || got != resumeKey || savedLink == nil || *savedLink != resumeKey {
 		t.Fatalf("UploadResume() = %q, %v, stored link = %v", got, err, savedLink)
 	}
-	if got, err := svc.UploadResume(ctx, userID, "  "); got != "" || !errors.Is(err, profileerrors.ErrInvalidResumeLink) || savedLink == nil || *savedLink != resumeURL {
+	if got, err := svc.UploadResume(ctx, userID, "  "); got != "" || !errors.Is(err, profileerrors.ErrInvalidMediaObjectKey) || savedLink == nil || *savedLink != resumeKey {
 		t.Fatalf("UploadResume() with a blank link = %q, %v, stored link = %v", got, err, savedLink)
 	}
 	if err := svc.RemoveResume(ctx, userID); err != nil || savedLink != nil {
 		t.Fatalf("RemoveResume() = %v, stored link = %v", err, savedLink)
 	}
 
-	svc = NewService(profileReaderStub{setResumeLink: func(string, *string) error {
+	svc = NewServiceWithStorage(profileReaderStub{setResumeLink: func(string, *string) error {
 		return profileerrors.ErrProfileNotFound
-	}})
-	if got, err := svc.UploadResume(ctx, userID, resumeURL); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+	}}, mediaStorageStub{exists: true})
+	if got, err := svc.UploadResume(ctx, userID, resumeKey); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
 		t.Fatalf("UploadResume() for a missing profile = %q, %v", got, err)
 	}
 	if err := svc.RemoveResume(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/lasagna67/mirea-match/backend/pkg/minio"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/repo"
@@ -20,9 +21,15 @@ type Service interface {
 	ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (result dto.OwnProfile, created bool, err error)
 	UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
-	UploadAvatar(ctx context.Context, userID string, avatarURL string) (string, error)
+	GenerateAvatarUploadURL(ctx context.Context, userID string, fileSize, maxSize int64) (objectKey, uploadURL string, err error)
+	GenerateAvatarDownloadURL(ctx context.Context, userID, objectKey string) (string, error)
+	GenerateAvatarDeleteURL(ctx context.Context, userID, objectKey string) (string, error)
+	UploadAvatar(ctx context.Context, userID string, objectKey string) (string, error)
 	RemoveAvatar(ctx context.Context, userID string) error
-	UploadResume(ctx context.Context, userID string, resumeURL string) (string, error)
+	GenerateResumeUploadURL(ctx context.Context, userID string, fileSize, maxSize int64) (objectKey, uploadURL string, err error)
+	GenerateResumeDownloadURL(ctx context.Context, userID, objectKey string) (string, error)
+	GenerateResumeDeleteURL(ctx context.Context, userID, objectKey string) (string, error)
+	UploadResume(ctx context.Context, userID string, objectKey string) (string, error)
 	RemoveResume(ctx context.Context, userID string) error
 	ListCatalog(ctx context.Context, userID string, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
 	CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
@@ -33,6 +40,7 @@ type MatchCheck func(ctx context.Context, viewerID, profileUserID string) (bool,
 type ProfileService struct {
 	repository     repo.Repository
 	hasActiveMatch MatchCheck
+	minio          minio.Storage
 }
 
 var _ Service = (*ProfileService)(nil)
@@ -43,6 +51,10 @@ func NewService(repository repo.Repository) *ProfileService {
 
 func NewServiceWithMatchChecker(repository repo.Repository, hasActiveMatch MatchCheck) *ProfileService {
 	return &ProfileService{repository: repository, hasActiveMatch: hasActiveMatch}
+}
+
+func NewServiceWithStorage(repository repo.Repository, storage minio.Storage) *ProfileService {
+	return &ProfileService{repository: repository, minio: storage}
 }
 
 func (s *ProfileService) GetOwnProfile(ctx context.Context, userID string) (dto.OwnProfile, error) {
@@ -60,7 +72,7 @@ func (s *ProfileService) GetOwnProfile(ctx context.Context, userID string) (dto.
 	if err != nil {
 		return dto.OwnProfile{}, err
 	}
-	return ownProfile(profile), nil
+	return s.ownProfileWithMedia(ctx, profile)
 }
 
 func (s *ProfileService) ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, bool, error) {
@@ -68,7 +80,8 @@ func (s *ProfileService) ReplaceOwnProfile(ctx context.Context, userID string, c
 	if err != nil {
 		return dto.OwnProfile{}, false, err
 	}
-	return ownProfile(profile), created, nil
+	result, err := s.ownProfileWithMedia(ctx, profile)
+	return result, created, err
 }
 
 func (s *ProfileService) UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error) {
@@ -76,7 +89,7 @@ func (s *ProfileService) UpdateOwnProfile(ctx context.Context, userID string, ch
 	if err != nil {
 		return dto.OwnProfile{}, err
 	}
-	return ownProfile(profile), nil
+	return s.ownProfileWithMedia(ctx, profile)
 }
 
 func (s *ProfileService) UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error) {
@@ -89,30 +102,16 @@ func (s *ProfileService) UpdatePrivacy(ctx context.Context, userID string, chang
 	return s.repository.UpdatePrivacy(ctx, userID, changes)
 }
 
-func (s *ProfileService) UploadAvatar(ctx context.Context, userID string, avatarURL string) (string, error) {
-	avatarURL = strings.TrimSpace(avatarURL)
-	if avatarURL == "" {
-		return "", profileerrors.ErrInvalidAvatarLink
-	}
-	if err := s.repository.SetAvatarLink(ctx, userID, &avatarURL); err != nil {
-		return "", err
-	}
-	return avatarURL, nil
+func (s *ProfileService) UploadAvatar(ctx context.Context, userID string, objectKey string) (string, error) {
+	return s.confirmMediaUpload(ctx, avatarDirectory, userID, objectKey, s.repository.SetAvatarLink)
 }
 
 func (s *ProfileService) RemoveAvatar(ctx context.Context, userID string) error {
 	return s.repository.SetAvatarLink(ctx, userID, nil)
 }
 
-func (s *ProfileService) UploadResume(ctx context.Context, userID string, resumeURL string) (string, error) {
-	resumeURL = strings.TrimSpace(resumeURL)
-	if resumeURL == "" {
-		return "", profileerrors.ErrInvalidResumeLink
-	}
-	if err := s.repository.SetResumeLink(ctx, userID, &resumeURL); err != nil {
-		return "", err
-	}
-	return resumeURL, nil
+func (s *ProfileService) UploadResume(ctx context.Context, userID string, objectKey string) (string, error) {
+	return s.confirmMediaUpload(ctx, resumeDirectory, userID, objectKey, s.repository.SetResumeLink)
 }
 
 func (s *ProfileService) RemoveResume(ctx context.Context, userID string) error {
@@ -220,11 +219,20 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	if err != nil {
 		return dto.PublicProfile{}, err
 	}
+	avatarURL, err := s.avatarURL(ctx, profile.UserID, profile.AvatarLink)
+	if err != nil {
+		return dto.PublicProfile{}, err
+	}
+	resumeURL, err := s.resumeURL(ctx, profile.UserID, profile.ResumeLink)
+	if err != nil {
+		return dto.PublicProfile{}, err
+	}
 
 	result := dto.PublicProfile{
 		UserID:      profile.UserID,
 		DisplayName: displayName,
-		AvatarURL:   profile.AvatarLink,
+		AvatarURL:   avatarURL,
+		ResumeURL:   resumeURL,
 		Bio:         profile.Description,
 		Tags:        tags,
 		Goals:       goals,

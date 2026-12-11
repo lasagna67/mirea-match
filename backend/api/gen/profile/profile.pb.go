@@ -72,6 +72,215 @@ func (CatalogKind) EnumDescriptor() ([]byte, []int) {
 	return file_profile_proto_rawDescGZIP(), []int{0}
 }
 
+type MediaUploadURLRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	UserId   string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	FileSize int64                  `protobuf:"varint,2,opt,name=file_size,json=fileSize,proto3" json:"file_size,omitempty"`
+	// The trusted gateway supplies the limit in bytes.
+	MaxSize       int64 `protobuf:"varint,3,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaUploadURLRequest) Reset() {
+	*x = MediaUploadURLRequest{}
+	mi := &file_profile_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaUploadURLRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaUploadURLRequest) ProtoMessage() {}
+
+func (x *MediaUploadURLRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_profile_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaUploadURLRequest.ProtoReflect.Descriptor instead.
+func (*MediaUploadURLRequest) Descriptor() ([]byte, []int) {
+	return file_profile_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *MediaUploadURLRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *MediaUploadURLRequest) GetFileSize() int64 {
+	if x != nil {
+		return x.FileSize
+	}
+	return 0
+}
+
+func (x *MediaUploadURLRequest) GetMaxSize() int64 {
+	if x != nil {
+		return x.MaxSize
+	}
+	return 0
+}
+
+type MediaUploadURLResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ObjectKey     string                 `protobuf:"bytes,1,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
+	UploadUrl     string                 `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaUploadURLResponse) Reset() {
+	*x = MediaUploadURLResponse{}
+	mi := &file_profile_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaUploadURLResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaUploadURLResponse) ProtoMessage() {}
+
+func (x *MediaUploadURLResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_profile_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaUploadURLResponse.ProtoReflect.Descriptor instead.
+func (*MediaUploadURLResponse) Descriptor() ([]byte, []int) {
+	return file_profile_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *MediaUploadURLResponse) GetObjectKey() string {
+	if x != nil {
+		return x.ObjectKey
+	}
+	return ""
+}
+
+func (x *MediaUploadURLResponse) GetUploadUrl() string {
+	if x != nil {
+		return x.UploadUrl
+	}
+	return ""
+}
+
+type MediaObjectURLRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ObjectKey     string                 `protobuf:"bytes,2,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaObjectURLRequest) Reset() {
+	*x = MediaObjectURLRequest{}
+	mi := &file_profile_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaObjectURLRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaObjectURLRequest) ProtoMessage() {}
+
+func (x *MediaObjectURLRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_profile_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaObjectURLRequest.ProtoReflect.Descriptor instead.
+func (*MediaObjectURLRequest) Descriptor() ([]byte, []int) {
+	return file_profile_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *MediaObjectURLRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *MediaObjectURLRequest) GetObjectKey() string {
+	if x != nil {
+		return x.ObjectKey
+	}
+	return ""
+}
+
+type MediaObjectURLResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaObjectURLResponse) Reset() {
+	*x = MediaObjectURLResponse{}
+	mi := &file_profile_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaObjectURLResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaObjectURLResponse) ProtoMessage() {}
+
+func (x *MediaObjectURLResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_profile_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaObjectURLResponse.ProtoReflect.Descriptor instead.
+func (*MediaObjectURLResponse) Descriptor() ([]byte, []int) {
+	return file_profile_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MediaObjectURLResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 type GetOwnProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -81,7 +290,7 @@ type GetOwnProfileRequest struct {
 
 func (x *GetOwnProfileRequest) Reset() {
 	*x = GetOwnProfileRequest{}
-	mi := &file_profile_proto_msgTypes[0]
+	mi := &file_profile_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -93,7 +302,7 @@ func (x *GetOwnProfileRequest) String() string {
 func (*GetOwnProfileRequest) ProtoMessage() {}
 
 func (x *GetOwnProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[0]
+	mi := &file_profile_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -106,7 +315,7 @@ func (x *GetOwnProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOwnProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetOwnProfileRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{0}
+	return file_profile_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetOwnProfileRequest) GetUserId() string {
@@ -125,7 +334,7 @@ type GetOwnProfileResponse struct {
 
 func (x *GetOwnProfileResponse) Reset() {
 	*x = GetOwnProfileResponse{}
-	mi := &file_profile_proto_msgTypes[1]
+	mi := &file_profile_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -137,7 +346,7 @@ func (x *GetOwnProfileResponse) String() string {
 func (*GetOwnProfileResponse) ProtoMessage() {}
 
 func (x *GetOwnProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[1]
+	mi := &file_profile_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -150,7 +359,7 @@ func (x *GetOwnProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOwnProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetOwnProfileResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{1}
+	return file_profile_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetOwnProfileResponse) GetProfile() *OwnProfile {
@@ -170,7 +379,7 @@ type GetPublicProfileRequest struct {
 
 func (x *GetPublicProfileRequest) Reset() {
 	*x = GetPublicProfileRequest{}
-	mi := &file_profile_proto_msgTypes[2]
+	mi := &file_profile_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -182,7 +391,7 @@ func (x *GetPublicProfileRequest) String() string {
 func (*GetPublicProfileRequest) ProtoMessage() {}
 
 func (x *GetPublicProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[2]
+	mi := &file_profile_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -195,7 +404,7 @@ func (x *GetPublicProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicProfileRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{2}
+	return file_profile_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetPublicProfileRequest) GetViewerId() string {
@@ -221,7 +430,7 @@ type GetPublicProfileResponse struct {
 
 func (x *GetPublicProfileResponse) Reset() {
 	*x = GetPublicProfileResponse{}
-	mi := &file_profile_proto_msgTypes[3]
+	mi := &file_profile_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -233,7 +442,7 @@ func (x *GetPublicProfileResponse) String() string {
 func (*GetPublicProfileResponse) ProtoMessage() {}
 
 func (x *GetPublicProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[3]
+	mi := &file_profile_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -246,7 +455,7 @@ func (x *GetPublicProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetPublicProfileResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{3}
+	return file_profile_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetPublicProfileResponse) GetProfile() *PublicProfile {
@@ -267,7 +476,7 @@ type ReplaceOwnProfileRequest struct {
 
 func (x *ReplaceOwnProfileRequest) Reset() {
 	*x = ReplaceOwnProfileRequest{}
-	mi := &file_profile_proto_msgTypes[4]
+	mi := &file_profile_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +488,7 @@ func (x *ReplaceOwnProfileRequest) String() string {
 func (*ReplaceOwnProfileRequest) ProtoMessage() {}
 
 func (x *ReplaceOwnProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[4]
+	mi := &file_profile_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +501,7 @@ func (x *ReplaceOwnProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplaceOwnProfileRequest.ProtoReflect.Descriptor instead.
 func (*ReplaceOwnProfileRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{4}
+	return file_profile_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReplaceOwnProfileRequest) GetUserId() string {
@@ -319,7 +528,7 @@ type ReplaceOwnProfileResponse struct {
 
 func (x *ReplaceOwnProfileResponse) Reset() {
 	*x = ReplaceOwnProfileResponse{}
-	mi := &file_profile_proto_msgTypes[5]
+	mi := &file_profile_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -331,7 +540,7 @@ func (x *ReplaceOwnProfileResponse) String() string {
 func (*ReplaceOwnProfileResponse) ProtoMessage() {}
 
 func (x *ReplaceOwnProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[5]
+	mi := &file_profile_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -344,7 +553,7 @@ func (x *ReplaceOwnProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplaceOwnProfileResponse.ProtoReflect.Descriptor instead.
 func (*ReplaceOwnProfileResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{5}
+	return file_profile_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReplaceOwnProfileResponse) GetProfile() *OwnProfile {
@@ -372,7 +581,7 @@ type UpdateOwnProfileRequest struct {
 
 func (x *UpdateOwnProfileRequest) Reset() {
 	*x = UpdateOwnProfileRequest{}
-	mi := &file_profile_proto_msgTypes[6]
+	mi := &file_profile_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -384,7 +593,7 @@ func (x *UpdateOwnProfileRequest) String() string {
 func (*UpdateOwnProfileRequest) ProtoMessage() {}
 
 func (x *UpdateOwnProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[6]
+	mi := &file_profile_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -397,7 +606,7 @@ func (x *UpdateOwnProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOwnProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateOwnProfileRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{6}
+	return file_profile_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateOwnProfileRequest) GetUserId() string {
@@ -423,7 +632,7 @@ type UpdateOwnProfileResponse struct {
 
 func (x *UpdateOwnProfileResponse) Reset() {
 	*x = UpdateOwnProfileResponse{}
-	mi := &file_profile_proto_msgTypes[7]
+	mi := &file_profile_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -435,7 +644,7 @@ func (x *UpdateOwnProfileResponse) String() string {
 func (*UpdateOwnProfileResponse) ProtoMessage() {}
 
 func (x *UpdateOwnProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[7]
+	mi := &file_profile_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -448,7 +657,7 @@ func (x *UpdateOwnProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOwnProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpdateOwnProfileResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{7}
+	return file_profile_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateOwnProfileResponse) GetProfile() *OwnProfile {
@@ -468,7 +677,7 @@ type UpdatePrivacyRequest struct {
 
 func (x *UpdatePrivacyRequest) Reset() {
 	*x = UpdatePrivacyRequest{}
-	mi := &file_profile_proto_msgTypes[8]
+	mi := &file_profile_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +689,7 @@ func (x *UpdatePrivacyRequest) String() string {
 func (*UpdatePrivacyRequest) ProtoMessage() {}
 
 func (x *UpdatePrivacyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[8]
+	mi := &file_profile_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +702,7 @@ func (x *UpdatePrivacyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePrivacyRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePrivacyRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{8}
+	return file_profile_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdatePrivacyRequest) GetUserId() string {
@@ -519,7 +728,7 @@ type UpdatePrivacyResponse struct {
 
 func (x *UpdatePrivacyResponse) Reset() {
 	*x = UpdatePrivacyResponse{}
-	mi := &file_profile_proto_msgTypes[9]
+	mi := &file_profile_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +740,7 @@ func (x *UpdatePrivacyResponse) String() string {
 func (*UpdatePrivacyResponse) ProtoMessage() {}
 
 func (x *UpdatePrivacyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[9]
+	mi := &file_profile_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +753,7 @@ func (x *UpdatePrivacyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePrivacyResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePrivacyResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{9}
+	return file_profile_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdatePrivacyResponse) GetPrivacy() *Privacy {
@@ -557,15 +766,15 @@ func (x *UpdatePrivacyResponse) GetPrivacy() *Privacy {
 type UploadAvatarRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// A prepared link to the avatar.
-	AvatarUrl     string `protobuf:"bytes,2,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	// Object key returned by GenerateAvatarUploadURL.
+	ObjectKey     string `protobuf:"bytes,2,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UploadAvatarRequest) Reset() {
 	*x = UploadAvatarRequest{}
-	mi := &file_profile_proto_msgTypes[10]
+	mi := &file_profile_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +786,7 @@ func (x *UploadAvatarRequest) String() string {
 func (*UploadAvatarRequest) ProtoMessage() {}
 
 func (x *UploadAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[10]
+	mi := &file_profile_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +799,7 @@ func (x *UploadAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadAvatarRequest.ProtoReflect.Descriptor instead.
 func (*UploadAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{10}
+	return file_profile_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UploadAvatarRequest) GetUserId() string {
@@ -600,23 +809,23 @@ func (x *UploadAvatarRequest) GetUserId() string {
 	return ""
 }
 
-func (x *UploadAvatarRequest) GetAvatarUrl() string {
+func (x *UploadAvatarRequest) GetObjectKey() string {
 	if x != nil {
-		return x.AvatarUrl
+		return x.ObjectKey
 	}
 	return ""
 }
 
 type UploadAvatarResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	AvatarUrl     string                 `protobuf:"bytes,1,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	ObjectKey     string                 `protobuf:"bytes,1,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UploadAvatarResponse) Reset() {
 	*x = UploadAvatarResponse{}
-	mi := &file_profile_proto_msgTypes[11]
+	mi := &file_profile_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -628,7 +837,7 @@ func (x *UploadAvatarResponse) String() string {
 func (*UploadAvatarResponse) ProtoMessage() {}
 
 func (x *UploadAvatarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[11]
+	mi := &file_profile_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -641,12 +850,12 @@ func (x *UploadAvatarResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadAvatarResponse.ProtoReflect.Descriptor instead.
 func (*UploadAvatarResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{11}
+	return file_profile_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *UploadAvatarResponse) GetAvatarUrl() string {
+func (x *UploadAvatarResponse) GetObjectKey() string {
 	if x != nil {
-		return x.AvatarUrl
+		return x.ObjectKey
 	}
 	return ""
 }
@@ -660,7 +869,7 @@ type RemoveAvatarRequest struct {
 
 func (x *RemoveAvatarRequest) Reset() {
 	*x = RemoveAvatarRequest{}
-	mi := &file_profile_proto_msgTypes[12]
+	mi := &file_profile_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -672,7 +881,7 @@ func (x *RemoveAvatarRequest) String() string {
 func (*RemoveAvatarRequest) ProtoMessage() {}
 
 func (x *RemoveAvatarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[12]
+	mi := &file_profile_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -685,7 +894,7 @@ func (x *RemoveAvatarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAvatarRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAvatarRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{12}
+	return file_profile_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RemoveAvatarRequest) GetUserId() string {
@@ -703,7 +912,7 @@ type RemoveAvatarResponse struct {
 
 func (x *RemoveAvatarResponse) Reset() {
 	*x = RemoveAvatarResponse{}
-	mi := &file_profile_proto_msgTypes[13]
+	mi := &file_profile_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -715,7 +924,7 @@ func (x *RemoveAvatarResponse) String() string {
 func (*RemoveAvatarResponse) ProtoMessage() {}
 
 func (x *RemoveAvatarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[13]
+	mi := &file_profile_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -728,21 +937,21 @@ func (x *RemoveAvatarResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAvatarResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAvatarResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{13}
+	return file_profile_proto_rawDescGZIP(), []int{17}
 }
 
 type UploadResumeRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// A prepared link to the resume.
-	ResumeUrl     string `protobuf:"bytes,2,opt,name=resume_url,json=resumeUrl,proto3" json:"resume_url,omitempty"`
+	// Object key returned by GenerateResumeUploadURL.
+	ObjectKey     string `protobuf:"bytes,2,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UploadResumeRequest) Reset() {
 	*x = UploadResumeRequest{}
-	mi := &file_profile_proto_msgTypes[14]
+	mi := &file_profile_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -754,7 +963,7 @@ func (x *UploadResumeRequest) String() string {
 func (*UploadResumeRequest) ProtoMessage() {}
 
 func (x *UploadResumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[14]
+	mi := &file_profile_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -767,7 +976,7 @@ func (x *UploadResumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadResumeRequest.ProtoReflect.Descriptor instead.
 func (*UploadResumeRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{14}
+	return file_profile_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UploadResumeRequest) GetUserId() string {
@@ -777,23 +986,23 @@ func (x *UploadResumeRequest) GetUserId() string {
 	return ""
 }
 
-func (x *UploadResumeRequest) GetResumeUrl() string {
+func (x *UploadResumeRequest) GetObjectKey() string {
 	if x != nil {
-		return x.ResumeUrl
+		return x.ObjectKey
 	}
 	return ""
 }
 
 type UploadResumeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ResumeUrl     string                 `protobuf:"bytes,1,opt,name=resume_url,json=resumeUrl,proto3" json:"resume_url,omitempty"`
+	ObjectKey     string                 `protobuf:"bytes,1,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UploadResumeResponse) Reset() {
 	*x = UploadResumeResponse{}
-	mi := &file_profile_proto_msgTypes[15]
+	mi := &file_profile_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +1014,7 @@ func (x *UploadResumeResponse) String() string {
 func (*UploadResumeResponse) ProtoMessage() {}
 
 func (x *UploadResumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[15]
+	mi := &file_profile_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,12 +1027,12 @@ func (x *UploadResumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadResumeResponse.ProtoReflect.Descriptor instead.
 func (*UploadResumeResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{15}
+	return file_profile_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *UploadResumeResponse) GetResumeUrl() string {
+func (x *UploadResumeResponse) GetObjectKey() string {
 	if x != nil {
-		return x.ResumeUrl
+		return x.ObjectKey
 	}
 	return ""
 }
@@ -837,7 +1046,7 @@ type RemoveResumeRequest struct {
 
 func (x *RemoveResumeRequest) Reset() {
 	*x = RemoveResumeRequest{}
-	mi := &file_profile_proto_msgTypes[16]
+	mi := &file_profile_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +1058,7 @@ func (x *RemoveResumeRequest) String() string {
 func (*RemoveResumeRequest) ProtoMessage() {}
 
 func (x *RemoveResumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[16]
+	mi := &file_profile_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +1071,7 @@ func (x *RemoveResumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveResumeRequest.ProtoReflect.Descriptor instead.
 func (*RemoveResumeRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{16}
+	return file_profile_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RemoveResumeRequest) GetUserId() string {
@@ -880,7 +1089,7 @@ type RemoveResumeResponse struct {
 
 func (x *RemoveResumeResponse) Reset() {
 	*x = RemoveResumeResponse{}
-	mi := &file_profile_proto_msgTypes[17]
+	mi := &file_profile_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -892,7 +1101,7 @@ func (x *RemoveResumeResponse) String() string {
 func (*RemoveResumeResponse) ProtoMessage() {}
 
 func (x *RemoveResumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[17]
+	mi := &file_profile_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -905,7 +1114,7 @@ func (x *RemoveResumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveResumeResponse.ProtoReflect.Descriptor instead.
 func (*RemoveResumeResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{17}
+	return file_profile_proto_rawDescGZIP(), []int{21}
 }
 
 type ListCatalogRequest struct {
@@ -923,7 +1132,7 @@ type ListCatalogRequest struct {
 
 func (x *ListCatalogRequest) Reset() {
 	*x = ListCatalogRequest{}
-	mi := &file_profile_proto_msgTypes[18]
+	mi := &file_profile_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1144,7 @@ func (x *ListCatalogRequest) String() string {
 func (*ListCatalogRequest) ProtoMessage() {}
 
 func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[18]
+	mi := &file_profile_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1157,7 @@ func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogRequest.ProtoReflect.Descriptor instead.
 func (*ListCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{18}
+	return file_profile_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListCatalogRequest) GetUserId() string {
@@ -1003,7 +1212,7 @@ type ListCatalogResponse struct {
 
 func (x *ListCatalogResponse) Reset() {
 	*x = ListCatalogResponse{}
-	mi := &file_profile_proto_msgTypes[19]
+	mi := &file_profile_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1015,7 +1224,7 @@ func (x *ListCatalogResponse) String() string {
 func (*ListCatalogResponse) ProtoMessage() {}
 
 func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[19]
+	mi := &file_profile_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1028,7 +1237,7 @@ func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogResponse.ProtoReflect.Descriptor instead.
 func (*ListCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{19}
+	return file_profile_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListCatalogResponse) GetItems() []*CatalogTerm {
@@ -1059,7 +1268,7 @@ type CreateCatalogTermRequest struct {
 
 func (x *CreateCatalogTermRequest) Reset() {
 	*x = CreateCatalogTermRequest{}
-	mi := &file_profile_proto_msgTypes[20]
+	mi := &file_profile_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1071,7 +1280,7 @@ func (x *CreateCatalogTermRequest) String() string {
 func (*CreateCatalogTermRequest) ProtoMessage() {}
 
 func (x *CreateCatalogTermRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[20]
+	mi := &file_profile_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1084,7 +1293,7 @@ func (x *CreateCatalogTermRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCatalogTermRequest.ProtoReflect.Descriptor instead.
 func (*CreateCatalogTermRequest) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{20}
+	return file_profile_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateCatalogTermRequest) GetUserId() string {
@@ -1132,7 +1341,7 @@ type CreateCatalogTermResponse struct {
 
 func (x *CreateCatalogTermResponse) Reset() {
 	*x = CreateCatalogTermResponse{}
-	mi := &file_profile_proto_msgTypes[21]
+	mi := &file_profile_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1353,7 @@ func (x *CreateCatalogTermResponse) String() string {
 func (*CreateCatalogTermResponse) ProtoMessage() {}
 
 func (x *CreateCatalogTermResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[21]
+	mi := &file_profile_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1366,7 @@ func (x *CreateCatalogTermResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCatalogTermResponse.ProtoReflect.Descriptor instead.
 func (*CreateCatalogTermResponse) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{21}
+	return file_profile_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateCatalogTermResponse) GetTerm() *CatalogTerm {
@@ -1191,13 +1400,14 @@ type OwnProfile struct {
 	State                   string   `protobuf:"bytes,12,opt,name=state,proto3" json:"state,omitempty"`
 	Privacy                 *Privacy `protobuf:"bytes,13,opt,name=privacy,proto3" json:"privacy,omitempty"`
 	UniversityManagedFields []string `protobuf:"bytes,14,rep,name=university_managed_fields,json=universityManagedFields,proto3" json:"university_managed_fields,omitempty"`
+	ResumeUrl               *string  `protobuf:"bytes,15,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
 
 func (x *OwnProfile) Reset() {
 	*x = OwnProfile{}
-	mi := &file_profile_proto_msgTypes[22]
+	mi := &file_profile_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1419,7 @@ func (x *OwnProfile) String() string {
 func (*OwnProfile) ProtoMessage() {}
 
 func (x *OwnProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[22]
+	mi := &file_profile_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1432,7 @@ func (x *OwnProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnProfile.ProtoReflect.Descriptor instead.
 func (*OwnProfile) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{22}
+	return file_profile_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *OwnProfile) GetUserId() string {
@@ -1323,6 +1533,13 @@ func (x *OwnProfile) GetUniversityManagedFields() []string {
 	return nil
 }
 
+func (x *OwnProfile) GetResumeUrl() string {
+	if x != nil && x.ResumeUrl != nil {
+		return *x.ResumeUrl
+	}
+	return ""
+}
+
 type PublicProfile struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	UserId             string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -1335,13 +1552,14 @@ type PublicProfile struct {
 	Bio                *string                `protobuf:"bytes,8,opt,name=bio,proto3,oneof" json:"bio,omitempty"`
 	Tags               []*CatalogTerm         `protobuf:"bytes,9,rep,name=tags,proto3" json:"tags,omitempty"`
 	Goals              []*CatalogTerm         `protobuf:"bytes,10,rep,name=goals,proto3" json:"goals,omitempty"`
+	ResumeUrl          *string                `protobuf:"bytes,11,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PublicProfile) Reset() {
 	*x = PublicProfile{}
-	mi := &file_profile_proto_msgTypes[23]
+	mi := &file_profile_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1353,7 +1571,7 @@ func (x *PublicProfile) String() string {
 func (*PublicProfile) ProtoMessage() {}
 
 func (x *PublicProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[23]
+	mi := &file_profile_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1366,7 +1584,7 @@ func (x *PublicProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicProfile.ProtoReflect.Descriptor instead.
 func (*PublicProfile) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{23}
+	return file_profile_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PublicProfile) GetUserId() string {
@@ -1439,6 +1657,13 @@ func (x *PublicProfile) GetGoals() []*CatalogTerm {
 	return nil
 }
 
+func (x *PublicProfile) GetResumeUrl() string {
+	if x != nil && x.ResumeUrl != nil {
+		return *x.ResumeUrl
+	}
+	return ""
+}
+
 type ProfileChanges struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	FirstName     *string                `protobuf:"bytes,1,opt,name=first_name,json=firstName,proto3,oneof" json:"first_name,omitempty"`
@@ -1457,7 +1682,7 @@ type ProfileChanges struct {
 
 func (x *ProfileChanges) Reset() {
 	*x = ProfileChanges{}
-	mi := &file_profile_proto_msgTypes[24]
+	mi := &file_profile_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1469,7 +1694,7 @@ func (x *ProfileChanges) String() string {
 func (*ProfileChanges) ProtoMessage() {}
 
 func (x *ProfileChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[24]
+	mi := &file_profile_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1482,7 +1707,7 @@ func (x *ProfileChanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileChanges.ProtoReflect.Descriptor instead.
 func (*ProfileChanges) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{24}
+	return file_profile_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ProfileChanges) GetFirstName() string {
@@ -1557,7 +1782,7 @@ type IdList struct {
 
 func (x *IdList) Reset() {
 	*x = IdList{}
-	mi := &file_profile_proto_msgTypes[25]
+	mi := &file_profile_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1794,7 @@ func (x *IdList) String() string {
 func (*IdList) ProtoMessage() {}
 
 func (x *IdList) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[25]
+	mi := &file_profile_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1807,7 @@ func (x *IdList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdList.ProtoReflect.Descriptor instead.
 func (*IdList) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{25}
+	return file_profile_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *IdList) GetIds() []string {
@@ -1604,7 +1829,7 @@ type Privacy struct {
 
 func (x *Privacy) Reset() {
 	*x = Privacy{}
-	mi := &file_profile_proto_msgTypes[26]
+	mi := &file_profile_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1616,7 +1841,7 @@ func (x *Privacy) String() string {
 func (*Privacy) ProtoMessage() {}
 
 func (x *Privacy) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[26]
+	mi := &file_profile_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1629,7 +1854,7 @@ func (x *Privacy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Privacy.ProtoReflect.Descriptor instead.
 func (*Privacy) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{26}
+	return file_profile_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *Privacy) GetDiscoveryEnabled() bool {
@@ -1665,7 +1890,7 @@ type PrivacyChanges struct {
 
 func (x *PrivacyChanges) Reset() {
 	*x = PrivacyChanges{}
-	mi := &file_profile_proto_msgTypes[27]
+	mi := &file_profile_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +1902,7 @@ func (x *PrivacyChanges) String() string {
 func (*PrivacyChanges) ProtoMessage() {}
 
 func (x *PrivacyChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[27]
+	mi := &file_profile_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +1915,7 @@ func (x *PrivacyChanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrivacyChanges.ProtoReflect.Descriptor instead.
 func (*PrivacyChanges) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{27}
+	return file_profile_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PrivacyChanges) GetDiscoveryEnabled() bool {
@@ -1727,7 +1952,7 @@ type CatalogTerm struct {
 
 func (x *CatalogTerm) Reset() {
 	*x = CatalogTerm{}
-	mi := &file_profile_proto_msgTypes[28]
+	mi := &file_profile_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1739,7 +1964,7 @@ func (x *CatalogTerm) String() string {
 func (*CatalogTerm) ProtoMessage() {}
 
 func (x *CatalogTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_proto_msgTypes[28]
+	mi := &file_profile_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1752,7 +1977,7 @@ func (x *CatalogTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogTerm.ProtoReflect.Descriptor instead.
 func (*CatalogTerm) Descriptor() ([]byte, []int) {
-	return file_profile_proto_rawDescGZIP(), []int{28}
+	return file_profile_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CatalogTerm) GetId() string {
@@ -1795,7 +2020,22 @@ var File_profile_proto protoreflect.FileDescriptor
 const file_profile_proto_rawDesc = "" +
 	"\n" +
 	"\rprofile.proto\x12\n" +
-	"profile.v1\"/\n" +
+	"profile.v1\"h\n" +
+	"\x15MediaUploadURLRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
+	"\tfile_size\x18\x02 \x01(\x03R\bfileSize\x12\x19\n" +
+	"\bmax_size\x18\x03 \x01(\x03R\amaxSize\"V\n" +
+	"\x16MediaUploadURLResponse\x12\x1d\n" +
+	"\n" +
+	"object_key\x18\x01 \x01(\tR\tobjectKey\x12\x1d\n" +
+	"\n" +
+	"upload_url\x18\x02 \x01(\tR\tuploadUrl\"O\n" +
+	"\x15MediaObjectURLRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"object_key\x18\x02 \x01(\tR\tobjectKey\"*\n" +
+	"\x16MediaObjectURLResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"/\n" +
 	"\x14GetOwnProfileRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"I\n" +
 	"\x15GetOwnProfileResponse\x120\n" +
@@ -1824,20 +2064,20 @@ const file_profile_proto_rawDesc = "" +
 	"\x13UploadAvatarRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
-	"avatar_url\x18\x02 \x01(\tR\tavatarUrl\"5\n" +
+	"object_key\x18\x02 \x01(\tR\tobjectKey\"5\n" +
 	"\x14UploadAvatarResponse\x12\x1d\n" +
 	"\n" +
-	"avatar_url\x18\x01 \x01(\tR\tavatarUrl\".\n" +
+	"object_key\x18\x01 \x01(\tR\tobjectKey\".\n" +
 	"\x13RemoveAvatarRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x16\n" +
 	"\x14RemoveAvatarResponse\"M\n" +
 	"\x13UploadResumeRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
-	"resume_url\x18\x02 \x01(\tR\tresumeUrl\"5\n" +
+	"object_key\x18\x02 \x01(\tR\tobjectKey\"5\n" +
 	"\x14UploadResumeResponse\x12\x1d\n" +
 	"\n" +
-	"resume_url\x18\x01 \x01(\tR\tresumeUrl\".\n" +
+	"object_key\x18\x01 \x01(\tR\tobjectKey\".\n" +
 	"\x13RemoveResumeRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x16\n" +
 	"\x14RemoveResumeResponse\"\xcb\x01\n" +
@@ -1863,7 +2103,7 @@ const file_profile_proto_rawDesc = "" +
 	"\t_event_id\"b\n" +
 	"\x19CreateCatalogTermResponse\x12+\n" +
 	"\x04term\x18\x01 \x01(\v2\x17.profile.v1.CatalogTermR\x04term\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated\"\xf7\x03\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"\xaa\x04\n" +
 	"\n" +
 	"OwnProfile\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
@@ -1882,9 +2122,12 @@ const file_profile_proto_rawDesc = "" +
 	"avatar_url\x18\v \x01(\tH\x01R\tavatarUrl\x88\x01\x01\x12\x14\n" +
 	"\x05state\x18\f \x01(\tR\x05state\x12-\n" +
 	"\aprivacy\x18\r \x01(\v2\x13.profile.v1.PrivacyR\aprivacy\x12:\n" +
-	"\x19university_managed_fields\x18\x0e \x03(\tR\x17universityManagedFieldsB\x06\n" +
+	"\x19university_managed_fields\x18\x0e \x03(\tR\x17universityManagedFields\x12\"\n" +
+	"\n" +
+	"resume_url\x18\x0f \x01(\tH\x02R\tresumeUrl\x88\x01\x01B\x06\n" +
 	"\x04_bioB\r\n" +
-	"\v_avatar_url\"\xa4\x03\n" +
+	"\v_avatar_urlB\r\n" +
+	"\v_resume_url\"\xd7\x03\n" +
 	"\rPublicProfile\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\"\n" +
@@ -1897,10 +2140,13 @@ const file_profile_proto_rawDesc = "" +
 	"\x03bio\x18\b \x01(\tH\x02R\x03bio\x88\x01\x01\x12+\n" +
 	"\x04tags\x18\t \x03(\v2\x17.profile.v1.CatalogTermR\x04tags\x12-\n" +
 	"\x05goals\x18\n" +
-	" \x03(\v2\x17.profile.v1.CatalogTermR\x05goalsB\r\n" +
+	" \x03(\v2\x17.profile.v1.CatalogTermR\x05goals\x12\"\n" +
+	"\n" +
+	"resume_url\x18\v \x01(\tH\x03R\tresumeUrl\x88\x01\x01B\r\n" +
 	"\v_avatar_urlB\x16\n" +
 	"\x14_university_verifiedB\x06\n" +
-	"\x04_bio\"\xcc\x03\n" +
+	"\x04_bioB\r\n" +
+	"\v_resume_url\"\xcc\x03\n" +
 	"\x0eProfileChanges\x12\"\n" +
 	"\n" +
 	"first_name\x18\x01 \x01(\tH\x00R\tfirstName\x88\x01\x01\x12 \n" +
@@ -1943,7 +2189,7 @@ const file_profile_proto_rawDesc = "" +
 	"\vCatalogKind\x12\x1c\n" +
 	"\x18CATALOG_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CATALOG_KIND_TAGS\x10\x01\x12\x16\n" +
-	"\x12CATALOG_KIND_GOALS\x10\x022\xda\a\n" +
+	"\x12CATALOG_KIND_GOALS\x10\x022\xaa\f\n" +
 	"\x0eProfileService\x12T\n" +
 	"\rGetOwnProfile\x12 .profile.v1.GetOwnProfileRequest\x1a!.profile.v1.GetOwnProfileResponse\x12]\n" +
 	"\x10GetPublicProfile\x12#.profile.v1.GetPublicProfileRequest\x1a$.profile.v1.GetPublicProfileResponse\x12`\n" +
@@ -1953,7 +2199,13 @@ const file_profile_proto_rawDesc = "" +
 	"\fUploadAvatar\x12\x1f.profile.v1.UploadAvatarRequest\x1a .profile.v1.UploadAvatarResponse\x12Q\n" +
 	"\fRemoveAvatar\x12\x1f.profile.v1.RemoveAvatarRequest\x1a .profile.v1.RemoveAvatarResponse\x12Q\n" +
 	"\fUploadResume\x12\x1f.profile.v1.UploadResumeRequest\x1a .profile.v1.UploadResumeResponse\x12Q\n" +
-	"\fRemoveResume\x12\x1f.profile.v1.RemoveResumeRequest\x1a .profile.v1.RemoveResumeResponse\x12N\n" +
+	"\fRemoveResume\x12\x1f.profile.v1.RemoveResumeRequest\x1a .profile.v1.RemoveResumeResponse\x12`\n" +
+	"\x17GenerateAvatarUploadURL\x12!.profile.v1.MediaUploadURLRequest\x1a\".profile.v1.MediaUploadURLResponse\x12b\n" +
+	"\x19GenerateAvatarDownloadURL\x12!.profile.v1.MediaObjectURLRequest\x1a\".profile.v1.MediaObjectURLResponse\x12`\n" +
+	"\x17GenerateAvatarDeleteURL\x12!.profile.v1.MediaObjectURLRequest\x1a\".profile.v1.MediaObjectURLResponse\x12`\n" +
+	"\x17GenerateResumeUploadURL\x12!.profile.v1.MediaUploadURLRequest\x1a\".profile.v1.MediaUploadURLResponse\x12b\n" +
+	"\x19GenerateResumeDownloadURL\x12!.profile.v1.MediaObjectURLRequest\x1a\".profile.v1.MediaObjectURLResponse\x12`\n" +
+	"\x17GenerateResumeDeleteURL\x12!.profile.v1.MediaObjectURLRequest\x1a\".profile.v1.MediaObjectURLResponse\x12N\n" +
 	"\vListCatalog\x12\x1e.profile.v1.ListCatalogRequest\x1a\x1f.profile.v1.ListCatalogResponse\x12`\n" +
 	"\x11CreateCatalogTerm\x12$.profile.v1.CreateCatalogTermRequest\x1a%.profile.v1.CreateCatalogTermResponseBIZGgithub.com/lasagna67/mirea-match/backend/api/proto/profile/v1;profilev1b\x06proto3"
 
@@ -1970,82 +2222,98 @@ func file_profile_proto_rawDescGZIP() []byte {
 }
 
 var file_profile_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_profile_proto_goTypes = []any{
 	(CatalogKind)(0),                  // 0: profile.v1.CatalogKind
-	(*GetOwnProfileRequest)(nil),      // 1: profile.v1.GetOwnProfileRequest
-	(*GetOwnProfileResponse)(nil),     // 2: profile.v1.GetOwnProfileResponse
-	(*GetPublicProfileRequest)(nil),   // 3: profile.v1.GetPublicProfileRequest
-	(*GetPublicProfileResponse)(nil),  // 4: profile.v1.GetPublicProfileResponse
-	(*ReplaceOwnProfileRequest)(nil),  // 5: profile.v1.ReplaceOwnProfileRequest
-	(*ReplaceOwnProfileResponse)(nil), // 6: profile.v1.ReplaceOwnProfileResponse
-	(*UpdateOwnProfileRequest)(nil),   // 7: profile.v1.UpdateOwnProfileRequest
-	(*UpdateOwnProfileResponse)(nil),  // 8: profile.v1.UpdateOwnProfileResponse
-	(*UpdatePrivacyRequest)(nil),      // 9: profile.v1.UpdatePrivacyRequest
-	(*UpdatePrivacyResponse)(nil),     // 10: profile.v1.UpdatePrivacyResponse
-	(*UploadAvatarRequest)(nil),       // 11: profile.v1.UploadAvatarRequest
-	(*UploadAvatarResponse)(nil),      // 12: profile.v1.UploadAvatarResponse
-	(*RemoveAvatarRequest)(nil),       // 13: profile.v1.RemoveAvatarRequest
-	(*RemoveAvatarResponse)(nil),      // 14: profile.v1.RemoveAvatarResponse
-	(*UploadResumeRequest)(nil),       // 15: profile.v1.UploadResumeRequest
-	(*UploadResumeResponse)(nil),      // 16: profile.v1.UploadResumeResponse
-	(*RemoveResumeRequest)(nil),       // 17: profile.v1.RemoveResumeRequest
-	(*RemoveResumeResponse)(nil),      // 18: profile.v1.RemoveResumeResponse
-	(*ListCatalogRequest)(nil),        // 19: profile.v1.ListCatalogRequest
-	(*ListCatalogResponse)(nil),       // 20: profile.v1.ListCatalogResponse
-	(*CreateCatalogTermRequest)(nil),  // 21: profile.v1.CreateCatalogTermRequest
-	(*CreateCatalogTermResponse)(nil), // 22: profile.v1.CreateCatalogTermResponse
-	(*OwnProfile)(nil),                // 23: profile.v1.OwnProfile
-	(*PublicProfile)(nil),             // 24: profile.v1.PublicProfile
-	(*ProfileChanges)(nil),            // 25: profile.v1.ProfileChanges
-	(*IdList)(nil),                    // 26: profile.v1.IdList
-	(*Privacy)(nil),                   // 27: profile.v1.Privacy
-	(*PrivacyChanges)(nil),            // 28: profile.v1.PrivacyChanges
-	(*CatalogTerm)(nil),               // 29: profile.v1.CatalogTerm
+	(*MediaUploadURLRequest)(nil),     // 1: profile.v1.MediaUploadURLRequest
+	(*MediaUploadURLResponse)(nil),    // 2: profile.v1.MediaUploadURLResponse
+	(*MediaObjectURLRequest)(nil),     // 3: profile.v1.MediaObjectURLRequest
+	(*MediaObjectURLResponse)(nil),    // 4: profile.v1.MediaObjectURLResponse
+	(*GetOwnProfileRequest)(nil),      // 5: profile.v1.GetOwnProfileRequest
+	(*GetOwnProfileResponse)(nil),     // 6: profile.v1.GetOwnProfileResponse
+	(*GetPublicProfileRequest)(nil),   // 7: profile.v1.GetPublicProfileRequest
+	(*GetPublicProfileResponse)(nil),  // 8: profile.v1.GetPublicProfileResponse
+	(*ReplaceOwnProfileRequest)(nil),  // 9: profile.v1.ReplaceOwnProfileRequest
+	(*ReplaceOwnProfileResponse)(nil), // 10: profile.v1.ReplaceOwnProfileResponse
+	(*UpdateOwnProfileRequest)(nil),   // 11: profile.v1.UpdateOwnProfileRequest
+	(*UpdateOwnProfileResponse)(nil),  // 12: profile.v1.UpdateOwnProfileResponse
+	(*UpdatePrivacyRequest)(nil),      // 13: profile.v1.UpdatePrivacyRequest
+	(*UpdatePrivacyResponse)(nil),     // 14: profile.v1.UpdatePrivacyResponse
+	(*UploadAvatarRequest)(nil),       // 15: profile.v1.UploadAvatarRequest
+	(*UploadAvatarResponse)(nil),      // 16: profile.v1.UploadAvatarResponse
+	(*RemoveAvatarRequest)(nil),       // 17: profile.v1.RemoveAvatarRequest
+	(*RemoveAvatarResponse)(nil),      // 18: profile.v1.RemoveAvatarResponse
+	(*UploadResumeRequest)(nil),       // 19: profile.v1.UploadResumeRequest
+	(*UploadResumeResponse)(nil),      // 20: profile.v1.UploadResumeResponse
+	(*RemoveResumeRequest)(nil),       // 21: profile.v1.RemoveResumeRequest
+	(*RemoveResumeResponse)(nil),      // 22: profile.v1.RemoveResumeResponse
+	(*ListCatalogRequest)(nil),        // 23: profile.v1.ListCatalogRequest
+	(*ListCatalogResponse)(nil),       // 24: profile.v1.ListCatalogResponse
+	(*CreateCatalogTermRequest)(nil),  // 25: profile.v1.CreateCatalogTermRequest
+	(*CreateCatalogTermResponse)(nil), // 26: profile.v1.CreateCatalogTermResponse
+	(*OwnProfile)(nil),                // 27: profile.v1.OwnProfile
+	(*PublicProfile)(nil),             // 28: profile.v1.PublicProfile
+	(*ProfileChanges)(nil),            // 29: profile.v1.ProfileChanges
+	(*IdList)(nil),                    // 30: profile.v1.IdList
+	(*Privacy)(nil),                   // 31: profile.v1.Privacy
+	(*PrivacyChanges)(nil),            // 32: profile.v1.PrivacyChanges
+	(*CatalogTerm)(nil),               // 33: profile.v1.CatalogTerm
 }
 var file_profile_proto_depIdxs = []int32{
-	23, // 0: profile.v1.GetOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
-	24, // 1: profile.v1.GetPublicProfileResponse.profile:type_name -> profile.v1.PublicProfile
-	25, // 2: profile.v1.ReplaceOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
-	23, // 3: profile.v1.ReplaceOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
-	25, // 4: profile.v1.UpdateOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
-	23, // 5: profile.v1.UpdateOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
-	28, // 6: profile.v1.UpdatePrivacyRequest.changes:type_name -> profile.v1.PrivacyChanges
-	27, // 7: profile.v1.UpdatePrivacyResponse.privacy:type_name -> profile.v1.Privacy
+	27, // 0: profile.v1.GetOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
+	28, // 1: profile.v1.GetPublicProfileResponse.profile:type_name -> profile.v1.PublicProfile
+	29, // 2: profile.v1.ReplaceOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
+	27, // 3: profile.v1.ReplaceOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
+	29, // 4: profile.v1.UpdateOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
+	27, // 5: profile.v1.UpdateOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
+	32, // 6: profile.v1.UpdatePrivacyRequest.changes:type_name -> profile.v1.PrivacyChanges
+	31, // 7: profile.v1.UpdatePrivacyResponse.privacy:type_name -> profile.v1.Privacy
 	0,  // 8: profile.v1.ListCatalogRequest.kind:type_name -> profile.v1.CatalogKind
-	29, // 9: profile.v1.ListCatalogResponse.items:type_name -> profile.v1.CatalogTerm
+	33, // 9: profile.v1.ListCatalogResponse.items:type_name -> profile.v1.CatalogTerm
 	0,  // 10: profile.v1.CreateCatalogTermRequest.kind:type_name -> profile.v1.CatalogKind
-	29, // 11: profile.v1.CreateCatalogTermResponse.term:type_name -> profile.v1.CatalogTerm
-	27, // 12: profile.v1.OwnProfile.privacy:type_name -> profile.v1.Privacy
-	29, // 13: profile.v1.PublicProfile.tags:type_name -> profile.v1.CatalogTerm
-	29, // 14: profile.v1.PublicProfile.goals:type_name -> profile.v1.CatalogTerm
-	26, // 15: profile.v1.ProfileChanges.tag_ids:type_name -> profile.v1.IdList
-	26, // 16: profile.v1.ProfileChanges.goal_ids:type_name -> profile.v1.IdList
-	26, // 17: profile.v1.ProfileChanges.interested_event_ids:type_name -> profile.v1.IdList
-	1,  // 18: profile.v1.ProfileService.GetOwnProfile:input_type -> profile.v1.GetOwnProfileRequest
-	3,  // 19: profile.v1.ProfileService.GetPublicProfile:input_type -> profile.v1.GetPublicProfileRequest
-	5,  // 20: profile.v1.ProfileService.ReplaceOwnProfile:input_type -> profile.v1.ReplaceOwnProfileRequest
-	7,  // 21: profile.v1.ProfileService.UpdateOwnProfile:input_type -> profile.v1.UpdateOwnProfileRequest
-	9,  // 22: profile.v1.ProfileService.UpdatePrivacy:input_type -> profile.v1.UpdatePrivacyRequest
-	11, // 23: profile.v1.ProfileService.UploadAvatar:input_type -> profile.v1.UploadAvatarRequest
-	13, // 24: profile.v1.ProfileService.RemoveAvatar:input_type -> profile.v1.RemoveAvatarRequest
-	15, // 25: profile.v1.ProfileService.UploadResume:input_type -> profile.v1.UploadResumeRequest
-	17, // 26: profile.v1.ProfileService.RemoveResume:input_type -> profile.v1.RemoveResumeRequest
-	19, // 27: profile.v1.ProfileService.ListCatalog:input_type -> profile.v1.ListCatalogRequest
-	21, // 28: profile.v1.ProfileService.CreateCatalogTerm:input_type -> profile.v1.CreateCatalogTermRequest
-	2,  // 29: profile.v1.ProfileService.GetOwnProfile:output_type -> profile.v1.GetOwnProfileResponse
-	4,  // 30: profile.v1.ProfileService.GetPublicProfile:output_type -> profile.v1.GetPublicProfileResponse
-	6,  // 31: profile.v1.ProfileService.ReplaceOwnProfile:output_type -> profile.v1.ReplaceOwnProfileResponse
-	8,  // 32: profile.v1.ProfileService.UpdateOwnProfile:output_type -> profile.v1.UpdateOwnProfileResponse
-	10, // 33: profile.v1.ProfileService.UpdatePrivacy:output_type -> profile.v1.UpdatePrivacyResponse
-	12, // 34: profile.v1.ProfileService.UploadAvatar:output_type -> profile.v1.UploadAvatarResponse
-	14, // 35: profile.v1.ProfileService.RemoveAvatar:output_type -> profile.v1.RemoveAvatarResponse
-	16, // 36: profile.v1.ProfileService.UploadResume:output_type -> profile.v1.UploadResumeResponse
-	18, // 37: profile.v1.ProfileService.RemoveResume:output_type -> profile.v1.RemoveResumeResponse
-	20, // 38: profile.v1.ProfileService.ListCatalog:output_type -> profile.v1.ListCatalogResponse
-	22, // 39: profile.v1.ProfileService.CreateCatalogTerm:output_type -> profile.v1.CreateCatalogTermResponse
-	29, // [29:40] is the sub-list for method output_type
-	18, // [18:29] is the sub-list for method input_type
+	33, // 11: profile.v1.CreateCatalogTermResponse.term:type_name -> profile.v1.CatalogTerm
+	31, // 12: profile.v1.OwnProfile.privacy:type_name -> profile.v1.Privacy
+	33, // 13: profile.v1.PublicProfile.tags:type_name -> profile.v1.CatalogTerm
+	33, // 14: profile.v1.PublicProfile.goals:type_name -> profile.v1.CatalogTerm
+	30, // 15: profile.v1.ProfileChanges.tag_ids:type_name -> profile.v1.IdList
+	30, // 16: profile.v1.ProfileChanges.goal_ids:type_name -> profile.v1.IdList
+	30, // 17: profile.v1.ProfileChanges.interested_event_ids:type_name -> profile.v1.IdList
+	5,  // 18: profile.v1.ProfileService.GetOwnProfile:input_type -> profile.v1.GetOwnProfileRequest
+	7,  // 19: profile.v1.ProfileService.GetPublicProfile:input_type -> profile.v1.GetPublicProfileRequest
+	9,  // 20: profile.v1.ProfileService.ReplaceOwnProfile:input_type -> profile.v1.ReplaceOwnProfileRequest
+	11, // 21: profile.v1.ProfileService.UpdateOwnProfile:input_type -> profile.v1.UpdateOwnProfileRequest
+	13, // 22: profile.v1.ProfileService.UpdatePrivacy:input_type -> profile.v1.UpdatePrivacyRequest
+	15, // 23: profile.v1.ProfileService.UploadAvatar:input_type -> profile.v1.UploadAvatarRequest
+	17, // 24: profile.v1.ProfileService.RemoveAvatar:input_type -> profile.v1.RemoveAvatarRequest
+	19, // 25: profile.v1.ProfileService.UploadResume:input_type -> profile.v1.UploadResumeRequest
+	21, // 26: profile.v1.ProfileService.RemoveResume:input_type -> profile.v1.RemoveResumeRequest
+	1,  // 27: profile.v1.ProfileService.GenerateAvatarUploadURL:input_type -> profile.v1.MediaUploadURLRequest
+	3,  // 28: profile.v1.ProfileService.GenerateAvatarDownloadURL:input_type -> profile.v1.MediaObjectURLRequest
+	3,  // 29: profile.v1.ProfileService.GenerateAvatarDeleteURL:input_type -> profile.v1.MediaObjectURLRequest
+	1,  // 30: profile.v1.ProfileService.GenerateResumeUploadURL:input_type -> profile.v1.MediaUploadURLRequest
+	3,  // 31: profile.v1.ProfileService.GenerateResumeDownloadURL:input_type -> profile.v1.MediaObjectURLRequest
+	3,  // 32: profile.v1.ProfileService.GenerateResumeDeleteURL:input_type -> profile.v1.MediaObjectURLRequest
+	23, // 33: profile.v1.ProfileService.ListCatalog:input_type -> profile.v1.ListCatalogRequest
+	25, // 34: profile.v1.ProfileService.CreateCatalogTerm:input_type -> profile.v1.CreateCatalogTermRequest
+	6,  // 35: profile.v1.ProfileService.GetOwnProfile:output_type -> profile.v1.GetOwnProfileResponse
+	8,  // 36: profile.v1.ProfileService.GetPublicProfile:output_type -> profile.v1.GetPublicProfileResponse
+	10, // 37: profile.v1.ProfileService.ReplaceOwnProfile:output_type -> profile.v1.ReplaceOwnProfileResponse
+	12, // 38: profile.v1.ProfileService.UpdateOwnProfile:output_type -> profile.v1.UpdateOwnProfileResponse
+	14, // 39: profile.v1.ProfileService.UpdatePrivacy:output_type -> profile.v1.UpdatePrivacyResponse
+	16, // 40: profile.v1.ProfileService.UploadAvatar:output_type -> profile.v1.UploadAvatarResponse
+	18, // 41: profile.v1.ProfileService.RemoveAvatar:output_type -> profile.v1.RemoveAvatarResponse
+	20, // 42: profile.v1.ProfileService.UploadResume:output_type -> profile.v1.UploadResumeResponse
+	22, // 43: profile.v1.ProfileService.RemoveResume:output_type -> profile.v1.RemoveResumeResponse
+	2,  // 44: profile.v1.ProfileService.GenerateAvatarUploadURL:output_type -> profile.v1.MediaUploadURLResponse
+	4,  // 45: profile.v1.ProfileService.GenerateAvatarDownloadURL:output_type -> profile.v1.MediaObjectURLResponse
+	4,  // 46: profile.v1.ProfileService.GenerateAvatarDeleteURL:output_type -> profile.v1.MediaObjectURLResponse
+	2,  // 47: profile.v1.ProfileService.GenerateResumeUploadURL:output_type -> profile.v1.MediaUploadURLResponse
+	4,  // 48: profile.v1.ProfileService.GenerateResumeDownloadURL:output_type -> profile.v1.MediaObjectURLResponse
+	4,  // 49: profile.v1.ProfileService.GenerateResumeDeleteURL:output_type -> profile.v1.MediaObjectURLResponse
+	24, // 50: profile.v1.ProfileService.ListCatalog:output_type -> profile.v1.ListCatalogResponse
+	26, // 51: profile.v1.ProfileService.CreateCatalogTerm:output_type -> profile.v1.CreateCatalogTermResponse
+	35, // [35:52] is the sub-list for method output_type
+	18, // [18:35] is the sub-list for method input_type
 	18, // [18:18] is the sub-list for extension type_name
 	18, // [18:18] is the sub-list for extension extendee
 	0,  // [0:18] is the sub-list for field type_name
@@ -2056,21 +2324,21 @@ func file_profile_proto_init() {
 	if File_profile_proto != nil {
 		return
 	}
-	file_profile_proto_msgTypes[18].OneofWrappers = []any{}
-	file_profile_proto_msgTypes[19].OneofWrappers = []any{}
-	file_profile_proto_msgTypes[20].OneofWrappers = []any{}
 	file_profile_proto_msgTypes[22].OneofWrappers = []any{}
 	file_profile_proto_msgTypes[23].OneofWrappers = []any{}
 	file_profile_proto_msgTypes[24].OneofWrappers = []any{}
+	file_profile_proto_msgTypes[26].OneofWrappers = []any{}
 	file_profile_proto_msgTypes[27].OneofWrappers = []any{}
 	file_profile_proto_msgTypes[28].OneofWrappers = []any{}
+	file_profile_proto_msgTypes[31].OneofWrappers = []any{}
+	file_profile_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_profile_proto_rawDesc), len(file_profile_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   29,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

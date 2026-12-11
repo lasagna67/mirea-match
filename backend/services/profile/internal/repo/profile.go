@@ -51,6 +51,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 	const query = `
 		SELECT p.id::text, p.user_id::text, p.first_name, p.last_name,
 		       p.academic_group, p.course, p.institute, p.description, p.image_s3_link,
+		       p.resume_s3_link,
 		       p.profile_access::text, p.discovery_enabled, p.show_academic_group,
 		       p.created_at, p.updated_at,
 		       ARRAY(SELECT pt.tag_id::text FROM profile_tags pt
@@ -66,6 +67,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 	err := db.QueryRow(ctx, query, userID).Scan(
 		&profile.ID, &profile.UserID, &profile.FirstName, &profile.LastName,
 		&profile.AcademicGroup, &profile.Course, &profile.Institute, &profile.Description, &profile.AvatarLink,
+		&profile.ResumeLink,
 		&profile.Privacy.ProfileAccess, &profile.Privacy.DiscoveryEnabled,
 		&profile.Privacy.ShowAcademicGroup, &profile.CreatedAt, &profile.UpdatedAt,
 		&profile.TagIDs, &profile.GoalIDs, &profile.InterestedEventIDs,
