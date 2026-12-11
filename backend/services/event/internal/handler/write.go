@@ -3,7 +3,7 @@ package handler
 import (
 	"context"
 
-	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 )
 

@@ -2,4 +2,4 @@ syntax = "proto3";
 
 package chat.v1;
 
-option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/chat/v1;chatv1";
+option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1;chatv1";

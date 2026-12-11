@@ -1,0 +1,14 @@
+go 1.27.1
+
+use (
+	./api
+	./pkg
+	./services/api-gateway
+	./services/auth
+	./services/chat
+	./services/event
+	./services/match
+	./services/moderation
+	./services/notification
+	./services/profile
+)

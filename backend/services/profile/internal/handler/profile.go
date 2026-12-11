@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile"
+	pb "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/service"

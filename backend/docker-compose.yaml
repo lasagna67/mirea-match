@@ -129,6 +129,8 @@ services:
       dockerfile: services/api-gateway/Dockerfile
     env_file:
       - ./services/api-gateway/.env
+    ports:
+      - "127.0.0.1:8080:8080"
 
 volumes:
   postgres-data:

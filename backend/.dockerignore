@@ -1,1 +1,11 @@
+.git
+
 **/.env
+**/.env.*
+!**/.env.example
+
+**/*.log
+**/coverage.out
+
+go.work
+go.work.sum

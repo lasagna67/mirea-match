@@ -2,11 +2,23 @@ FROM golang:1.27-alpine AS builder
 
 WORKDIR /src
 
-COPY go.mod go.sum ./
+ENV GOWORK=off
+ENV CGO_ENABLED=0
+ENV GOOS=linux
+
+COPY api/go.* ./api/
+COPY pkg/go.* ./pkg/
+COPY services/auth/go.* ./services/auth/
+
+WORKDIR /src/services/auth
+
 RUN go mod download
 
-COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/auth ./services/auth/cmd/server
+COPY api/ /src/api/
+COPY pkg/ /src/pkg/
+COPY services/auth/ ./
+
+RUN go build -mod=readonly -trimpath -o /out/auth ./cmd/server
 
 FROM alpine:3.24
 

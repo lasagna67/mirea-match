@@ -1,12 +1,12 @@
 
-//protoc -I backend/api/proto/profile/v1  --go_out=paths=source_relative:backend/api/gen/profile --go-grpc_out=paths=source_relative:backend/api/gen/profile backend/api/proto/profile/v1/profile.proto
+//protoc -I backend/api/gen/profile/v1  --go_out=paths=source_relative:backend/api/gen/profile --go-grpc_out=paths=source_relative:backend/api/gen/profile backend/api/gen/profile/v1/profile.proto
 
 
 syntax = "proto3";
 
 package profile.v1;
 
-option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/profile/v1;profilev1";
+option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1;profilev1";
 
 // The gateway supplies the verified caller ID in user_id or viewer_id.
 service ProfileService {

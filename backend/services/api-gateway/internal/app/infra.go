@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/config"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/grpcclient"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
