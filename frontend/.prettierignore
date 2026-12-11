@@ -4,3 +4,5 @@ coverage
 package-lock.json
 src/shared/api/generated/
 public/mockServiceWorker.js
+playwright-report
+test-results
