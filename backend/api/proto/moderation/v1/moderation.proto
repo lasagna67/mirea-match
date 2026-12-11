@@ -4,7 +4,7 @@ package moderation.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/lasagna67/mirea-match/backend/api/proto/moderation/v1;moderationv1";
+option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/moderation/v1;moderationv1";
 
 service ModerationService {
   rpc CreateReport(CreateReportRequest) returns (CreateReportResponse);

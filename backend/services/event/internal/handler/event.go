@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
-	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"

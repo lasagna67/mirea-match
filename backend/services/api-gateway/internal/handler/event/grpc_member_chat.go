@@ -3,7 +3,7 @@ package event
 import (
 	"context"
 
-	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc/codes"

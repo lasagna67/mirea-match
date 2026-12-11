@@ -657,7 +657,7 @@ const file_moderation_v1_moderation_proto_rawDesc = "" +
 	"\fCreateReport\x12\".moderation.v1.CreateReportRequest\x1a#.moderation.v1.CreateReportResponse\x12T\n" +
 	"\vListReports\x12!.moderation.v1.ListReportsRequest\x1a\".moderation.v1.ListReportsResponse\x12N\n" +
 	"\tGetReport\x12\x1f.moderation.v1.GetReportRequest\x1a .moderation.v1.GetReportResponse\x12W\n" +
-	"\fUpdateReport\x12\".moderation.v1.UpdateReportRequest\x1a#.moderation.v1.UpdateReportResponseBOZMgithub.com/lasagna67/mirea-match/backend/api/proto/moderation/v1;moderationv1b\x06proto3"
+	"\fUpdateReport\x12\".moderation.v1.UpdateReportRequest\x1a#.moderation.v1.UpdateReportResponseBMZKgithub.com/lasagna67/mirea-match/backend/api/gen/moderation/v1;moderationv1b\x06proto3"
 
 var (
 	file_moderation_v1_moderation_proto_rawDescOnce sync.Once
