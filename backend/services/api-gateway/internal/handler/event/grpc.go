@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	eventv1 "github.com/lasagna67/mirea-match/backend/api/proto/event/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
