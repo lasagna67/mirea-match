@@ -59,12 +59,17 @@ type PublicProfile struct {
 	Goals              []CatalogTerm
 }
 
+// CatalogTerm represents an entry in the tag or goal catalog.
 type CatalogTerm struct {
-	ID      string
-	Title   string
-	Scope   string
+	ID    string
+	Title string
+
+	// Scope is GLOBAL when EventID is empty and EVENT otherwise.
+	Scope string
+	// EventID is the event UUID, or empty for a global entry.
 	EventID string
-	Origin  string
+	// Origin is SYSTEM for system entries or USER for user-created entries.
+	Origin string
 }
 
 // Changes preserves the difference between an omitted field and an empty value.

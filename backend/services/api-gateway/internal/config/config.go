@@ -20,6 +20,7 @@ type Config struct {
 	EventGRPCAddr        string
 	ProfileGRPCAddr      string
 	ModerationGRPCAddr   string
+  ChatGRPCAddr         string
 	NotificationGRPCAddr string
 	AuthAllowedOrigins   []string
 }
@@ -38,6 +39,10 @@ func ParseEnvConfig() (*Config, error) {
 	authAddr := strings.TrimSpace(values.Get("AUTH_GRPC_ADDR", "auth:50051"))
 	if authAddr == "" {
 		return nil, errors.New("API_GATEWAY_AUTH_GRPC_ADDR must not be empty")
+	}
+	chatAddr := strings.TrimSpace(values.Get("CHAT_GRPC_ADDR", "chat:50051"))
+	if chatAddr == "" {
+		return nil, errors.New("API_GATEWAY_CHAT_GRPC_ADDR must not be empty")
 	}
 	eventAddr := strings.TrimSpace(values.Get("EVENT_GRPC_ADDR", "event:50051"))
 	if eventAddr == "" {
@@ -68,6 +73,7 @@ func ParseEnvConfig() (*Config, error) {
 		Logging:              shared.ReadLogging(values),
 		AuthGRPCAddr:         authAddr,
 		EventGRPCAddr:        eventAddr,
+    ChatGRPCAddr:         chatAddr,
 		ProfileGRPCAddr:      profileAddr,
 		ModerationGRPCAddr:   moderationAddr,
 		NotificationGRPCAddr: notificationAddr,

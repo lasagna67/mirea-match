@@ -35,7 +35,7 @@ func (c Chat) ForResponse() (Chat, bool) {
 	if c.MatchID != nil && !httpinput.IsUUID(*c.MatchID) {
 		return Chat{}, false
 	}
-	if (c.MatchID == nil || c.EventID != "") && !httpinput.IsUUID(c.EventID) {
+	if c.EventID != "" && !httpinput.IsUUID(c.EventID) {
 		return Chat{}, false
 	}
 	if c.UnreadCount != nil && *c.UnreadCount < 0 ||

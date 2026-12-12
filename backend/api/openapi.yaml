@@ -71,17 +71,11 @@ x-decisions:
     - Отмена с сохранением истории и запретом отправки
     question: Может ли пара повторно мэтчиться и какой чат использовать после этого?
   chat-delivery:
-    status: open
-    proposal: REST с коротким опросом открытого диалога доступен через after.
-    variants:
-    - Опрос REST
-    - SSE для входящих обновлений
-    - WebSocket для двусторонних событий
+    status: agreed
+    fixed: WebSocket через Gateway и двунаправленный gRPC-поток до Chat. REST сохраняет историю и догрузку после переподключения.
   chat-read-receipts:
-    status: open
-    variants:
-    - Отложить для демо
-    - Хранить монотонный cursor прочтения по участнику
+    status: agreed
+    fixed: Chat хранит монотонный курсор прочтения участника и обрабатывает событие message.read.
   event-admin-access:
     status: agreed
     fixed: Событие создаёт ADMIN или TEACHER. Редактирование доступно создавшему событие пользователю с одной из этих ролей.
@@ -126,7 +120,7 @@ x-decisions:
     status: proposed
     proposal: POST /chats принимает matchId. Chat получает пару участников из Match по gRPC, проверяет CONFIRMED
       и принадлежность вызывающего. Один чат на неупорядоченную пару; повтор возвращает существующий чат. Автосоздание
-      при мэтче сохраняется, оба пути используют одну EnsureChat; для гарантированных повторов автоматического создания
+      при мэтче сохраняется; оба пути используют одну операцию создания в Chat; для гарантированных повторов автоматического создания
       нужен outbox.
   event-member-chat:
     status: proposed
@@ -138,8 +132,8 @@ x-decisions:
 x-internal-boundaries:
   data: Каждый сервис владеет своей БД. Ссылки между БД — UUID без межбазовых FK. Внутренние запросы — gRPC.
   identity: Gateway передаёт userId и роли в доверенном контексте. Владелец ресурса проверяет роль, владение и участие.
-  matching: Match фиксирует взаимный мэтч. Автоматический путь и POST /chats используют Chat.EnsureChat(user_one_id,
-    user_two_id), с каноническим порядком UUID и уникальной парой. Chat возвращает chat_id; Match получает chatId
+  matching: Match фиксирует взаимный мэтч. Автоматический путь и POST /chats используют операцию создания в Chat
+    с каноническим порядком UUID и уникальной парой. Chat возвращает chat_id; Match получает chatId
     по паре через gRPC, без межбазовых FK. Для гарантированной автоматической доставки нужен outbox/worker, которого
     нет в ERD; повтор POST /chats восстанавливает создание.
 paths:
@@ -1247,7 +1241,7 @@ paths:
       summary: Сохранить свайп по анкете
       description: Текущий пользователь берётся из сессии. Один свайп на направленную пару; повтор идентичного свайпа
         не дублирует запись. При взаимном LIKE фиксируется один CONFIRMED мэтч на неупорядоченную пару. Запускается
-        EnsureChat; если чат ещё отсутствует, клиент может вызвать POST /chats с matchId. Правила повторного свайпа
+        создание чата; если чат ещё отсутствует, клиент может вызвать POST /chats с matchId. Правила повторного свайпа
         согласовываются отдельно.
       x-status: agreed
       x-decisions:
@@ -1616,12 +1610,12 @@ paths:
       summary: Получить список личных диалогов
       description: >-
         Список личных чатов текущего пользователя, включая диалоги после мэтча и диалоги с участниками
-        мероприятий. lastMessage может быть null. Поиск по имени требует Profile gRPC.
+        мероприятий. lastMessage может быть null.
       x-status: agreed
       parameters:
       - name: q
         in: query
-        description: Поиск по имени собеседника.
+        description: Зарезервировано для поиска по имени собеседника. Пока не влияет на выдачу.
         schema:
           type: string
           minLength: 1
@@ -1672,17 +1666,16 @@ paths:
         tables:
         - chat_db.chats
         - chat_db.messages
-        - match_db.matches
         status: partial
-        notes: Мэтч определяется через Match gRPC. Для диалогов с участниками нужно хранить основание доступа
-          в Chat. Для одного чата на пару нужен уникальный индекс канонической пары.
+        notes: matchId берётся из chat_db.chats.match_id через Chat gRPC. Для диалогов с участниками нужно хранить
+          основание доступа в Chat. Для одного чата на пару нужен уникальный индекс канонической пары.
     post:
       tags:
       - Chat
       operationId: createChat
       summary: Создать личный чат после мэтча
       description: Текущий userId берётся из сессии. Match по matchId возвращает CONFIRMED и пару участников; постороннему
-        доступ запрещён (404). CANCELED даёт 409. Chat.EnsureChat создаёт один чат на каноническую пару UUID. Если
+        доступ запрещён (404). CANCELED даёт 409. Chat создаёт один чат на каноническую пару UUID. Если
         автоматическое создание уже произошло, возвращает существующий чат (200), иначе 201. При повторном мэтче
         предлагается использовать прежний чат; правило требует согласования.
       x-status: proposed
@@ -1748,9 +1741,9 @@ paths:
         - chat_db.chats
         - chat_db.messages
         - match_db.matches
-        status: compatible
-        notes: chats.id, user_one/user_two, created_at; matchId вычисляется через Match gRPC. Для одного чата на
-          пару нужен уникальный индекс канонической пары; ERD его явно не показывает.
+        status: partial
+        notes: Участники хранятся в chat_members; matchId вычисляется через Match gRPC. Уникальность
+          канонической пары и соответствие публичных UUID требуют согласования со схемой Chat.
   /chats/{chatId}:
     get:
       tags:
@@ -1794,17 +1787,16 @@ paths:
         - chat_db.chats
         - chat_db.messages
         status: partial
-        notes: participant через Profile; lastMessage из messages; readOnly через Match; unreadCount/peerLastReadMessageId
-          требуют read-cursor storage.
+        notes: matchId и lastMessage возвращает Chat gRPC. participant берётся из Profile, readOnly из Match.
+          unreadCount и peerLastReadMessageId вычисляются по chat_members.last_read_message_id.
   /chats/{chatId}/messages:
     get:
       tags:
       - Chat
       operationId: listChatMessages
-      summary: Получить историю или новые сообщения
-      description: Без курсора возвращает последние limit сообщений. before листает назад, after — вперёд и подходит
-        для polling. Их нельзя передавать вместе. items идут от старых к новым внутри страницы. nextCursor продолжает
-        выбранное направление, Для следующего опроса используйте syncCursor из начальной страницы или ответа на
+      summary: Получить историю сообщений
+      description: Без курсора возвращает последние limit сообщений. before листает назад, after — вперёд для восстановления истории после переподключения. Их нельзя передавать вместе. items идут от старых к новым внутри страницы. nextCursor продолжает
+        выбранное направление. Для догрузки через after используйте syncCursor из начальной страницы или ответа на
         after.
       x-status: agreed
       x-decisions:
@@ -1872,148 +1864,81 @@ paths:
         tables:
         - chat_db.messages
         status: partial
-        notes: text=content, sentAt=created_at, senderUserId=sender_id, replyToId=reply_to_id. clientMessageId можно
-          возвращать после миграции; курсоры вычисляются из created_at/id.
-    post:
+        notes: >
+          text=messages.text, sentAt=created_at, senderUserId соответствует sender_id, clientMessageId
+          соответствует client_message_id. Курсоры непрозрачны для клиента. Публичные UUID и хранение
+          replyToId требуют согласования со схемой Chat.
+  /ws/chat:
+    get:
       tags:
       - Chat
-      operationId: sendChatMessage
-      summary: Отправить текстовое сообщение
-      description: Sender определяется по сессии. Повтор с тем же clientMessageId в том же чате у того же отправителя
-        возвращает ранее созданное сообщение. Другое тело при том же clientMessageId даёт 409. replyToId должен
-        существовать в том же чате.
+      operationId: connectChatWebSocket
+      summary: Открыть WebSocket для всех диалогов сессии
+      description: >-
+        Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента.
+        Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin
+        на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов.
+        Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service.
+        После Upgrade прикладные ошибки передаются событиями error.
+      externalDocs:
+        description: AsyncAPI для WebSocket-событий чата
+        url: ./chat.asyncapi.yaml
+      x-contract-notes: ./chat-contract.md
       x-status: agreed
-      x-decisions:
-      - match-cancellation
       security:
       - sessionCookie: []
-        csrfToken: []
       parameters:
-      - name: chatId
-        in: path
-        description: UUID личного чата.
-        schema:
-          $ref: '#/components/schemas/Id'
+      - name: Origin
+        in: header
         required: true
-        example: 16d9d59d-b262-4aaa-8256-012f477cf109
-      requestBody:
+        schema: { type: string }
+      - name: Connection
+        in: header
         required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SendMessageRequest'
-            example:
-              clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
-              text: Привет! Идём на хакатон?
+        description: Содержит токен Upgrade.
+        schema: { type: string, example: Upgrade }
+      - name: Upgrade
+        in: header
+        required: true
+        schema: { type: string, example: websocket }
+      - name: Sec-WebSocket-Version
+        in: header
+        required: true
+        schema: { type: string, const: '13' }
+      - name: Sec-WebSocket-Key
+        in: header
+        required: true
+        description: Случайные 16 байт в Base64.
+        schema: { type: string }
       responses:
-        '201':
-          description: Сообщение создано.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ChatMessage'
-              example:
-                messageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
-                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
-                senderUserId: d48b72dd-f191-4d2a-abb8-13213955e996
-                clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
-                text: Привет! Идём на хакатон?
-                replyToId: null
-                sentAt: '2026-12-09T10:00:00Z'
-        '200':
-          description: Ранее отправленное сообщение при повторе.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ChatMessage'
-              example:
-                messageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
-                chatId: 16d9d59d-b262-4aaa-8256-012f477cf109
-                senderUserId: d48b72dd-f191-4d2a-abb8-13213955e996
-                clientMessageId: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90
-                text: Привет! Идём на хакатон?
-                replyToId: null
-                sentAt: '2026-12-09T10:00:00Z'
+        '101':
+          description: Switching Protocols. Соединение переключено на WebSocket.
+          headers:
+            Connection:
+              required: true
+              schema: { type: string, example: Upgrade }
+            Upgrade:
+              required: true
+              schema: { type: string, example: websocket }
+            Sec-WebSocket-Accept:
+              required: true
+              schema: { type: string }
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Некорректный Upgrade или неподдерживаемая версия WebSocket.
+          headers:
+            Sec-WebSocket-Version:
+              description: Допустимая версия при ошибке версии.
+              schema: { type: string, const: '13' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableContent'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/Unavailable'
-      x-db:
-        tables:
-        - chat_db.messages
-        status: requires-extension
-        notes: Для обязательной идемпотентности добавить client_message_id + UNIQUE(chat_id,sender_id,client_message_id).
-          reply_to_id уже ограничен тем же чатом.
-  /chats/{chatId}/read-cursor:
-    put:
-      tags:
-      - Chat
-      operationId: updateChatReadCursor
-      summary: Отметить сообщения прочитанными
-      description: Предложение для отметок о прочтении. Позиция задаётся сообщением из текущего чата и может только
-        продвигаться вперёд. Старое значение возвращает текущее состояние без отката.
-      x-status: alternative
-      x-decisions:
-      - chat-read-receipts
-      security:
-      - sessionCookie: []
-        csrfToken: []
-      parameters:
-      - name: chatId
-        in: path
-        description: UUID личного чата.
-        schema:
-          $ref: '#/components/schemas/Id'
-        required: true
-        example: 16d9d59d-b262-4aaa-8256-012f477cf109
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateReadCursorRequest'
-            example:
-              lastReadMessageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
-      responses:
-        '200':
-          description: Фактическая позиция прочтения.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReadCursor'
-              example:
-                lastReadMessageId: 7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254
-                updatedAt: '2026-12-09T10:00:00Z'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableContent'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-db:
-        tables:
-        - chat_db.chats
-        - chat_db.messages
-        status: requires-extension
-        notes: Нет состояния прочтения на участника; предложена chat_read_cursors(chat_id,user_id,last_read_message_id,updated_at).
   /events:
     get:
       tags:
@@ -3824,17 +3749,16 @@ components:
           $ref: '#/components/schemas/Id'
         clientMessageId:
           $ref: '#/components/schemas/Id'
-          x-db-extension-required: true
         text:
           type: string
           minLength: 1
           maxLength: 1000
-          description: Соответствует messages.content.
+          description: Соответствует messages.text.
         replyToId:
           anyOf:
           - $ref: '#/components/schemas/Id'
           - type: 'null'
-          description: Соответствует messages.reply_to_id, только сообщение в том же чате.
+          description: UUID сообщения в том же чате. Хранение связи требует расширения схемы Chat.
         sentAt:
           $ref: '#/components/schemas/Timestamp'
           description: Соответствует messages.created_at.
@@ -3872,7 +3796,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Id'
           - type: 'null'
-          description: Идентификатор мэтча. Равен null для диалога, открытого через мероприятие без мэтча.
+          description: Идентификатор мэтча или null, если источник диалога неизвестен или диалог создан без мэтча.
         eventId:
           $ref: '#/components/schemas/Id'
           description: Идентификатор мероприятия, по которому открыли диалог. Может ссылаться на уже удалённое событие.
@@ -3903,13 +3827,6 @@ components:
       - createdAt
       - lastMessage
       additionalProperties: false
-      if:
-        properties:
-          matchId:
-            type: 'null'
-      then:
-        required:
-        - eventId
       description: lastMessage равно null у нового чата. Поля прочтения и readOnly зависят от включённых функций.
     ChatPage:
       type: object
@@ -3936,50 +3853,11 @@ components:
         syncCursor:
           type: string
           minLength: 1
-          description: Позиция для опроса новых сообщений через after. Значение из страницы before не заменяет позицию
-            текущего опроса.
+          description: Позиция для догрузки истории через after. Страница before не меняет позицию синхронизации.
       required:
       - items
       - nextCursor
       - syncCursor
-      additionalProperties: false
-    SendMessageRequest:
-      type: object
-      properties:
-        clientMessageId:
-          $ref: '#/components/schemas/Id'
-          description: UUID клиента для идемпотентности; требуется добавить messages.client_message_id и уникальный
-            индекс (chat_id, sender_id, client_message_id).
-          x-db-extension-required: true
-        text:
-          type: string
-          minLength: 1
-          maxLength: 1000
-          pattern: \S
-        replyToId:
-          $ref: '#/components/schemas/Id'
-      required:
-      - clientMessageId
-      - text
-      additionalProperties: false
-    UpdateReadCursorRequest:
-      type: object
-      properties:
-        lastReadMessageId:
-          $ref: '#/components/schemas/Id'
-      required:
-      - lastReadMessageId
-      additionalProperties: false
-    ReadCursor:
-      type: object
-      properties:
-        lastReadMessageId:
-          $ref: '#/components/schemas/Id'
-        updatedAt:
-          $ref: '#/components/schemas/Timestamp'
-      required:
-      - lastReadMessageId
-      - updatedAt
       additionalProperties: false
     EventCreate:
       type: object

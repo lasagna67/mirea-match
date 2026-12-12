@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
+	chatv1 "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
 	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	moderationv1 "github.com/lasagna67/mirea-match/backend/api/gen/moderation/v1"
 	notificationv1 "github.com/lasagna67/mirea-match/backend/api/gen/notification/v1"
@@ -31,6 +32,8 @@ type Infra struct {
 	auth             authv1.AuthServiceClient
 	notificationConn *grpc.ClientConn
 	notifications    notificationv1.NotificationServiceClient
+  chatConn       *grpc.ClientConn
+	chats          chatv1.ChatServiceClient
 }
 
 func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
@@ -51,6 +54,22 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create Auth gRPC client: %w", err), moderationConn.Close(), profileConn.Close(), conn.Close())
 	}
+	chatConn, err := grpcclient.New(cfg.ChatGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("create Chat gRPC client: %w", err), authConn.Close(), moderationConn.Close(), profileConn.Close(), conn.Close())
+	}
+	return &Infra{
+		server:         server.NewServer(cfg.HTTP, log),
+		eventConn:      conn,
+		events:         eventv1.NewEventServiceClient(conn),
+		profileConn:    profileConn,
+		profiles:       profilev1.NewProfileServiceClient(profileConn),
+		moderationConn: moderationConn,
+		moderation:     moderationv1.NewModerationServiceClient(moderationConn),
+		authConn:       authConn,
+		auth:           authv1.NewAuthServiceClient(authConn),
+		chatConn:       chatConn,
+		chats:          chatv1.NewChatServiceClient(chatConn),
 	notificationConn, err := grpcclient.New(cfg.NotificationGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create Notification gRPC client: %w", err),
@@ -72,8 +91,7 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 }
 
 func (infra *Infra) Close() error {
-	return errors.Join(infra.server.Close(), infra.eventConn.Close(), infra.profileConn.Close(),
-		infra.moderationConn.Close(), infra.authConn.Close(), infra.notificationConn.Close())
+	return errors.Join(infra.server.Close(), infra.eventConn.Close(), infra.profileConn.Close(), infra.moderationConn.Close(), infra.authConn.Close(), infra.chatConn.Close(), infra.moderationConn.Close())
 }
 
 func (infra *Infra) checkEventReady(ctx context.Context) error {

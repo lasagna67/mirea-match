@@ -3,6 +3,7 @@ module github.com/lasagna67/mirea-match/backend/services/api-gateway
 go 1.27.1
 
 require (
+	github.com/gorilla/websocket v1.5.3
 	github.com/lasagna67/mirea-match/backend/api v0.0.0
 	github.com/lasagna67/mirea-match/backend/pkg v0.0.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1
