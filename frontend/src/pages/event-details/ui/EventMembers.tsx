@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { eventQueries } from '@/entities/event'
+import { ReportUserButton } from '@/features/report-user'
 import { Avatar } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 
@@ -31,7 +32,10 @@ export function EventMembers({ eventId, accountId }: { eventId: string; accountI
             {items.map(({ user }) => (
               <li key={user.userId} className="flex items-center gap-3">
                 <Avatar name={user.displayName} src={user.avatarUrl} size="md" />
-                <span className="text-sm font-bold wrap-anywhere">{user.displayName}</span>
+                <span className="min-w-0 flex-1 text-sm font-bold wrap-anywhere">
+                  {user.displayName}
+                </span>
+                <ReportUserButton real targetUserId={user.userId} />
               </li>
             ))}
           </ul>
