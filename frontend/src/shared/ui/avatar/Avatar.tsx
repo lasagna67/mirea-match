@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { cn } from '@/shared/lib/cn'
 
 type AvatarProps = {
@@ -16,6 +18,7 @@ const sizes = {
 }
 
 export function Avatar({ name, src, size = 'md', loading = 'lazy', className }: AvatarProps) {
+  const [unavailable, setUnavailable] = useState<string>()
   const initials = name
     .trim()
     .split(/\s+/)
@@ -32,9 +35,10 @@ export function Avatar({ name, src, size = 'md', loading = 'lazy', className }: 
         className,
       )}
     >
-      {src ? (
+      {src && src !== unavailable ? (
         <img
           src={src}
+          onError={() => setUnavailable(src)}
           alt={name}
           loading={loading}
           decoding="async"
