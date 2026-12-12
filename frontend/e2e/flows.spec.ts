@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
-async function login(page: Page) {
-  await page.getByLabel('Демоаккаунт').selectOption('student')
+async function login(page: Page, role = 'student') {
+  await page.getByLabel('Демоаккаунт').selectOption(role)
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
+}
+
+async function logout(page: Page) {
+  await page.getByRole('link', { name: 'Профиль' }).click()
+  await page.getByRole('link', { name: 'Настройки' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
+  await expect(page).toHaveURL(/\/login$/)
 }
 
 async function swipeLeft(page: Page, card: Locator, touch: boolean) {
@@ -45,6 +53,31 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-10T12:00:00Z'))
 })
 
+const missingHandlerPath = '/api/v1/missing-mock-handler'
+
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([])
+  const unexpectedErrors = (await page.consoleMessages()).filter((message) => {
+    // The negative test intentionally produces a 501 in the browser.
+    return message.type() === 'error' && !message.location().url.endsWith(missingHandlerPath)
+  })
+  expect(unexpectedErrors.map((message) => message.text())).toEqual([])
+
+  const unexpectedApiResponses = (await page.requests()).flatMap((request) => {
+    const path = new URL(request.url()).pathname
+    const response = request.existingResponse()
+    if (!path.startsWith('/api/') || !response) return []
+    if (
+      response.fromServiceWorker() &&
+      (response.status() !== 501 || path === missingHandlerPath)
+    ) {
+      return []
+    }
+    return [`${request.method()} ${request.url()} (${response.status()})`]
+  })
+  expect(unexpectedApiResponses).toEqual([])
+})
+
 test('signs into protected search, recovers the session on reload and logs out', async ({
   page,
 }) => {
@@ -56,11 +89,7 @@ test('signs into protected search, recovers the session on reload and logs out',
   await page.reload()
   await expect(page.getByRole('group', { name: 'Режим поиска' })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Профиль' }).click()
-  await page.getByRole('link', { name: 'Настройки' }).click()
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
-  await expect(page).toHaveURL(/\/login$/)
+  await logout(page)
   await page.goto('/search')
   await expect(page).toHaveURL(/\/login$/)
 })
@@ -115,13 +144,19 @@ test('switches to team search, filters by skill and swipes past a candidate', as
   await expect(page.getByRole('heading', { name: 'Анкет больше нет' })).toBeVisible()
 })
 
-test('opens an event from the events list', async ({ page }) => {
+test('joins an event from the list, finds company, then leaves the event', async ({ page }) => {
   await page.goto('/login')
   await login(page)
   await page.getByRole('link', { name: 'События' }).click()
   await page.getByRole('link', { name: /Хакатон МИРЭА/ }).click()
   await expect(page.getByRole('heading', { name: 'Хакатон МИРЭА', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'О мероприятии' })).toBeVisible()
+  await page.getByRole('button', { name: 'Участвую', exact: true }).click()
+  await page.getByRole('button', { name: 'Найти участников' }).click()
+  await expect(page.getByRole('button', { name: /^Анкета Мария Соколова/ })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('button', { name: 'Снять отметку' }).click()
+  await expect(page.getByRole('button', { name: 'Участвую', exact: true })).toBeVisible()
 })
 
 test('opens an existing chat and sends a message', async ({ page }) => {
@@ -137,17 +172,92 @@ test('opens an existing chat and sends a message', async ({ page }) => {
   await expect(page.getByRole('main').getByText(message, { exact: true })).toBeVisible()
 })
 
+test('accepts an incoming invitation and starts a chat from the match', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  await page.getByRole('link', { name: 'Мэтчи' }).click()
+  await page.getByRole('button', { name: 'Принять', exact: true }).first().click()
+  await page.getByRole('link', { name: /Анна Петрова.*Начать общение/ }).click()
+  await expect(page).toHaveURL(/\/matches\/[^/]+\/success$/)
+  await page.getByRole('button', { name: 'Начать общение' }).click()
+  await expect(page.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
+})
+
+test('saves notification preferences through MSW', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  await page.getByRole('link', { name: 'Профиль' }).click()
+  await page.getByRole('link', { name: 'Настройки' }).click()
+  const setting = page.getByRole('switch', { name: 'Новые сообщения' })
+  await expect(setting).toHaveAttribute('aria-checked', 'true')
+
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/me/notification-settings/') &&
+        response.request().method() === 'PUT',
+    ),
+    setting.click(),
+  ])
+  expect(response.fromServiceWorker()).toBe(true)
+  expect(response.ok()).toBe(true)
+  await expect(setting).toHaveAttribute('aria-checked', 'false')
+})
+
+test('submits a student report and resolves it as a demo administrator', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  await expect(page).toHaveURL(/\/search$/)
+  await page.goto('/search/demo-alexander')
+  await page.getByRole('button', { name: 'Пожаловаться на пользователя' }).click()
+  await page.getByRole('radio', { name: 'Спам' }).check()
+  await page.getByLabel('Дополнительное описание').fill('Жалоба из деморежима')
+  await page.getByRole('button', { name: 'Отправить жалобу' }).click()
+  await expect(page.getByRole('heading', { name: 'Жалоба отправлена' })).toBeVisible()
+  await page.getByRole('button', { name: 'Готово' }).click()
+
+  await logout(page)
+  await login(page, 'admin')
+  await page.getByRole('link', { name: 'Жалобы' }).click()
+  await page.getByRole('link', { name: /Жалоба из деморежима/ }).click()
+  await page.getByRole('button', { name: 'Взять в работу' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Завершить рассмотрение' }).click()
+  await expect(page.getByText('Рассмотрение завершено.')).toBeVisible()
+})
+
+test('creates and edits an event as a demo administrator', async ({ page }) => {
+  await page.goto('/login')
+  await login(page, 'admin')
+  await page.getByRole('link', { name: 'Создать мероприятие' }).click()
+  await page.getByLabel('Название мероприятия').fill('Демо-встреча')
+  await page.getByLabel('Описание', { exact: true }).fill('Встреча для проверки деморежима')
+  await page.getByLabel('Дата мероприятия').fill('2027-01-26')
+  await page.getByRole('button', { name: 'Опубликовать мероприятие' }).click()
+  await expect(page.getByRole('heading', { name: 'Демо-встреча', exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Редактировать мероприятие' }).click()
+  await page.getByLabel('Название мероприятия').fill('Обновлённая демо-встреча')
+  await page.getByRole('button', { name: 'Сохранить изменения' }).click()
+  await expect(page.getByRole('heading', { name: 'Обновлённая демо-встреча' })).toBeVisible()
+})
+
 test('returns a mock error for an API route without a handler', async ({ page }) => {
   await page.goto('/login')
   await expect(page.getByLabel('Демоаккаунт')).toBeVisible()
 
-  const result = await page.evaluate(async () => {
-    const response = await fetch('/api/v1/missing-mock-handler')
+  const result = await page.evaluate(async (path) => {
+    const response = await fetch(path)
     return { status: response.status, body: await response.json() }
-  })
+  }, missingHandlerPath)
 
   expect(result).toMatchObject({
     status: 501,
     body: { error: { code: 'MOCK_HANDLER_MISSING' } },
   })
+})
+
+test('never proxies API calls that bypass the mock service worker', async ({ request }) => {
+  const response = await request.get('/api/v1/me', { headers: { Accept: 'application/json' } })
+  expect(response.status()).toBe(404)
 })

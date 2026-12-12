@@ -45,7 +45,8 @@ export default defineConfig({
       url: 'http://127.0.0.1:4175/health',
     },
     {
-      command: 'npm run dev -- --mode auth-e2e --host localhost --port 4174 --strictPort',
+      command:
+        'npm run dev -- --mode auth-e2e --host localhost --port 4174 --strictPort --bypass-lock',
       url: authBaseURL,
       env: {
         NODE_ENV: 'development',
@@ -55,11 +56,13 @@ export default defineConfig({
       },
     },
     {
-      command: 'npm run dev -- --mode e2e --host 127.0.0.1 --port 4173 --strictPort',
+      command: 'npm run dev -- --mode e2e --host 127.0.0.1 --port 4173 --strictPort --bypass-lock',
       url: baseURL,
       env: {
         NODE_ENV: 'development',
-        VITE_API_MODE: 'mock',
+        // Override any real mode in .env.local and exercise the development default.
+        VITE_API_MODE: '',
+        API_PROXY_TARGET: 'http://127.0.0.1:4175',
         VITE_ENABLE_QUERY_DEVTOOLS: 'false',
       },
     },
