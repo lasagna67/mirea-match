@@ -10,9 +10,17 @@ export type LastMessagePreview = components['schemas']['LastMessagePreview']
 
 export type MessagePage = components['schemas']['MessagePage']
 
-export type SendMessageRequest = components['schemas']['SendMessageRequest']
+// The demo HTTP handlers use these payloads for chat writes.
+export type SendMessageRequest = {
+  clientMessageId: components['schemas']['Id']
+  text: string
+  replyToId?: components['schemas']['Id']
+}
 
-export type ReadCursor = components['schemas']['ReadCursor']
+export type ReadCursor = {
+  lastReadMessageId: components['schemas']['Id']
+  updatedAt: components['schemas']['Timestamp']
+}
 
 export type CreateChatRequest = components['schemas']['CreateChatRequest']
 
