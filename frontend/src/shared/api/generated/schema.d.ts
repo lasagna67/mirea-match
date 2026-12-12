@@ -642,6 +642,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Включить Web Push на устройстве
+         * @description Сохраняет подписку браузера на Web Push для пользователя из сессии. Повторный запрос с тем же endpoint от этого пользователя обновляет ключи и возвращает прежний subscriptionId.
+         */
+        put: operations["upsertPushSubscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/push-subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Выключить все Web Push на устройстве
+         * @description Удаляет подписку текущего пользователя. Web Push прекращается для всех категорий на этом устройстве. Лента, настройки категорий и подписки на других устройствах сохраняются. После 204 клиент может снять подписку в браузере.
+         */
+        delete: operations["deletePushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports": {
         parameters: {
             query?: never;
@@ -1099,6 +1139,22 @@ export interface components {
         };
         SetNotificationEnabled: {
             enabled: boolean;
+        };
+        PushSubscriptionRequest: {
+            /**
+             * Format: uri
+             * @description HTTPS-адрес доставки из подписки браузера.
+             */
+            endpoint: string;
+            keys: {
+                /** @description Публичный ключ подписки в Base64 URL-safe. */
+                p256dh: string;
+                /** @description Секрет подписки в Base64 URL-safe. */
+                auth: string;
+            };
+        };
+        PushSubscriptionReceipt: {
+            subscriptionId: components["schemas"]["Id"];
         };
         /**
          * @description Предлагаемые значения API; ERD содержит enum report_status, но не перечисляет его значения. Сверить с миграциями.
@@ -3468,6 +3524,69 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    upsertPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Подписка сохранена. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Подписка уже привязана к другому аккаунту. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: components["responses"]["UnprocessableContent"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deletePushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор из ответа на сохранение подписки. */
+                subscriptionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Подписка удалена или уже отсутствует. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };

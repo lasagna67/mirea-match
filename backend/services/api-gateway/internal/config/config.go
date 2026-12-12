@@ -12,15 +12,16 @@ type HTTPConfig = shared.HTTPConfig
 type LoggingConfig = shared.LoggingConfig
 
 type Config struct {
-	AppName            string
-	Environment        string
-	HTTP               HTTPConfig
-	Logging            LoggingConfig
-	AuthGRPCAddr       string
-	EventGRPCAddr      string
-	ProfileGRPCAddr    string
-	ModerationGRPCAddr string
-	AuthAllowedOrigins []string
+	AppName              string
+	Environment          string
+	HTTP                 HTTPConfig
+	Logging              LoggingConfig
+	AuthGRPCAddr         string
+	EventGRPCAddr        string
+	ProfileGRPCAddr      string
+	ModerationGRPCAddr   string
+	NotificationGRPCAddr string
+	AuthAllowedOrigins   []string
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -50,6 +51,10 @@ func ParseEnvConfig() (*Config, error) {
 	if moderationAddr == "" {
 		return nil, errors.New("API_GATEWAY_MODERATION_GRPC_ADDR must not be empty")
 	}
+	notificationAddr := strings.TrimSpace(values.Get("NOTIFICATION_GRPC_ADDR", "notification:50051"))
+	if notificationAddr == "" {
+		return nil, errors.New("API_GATEWAY_NOTIFICATION_GRPC_ADDR must not be empty")
+	}
 	var origins []string
 	for _, origin := range strings.Split(values.Get("AUTH_ALLOWED_ORIGINS", ""), ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
@@ -57,14 +62,15 @@ func ParseEnvConfig() (*Config, error) {
 		}
 	}
 	return &Config{
-		AppName:            service,
-		Environment:        values.Get("ENVIRONMENT", "development"),
-		HTTP:               transport,
-		Logging:            shared.ReadLogging(values),
-		AuthGRPCAddr:       authAddr,
-		EventGRPCAddr:      eventAddr,
-		ProfileGRPCAddr:    profileAddr,
-		ModerationGRPCAddr: moderationAddr,
-		AuthAllowedOrigins: origins,
+		AppName:              service,
+		Environment:          values.Get("ENVIRONMENT", "development"),
+		HTTP:                 transport,
+		Logging:              shared.ReadLogging(values),
+		AuthGRPCAddr:         authAddr,
+		EventGRPCAddr:        eventAddr,
+		ProfileGRPCAddr:      profileAddr,
+		ModerationGRPCAddr:   moderationAddr,
+		NotificationGRPCAddr: notificationAddr,
+		AuthAllowedOrigins:   origins,
 	}, nil
 }
