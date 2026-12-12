@@ -35,7 +35,9 @@ export function EventCard({ event }: EventCardProps) {
         </div>
 
         <div>
-          <h3 className="text-lg leading-tight font-extrabold text-foreground">{event.title}</h3>
+          <h3 className="text-lg leading-tight font-extrabold wrap-anywhere text-foreground">
+            {event.title}
+          </h3>
 
           <p className="mt-1 text-xs text-muted">{event.organizer.displayName}</p>
         </div>

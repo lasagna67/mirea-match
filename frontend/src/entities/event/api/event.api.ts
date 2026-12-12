@@ -2,7 +2,7 @@ import { apiClient } from '@/shared/api'
 
 import type { operations } from '@/shared/api'
 
-import type { EventListParams } from '../model/types'
+import type { EventListParams, EventMemberParams } from '../model/types'
 
 export const eventApi = {
   async getList(params: EventListParams = {}, signal?: AbortSignal) {
@@ -29,22 +29,45 @@ export const eventApi = {
     return data
   },
 
-  async join(eventId: operations['joinEvent']['parameters']['path']['eventId']): Promise<void> {
-    await apiClient.put<void>(`/events/${encodeURIComponent(eventId)}/members/me`)
+  async getMembers(
+    eventId: operations['listEventMembers']['parameters']['path']['eventId'],
+    params: EventMemberParams = {},
+    signal?: AbortSignal,
+  ) {
+    const { data } = await apiClient.get<
+      operations['listEventMembers']['responses'][200]['content']['application/json']
+    >(`/events/${encodeURIComponent(eventId)}/members`, { params, signal })
+
+    return data
   },
 
-  async leave(eventId: operations['leaveEvent']['parameters']['path']['eventId']): Promise<void> {
-    await apiClient.delete<void>(`/events/${encodeURIComponent(eventId)}/members/me`)
+  async join(
+    eventId: operations['joinEvent']['parameters']['path']['eventId'],
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await apiClient.put<void>(`/events/${encodeURIComponent(eventId)}/members/me`, undefined, {
+      signal,
+    })
+  },
+
+  async leave(
+    eventId: operations['leaveEvent']['parameters']['path']['eventId'],
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await apiClient.delete<void>(`/events/${encodeURIComponent(eventId)}/members/me`, { signal })
   },
 
   async create(
     input: operations['createEvent']['requestBody']['content']['application/json'],
-    role: string,
+    role?: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
   ) {
     const { data } = await apiClient.post<
       operations['createEvent']['responses'][201]['content']['application/json']
     >('/events', input, {
-      headers: { 'X-Demo-Role': role },
+      headers: { 'X-Demo-Role': role, 'Idempotency-Key': idempotencyKey },
+      signal,
     })
 
     return data
@@ -53,12 +76,14 @@ export const eventApi = {
   async update(
     eventId: operations['updateEvent']['parameters']['path']['eventId'],
     input: operations['updateEvent']['requestBody']['content']['application/json'],
-    role: string,
+    role?: string,
+    signal?: AbortSignal,
   ) {
     const { data } = await apiClient.patch<
       operations['updateEvent']['responses'][200]['content']['application/json']
     >(`/events/${encodeURIComponent(eventId)}`, input, {
       headers: { 'X-Demo-Role': role },
+      signal,
     })
 
     return data
