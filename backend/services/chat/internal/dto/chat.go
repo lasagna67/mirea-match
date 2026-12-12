@@ -1,0 +1,52 @@
+package dto
+
+import "time"
+
+type ChatType string
+
+const (
+	ChatTypeDirect ChatType = "DIRECT"
+	ChatTypeGroup  ChatType = "GROUP"
+)
+
+type Chat struct {
+	ID        string
+	Type      ChatType
+	MatchID   *string
+	CreatedAt time.Time
+}
+
+type ChatMember struct {
+	ChatID            string
+	UserID            string
+	JoinedAt          time.Time
+	LastReadMessageID *string
+}
+
+type Message struct {
+	ID              string
+	ChatID          string
+	SenderID        string
+	ClientMessageID string
+	ReplyToID       *string
+	Text            string
+	CreatedAt       time.Time
+}
+
+type ChatDetails struct {
+	Chat
+	MemberIDs   []string
+	LastMessage *MessagePreview
+}
+
+type MessagePreview struct {
+	ID        string
+	SenderID  string
+	Text      string
+	CreatedAt time.Time
+}
+
+type PagePosition struct {
+	CreatedAt time.Time
+	ID        string
+}

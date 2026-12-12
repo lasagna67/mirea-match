@@ -2,4 +2,141 @@ syntax = "proto3";
 
 package chat.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1;chatv1";
+
+service ChatService {
+  rpc ListChats(ListChatsRequest) returns (ListChatsResponse);
+  rpc GetChat(GetChatRequest) returns (GetChatResponse);
+  rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
+
+  // Gateway opens one stream per WebSocket session and supplies the authenticated
+  // user's UUID in trusted gRPC metadata (x-user-id) for the lifetime of the stream.
+  rpc Connect(stream ConnectRequest) returns (stream ConnectResponse);
+}
+
+message ListChatsRequest {
+  string cursor = 1;
+  int32 limit = 2;
+}
+
+message ListChatsResponse {
+  repeated ChatDetails items = 1;
+  optional string next_cursor = 2;
+}
+
+message GetChatRequest {
+  string chat_id = 1;
+}
+
+message GetChatResponse {
+  ChatDetails chat = 1;
+}
+
+message ListChatMessagesRequest {
+  string chat_id = 1;
+  string before = 2;
+  string after = 3;
+  int32 limit = 4;
+}
+
+message ListChatMessagesResponse {
+  repeated Message items = 1;
+  optional string next_cursor = 2;
+  string sync_cursor = 3;
+}
+
+message ChatDetails {
+  string chat_id = 1;
+  string type = 2;
+  google.protobuf.Timestamp created_at = 3;
+  repeated string member_ids = 4;
+  ChatMessagePreview last_message = 5;
+  optional string match_id = 6;
+}
+
+message ChatMessagePreview {
+  string message_id = 1;
+  string sender_id = 2;
+  string text = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message ConnectRequest {
+  string request_id = 1;
+
+  oneof event {
+    SendMessage send_message = 2;
+    ReadMessage read_message = 3;
+    TypingCommand typing_start = 4;
+    TypingCommand typing_stop = 5;
+  }
+}
+
+message ConnectResponse {
+  // Present for acknowledgements and errors correlated with a client command.
+  optional string request_id = 1;
+
+  oneof event {
+    Message message_new = 2;
+    Message message_ack = 3;
+    ReadNotification message_read = 4;
+    TypingNotification typing_start = 5;
+    TypingNotification typing_stop = 6;
+    EventError error = 7;
+  }
+}
+
+// All chat, message and user IDs are UUID strings.
+message SendMessage {
+  string chat_id = 1;
+  string text = 2;
+  // Reuse this UUID on retries. Chat deduplicates by sender ID and this ID.
+  string client_message_id = 3;
+  optional string reply_to_id = 4;
+}
+
+message Message {
+  string message_id = 1;
+  string chat_id = 2;
+  string sender_id = 3;
+  string text = 4;
+  string client_message_id = 5;
+  optional string reply_to_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ReadMessage {
+  string chat_id = 1;
+  string last_read_message_id = 2;
+}
+
+message ReadNotification {
+  string chat_id = 1;
+  string last_read_message_id = 2;
+  string user_id = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+
+message TypingCommand {
+  string chat_id = 1;
+}
+
+message TypingNotification {
+  string chat_id = 1;
+  string user_id = 2;
+}
+
+// A command error leaves the stream open. Terminal failures use gRPC status.
+message EventError {
+  string code = 1;
+  string message = 2;
+  repeated ErrorField fields = 3;
+}
+
+message ErrorField {
+  string field = 1;
+  string code = 2;
+  optional string message = 3;
+}

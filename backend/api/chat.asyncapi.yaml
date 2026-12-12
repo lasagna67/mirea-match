@@ -1,0 +1,254 @@
+asyncapi: 3.0.0
+info:
+  title: Matcher Chat WebSocket API
+  version: 0.1.0-draft
+  description: >-
+    Протокол API Gateway. Одна WebSocket-сессия обслуживает все доступные пользователю диалоги.
+    Каждый текстовый кадр содержит одно JSON-событие. Команды содержат request_id для корреляции.
+    Входящие события рассылки приходят без request_id. Идентификатор пользователя Gateway определяет по сессии,
+    Chat проверяет права доступа к указанному чату для каждой команды и при рассылке.
+x-openapi: ./openapi.yaml#/paths/~1ws~1chat/get
+x-contract-notes: ./chat-contract.md
+defaultContentType: application/json
+servers:
+  gateway:
+    host: '{gatewayHost}'
+    protocol: wss
+    description: Тот же хост и порт, что у веб-приложения. Cookie matcher_session браузер передаёт при Upgrade.
+    variables:
+      gatewayHost:
+        description: Хост веб-приложения с портом, если он необходим.
+    security:
+    - $ref: '#/components/securitySchemes/sessionCookie'
+channels:
+  chat:
+    address: /api/v1/ws/chat
+    servers:
+    - $ref: '#/servers/gateway'
+    bindings:
+      ws:
+        method: GET
+        bindingVersion: '0.1.0'
+    messages:
+      messageSend: { $ref: '#/components/messages/messageSend' }
+      readCommand: { $ref: '#/components/messages/readCommand' }
+      typingStartCommand: { $ref: '#/components/messages/typingStartCommand' }
+      typingStopCommand: { $ref: '#/components/messages/typingStopCommand' }
+      messageNew: { $ref: '#/components/messages/messageNew' }
+      messageAck: { $ref: '#/components/messages/messageAck' }
+      readNotification: { $ref: '#/components/messages/readNotification' }
+      typingStartNotification: { $ref: '#/components/messages/typingStartNotification' }
+      typingStopNotification: { $ref: '#/components/messages/typingStopNotification' }
+      error: { $ref: '#/components/messages/error' }
+operations:
+  receiveCommands:
+    action: receive
+    channel: { $ref: '#/channels/chat' }
+    messages:
+    - $ref: '#/channels/chat/messages/messageSend'
+    - $ref: '#/channels/chat/messages/readCommand'
+    - $ref: '#/channels/chat/messages/typingStartCommand'
+    - $ref: '#/channels/chat/messages/typingStopCommand'
+  sendEvents:
+    action: send
+    channel: { $ref: '#/channels/chat' }
+    messages:
+    - $ref: '#/channels/chat/messages/messageNew'
+    - $ref: '#/channels/chat/messages/messageAck'
+    - $ref: '#/channels/chat/messages/readNotification'
+    - $ref: '#/channels/chat/messages/typingStartNotification'
+    - $ref: '#/channels/chat/messages/typingStopNotification'
+    - $ref: '#/channels/chat/messages/error'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: httpApiKey
+      in: cookie
+      name: matcher_session
+  correlationIds:
+    requestId:
+      location: '$message.payload#/request_id'
+  messages:
+    messageSend:
+      summary: Повтор с тем же client_message_id после переподключения безопасен.
+      correlationId: { $ref: '#/components/correlationIds/requestId' }
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, request_id, payload]
+        properties:
+          type: { type: string, enum: [message.send] }
+          request_id: { $ref: '#/components/schemas/RequestId' }
+          payload: { $ref: '#/components/schemas/SendPayload' }
+    readCommand:
+      summary: Подтверждает прочтение до указанного сообщения включительно.
+      correlationId: { $ref: '#/components/correlationIds/requestId' }
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, request_id, payload]
+        properties:
+          type: { type: string, enum: [message.read] }
+          request_id: { $ref: '#/components/schemas/RequestId' }
+          payload: { $ref: '#/components/schemas/ReadCommandPayload' }
+    typingStartCommand:
+      summary: Начало набора текста.
+      correlationId: { $ref: '#/components/correlationIds/requestId' }
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, request_id, payload]
+        properties:
+          type: { type: string, enum: [typing.start] }
+          request_id: { $ref: '#/components/schemas/RequestId' }
+          payload: { $ref: '#/components/schemas/TypingCommandPayload' }
+    typingStopCommand:
+      summary: Завершение набора текста.
+      correlationId: { $ref: '#/components/correlationIds/requestId' }
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, request_id, payload]
+        properties:
+          type: { type: string, enum: [typing.stop] }
+          request_id: { $ref: '#/components/schemas/RequestId' }
+          payload: { $ref: '#/components/schemas/TypingCommandPayload' }
+    messageNew:
+      summary: Сохранённое сообщение для других активных сессий участников, включая другие сессии отправителя.
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, payload]
+        properties:
+          type: { type: string, enum: [message.new] }
+          payload: { $ref: '#/components/schemas/MessagePayload' }
+    messageAck:
+      summary: Ответ отправителю после сохранения или идемпотентного повтора.
+      correlationId: { $ref: '#/components/correlationIds/requestId' }
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, request_id, payload]
+        properties:
+          type: { type: string, enum: [message.ack] }
+          request_id: { $ref: '#/components/schemas/RequestId' }
+          payload: { $ref: '#/components/schemas/MessagePayload' }
+    readNotification:
+      summary: Уведомление других активных сессий участников о продвижении курсора.
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, payload]
+        properties:
+          type: { type: string, enum: [message.read] }
+          payload: { $ref: '#/components/schemas/ReadNotificationPayload' }
+    typingStartNotification:
+      summary: Уведомление других участников о начале набора.
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, payload]
+        properties:
+          type: { type: string, enum: [typing.start] }
+          payload: { $ref: '#/components/schemas/TypingNotificationPayload' }
+    typingStopNotification:
+      summary: Уведомление других участников о завершении набора.
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, payload]
+        properties:
+          type: { type: string, enum: [typing.stop] }
+          payload: { $ref: '#/components/schemas/TypingNotificationPayload' }
+    error:
+      summary: Ошибка обработки. Gateway возвращает request_id команды, если его удалось извлечь.
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, payload]
+        properties:
+          type: { type: string, enum: [error] }
+          request_id: { $ref: '#/components/schemas/RequestId' }
+          payload: { $ref: '#/components/schemas/ErrorPayload' }
+  schemas:
+    Id: { type: string, format: uuid }
+    RequestId: { type: string, minLength: 1 }
+    Timestamp: { type: string, format: date-time }
+    SendPayload:
+      type: object
+      additionalProperties: false
+      required: [chatId, client_message_id, text]
+      properties:
+        chatId: { $ref: '#/components/schemas/Id' }
+        client_message_id: { $ref: '#/components/schemas/Id' }
+        text: { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+        replyToId: { $ref: '#/components/schemas/Id' }
+    MessagePayload:
+      type: object
+      additionalProperties: false
+      required: [chatId, messageId, senderUserId, client_message_id, text, sentAt]
+      properties:
+        chatId: { $ref: '#/components/schemas/Id' }
+        messageId: { $ref: '#/components/schemas/Id' }
+        senderUserId: { $ref: '#/components/schemas/Id' }
+        client_message_id: { $ref: '#/components/schemas/Id' }
+        text: { type: string, minLength: 1, maxLength: 1000 }
+        sentAt: { $ref: '#/components/schemas/Timestamp' }
+        replyToId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+    ReadCommandPayload:
+      type: object
+      additionalProperties: false
+      required: [chatId, lastReadMessageId]
+      properties:
+        chatId: { $ref: '#/components/schemas/Id' }
+        lastReadMessageId: { $ref: '#/components/schemas/Id' }
+    ReadNotificationPayload:
+      type: object
+      additionalProperties: false
+      required: [chatId, lastReadMessageId, userId, updatedAt]
+      properties:
+        chatId: { $ref: '#/components/schemas/Id' }
+        lastReadMessageId: { $ref: '#/components/schemas/Id' }
+        userId: { $ref: '#/components/schemas/Id' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    TypingCommandPayload:
+      type: object
+      additionalProperties: false
+      required: [chatId]
+      properties:
+        chatId: { $ref: '#/components/schemas/Id' }
+    TypingNotificationPayload:
+      type: object
+      additionalProperties: false
+      required: [chatId, userId]
+      properties:
+        chatId: { $ref: '#/components/schemas/Id' }
+        userId: { $ref: '#/components/schemas/Id' }
+    ErrorPayload:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId:
+              type: string
+              description: Диагностический ID шлюза в формате ApiError. Корреляция команды использует request_id конверта.
+            fields:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [field, code]
+                properties:
+                  field: { type: string }
+                  code: { type: string }
+                  message: { type: string }

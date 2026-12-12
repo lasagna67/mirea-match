@@ -1,0 +1,292 @@
+package repo_test
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"net"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	pb "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/dto"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/handler"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/hub"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/repo"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/service"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
+)
+
+func TestChatRepository(t *testing.T) {
+	dsn := os.Getenv("CHAT_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("set CHAT_TEST_POSTGRES_DSN to run PostgreSQL integration tests")
+	}
+
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal("invalid Chat test DSN")
+	}
+	schema := pgx.Identifier{"chat_test_" + strings.ToLower(rand.Text())}.Sanitize()
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	ctx := t.Context()
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := pool.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
+			t.Errorf("drop test schema: %v", err)
+		}
+	}()
+	migration, err := os.ReadFile("../../migrations/20261212000000_create_chat_tables.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(migration), "-- +goose Down")
+	if _, err := pool.Exec(ctx, up, pgx.QueryExecModeSimpleProtocol); err != nil {
+		t.Fatal(err)
+	}
+
+	const sender = "d48b72dd-f191-4d2a-abb8-13213955e996"
+	const otherUser = "16d9d59d-b262-4aaa-8256-012f477cf109"
+	store := repo.NewRepository(pool)
+	if _, _, err := store.CreateChat(ctx, sender, "invalid-uuid", dto.ChatTypeDirect); err == nil {
+		t.Fatal("expected invalid member to fail chat creation")
+	}
+	var count int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM chats").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("chats after failed creation = %d, error = %v", count, err)
+	}
+	if _, _, err := store.CreateChat(ctx, sender, otherUser, dto.ChatType("INVALID")); err == nil {
+		t.Fatal("expected PostgreSQL to reject an invalid chat type")
+	}
+	groupID, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeGroup)
+	if err != nil || !created || groupID == "" {
+		t.Fatalf("create group = %q, created = %t, error = %v", groupID, created, err)
+	}
+	id, created, err := store.CreateChat(ctx, otherUser, sender, dto.ChatTypeDirect)
+	if err != nil || !created || id == groupID {
+		t.Fatalf("create direct next to group = %q, created = %t, error = %v", id, created, err)
+	}
+	chat, err := store.GetChat(ctx, sender, id)
+	if err != nil || chat.ID == "" || chat.CreatedAt.IsZero() {
+		t.Fatalf("create chat = %+v, error = %v", chat, err)
+	}
+
+	input := dto.Message{
+		ChatID: chat.ID, SenderID: sender,
+		ClientMessageID: "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90", Text: "hello",
+	}
+	saved, created, err := store.SaveMessage(ctx, input)
+	if err != nil || !created || saved.ID == "" || saved.CreatedAt.IsZero() || saved.ReplyToID != nil {
+		t.Fatalf("save message = %+v, created = %t, error = %v", saved, created, err)
+	}
+	replayed, created, err := store.SaveMessage(ctx, input)
+	if err != nil || created || replayed != saved {
+		t.Fatalf("replay = %+v, created = %t, error = %v", replayed, created, err)
+	}
+	input.Text = "changed"
+	if _, _, err := store.SaveMessage(ctx, input); !errors.Is(err, repo.ErrMessageConflict) {
+		t.Fatalf("conflicting replay error = %v", err)
+	}
+	input.SenderID = otherUser
+	input.ReplyToID = &saved.ID
+	reply, created, err := store.SaveMessage(ctx, input)
+	if err != nil || !created || reply.ReplyToID == nil || *reply.ReplyToID != saved.ID {
+		t.Fatalf("save reply = %+v, created = %t, error = %v", reply, created, err)
+	}
+
+	t.Run("stream sends ack and delivers saved reply", func(t *testing.T) {
+		testChatStream(t, store, chat.ID, sender, otherUser, saved.ID)
+	})
+}
+
+func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, senderID, recipientID, replyToID string) {
+	t.Helper()
+	listener := bufconn.Listen(1 << 20)
+	server := grpc.NewServer()
+	pb.RegisterChatServiceServer(server, handler.NewChat(hub.New(), service.NewMessages(store), service.NewDialogs(store)))
+	go func() { _ = server.Serve(listener) }()
+	defer server.Stop()
+
+	conn, err := grpc.NewClient("passthrough:///chat-test", grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			return listener.DialContext(ctx)
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	client := pb.NewChatServiceClient(conn)
+	open := func(userID string) pb.ChatService_ConnectClient {
+		t.Helper()
+		stream, err := client.Connect(metadata.AppendToOutgoingContext(ctx, "x-user-id", userID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stream
+	}
+	recipient := open(recipientID)
+	if err := recipient.Send(&pb.ConnectRequest{RequestId: "ready"}); err != nil {
+		t.Fatal(err)
+	}
+	if response, err := recipient.Recv(); err != nil || response.GetError().GetCode() != "BAD_REQUEST" {
+		t.Fatalf("recipient registration response = %v, error = %v", response, err)
+	}
+
+	sender := open(senderID)
+	if err := sender.Send(&pb.ConnectRequest{
+		RequestId: "send",
+		Event: &pb.ConnectRequest_SendMessage{SendMessage: &pb.SendMessage{
+			ChatId: chatID, Text: "stream reply", ReplyToId: &replyToID,
+			ClientMessageId: "3868a7fb-1c96-4ca6-843c-7f6f811822a5",
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	ack, err := sender.Recv()
+	if err != nil || ack.GetRequestId() != "send" || ack.GetMessageAck().GetReplyToId() != replyToID {
+		t.Fatalf("sender acknowledgement = %v, error = %v", ack, err)
+	}
+	event, err := recipient.Recv()
+	if err != nil || event.GetMessageNew().GetMessageId() != ack.GetMessageAck().GetMessageId() {
+		t.Fatalf("recipient event = %v, error = %v", event, err)
+	}
+
+	t.Run("read and typing events", func(t *testing.T) {
+		observer := open(senderID)
+		if err := observer.Send(&pb.ConnectRequest{RequestId: "ready"}); err != nil {
+			t.Fatal(err)
+		}
+		if response, err := observer.Recv(); err != nil || response.GetError().GetCode() != "BAD_REQUEST" {
+			t.Fatalf("observer registration response = %v, error = %v", response, err)
+		}
+		lastID := ack.GetMessageAck().GetMessageId()
+		read := func(id string) {
+			t.Helper()
+			if err := recipient.Send(&pb.ConnectRequest{
+				RequestId: "read",
+				Event: &pb.ConnectRequest_ReadMessage{ReadMessage: &pb.ReadMessage{
+					ChatId: chatID, LastReadMessageId: id,
+				}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		recv := func() *pb.ConnectResponse {
+			t.Helper()
+			response, err := observer.Recv()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return response
+		}
+
+		read("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+		if response, err := recipient.Recv(); err != nil || response.GetError().GetCode() != "NOT_FOUND" || response.GetRequestId() != "read" {
+			t.Fatalf("read missing message = %v, error = %v", response, err)
+		}
+		read(lastID)
+		notice := recv().GetMessageRead()
+		if notice.GetLastReadMessageId() != lastID || notice.GetChatId() != chatID ||
+			notice.GetUserId() != recipientID || notice.GetUpdatedAt() == nil {
+			t.Fatalf("unexpected read notification: %v", notice)
+		}
+
+		read(lastID)
+		read(replyToID)
+		if err := recipient.Send(&pb.ConnectRequest{
+			RequestId: "typing-start",
+			Event:     &pb.ConnectRequest_TypingStart{TypingStart: &pb.TypingCommand{ChatId: chatID}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		start := recv().GetTypingStart()
+		if start.GetUserId() != recipientID || start.GetChatId() != chatID {
+			t.Fatalf("unexpected typing.start notification: %v", start)
+		}
+		if err := recipient.Send(&pb.ConnectRequest{
+			RequestId: "typing-stop",
+			Event:     &pb.ConnectRequest_TypingStop{TypingStop: &pb.TypingCommand{ChatId: chatID}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		stop := recv().GetTypingStop()
+		if stop.GetUserId() != recipientID || stop.GetChatId() != chatID {
+			t.Fatalf("unexpected typing.stop notification: %v", stop)
+		}
+	})
+
+	t.Run("unary chat methods", func(t *testing.T) {
+		testChatUnary(t, ctx, client, store, chatID, senderID, ack.GetMessageAck().GetMessageId())
+	})
+}
+
+func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClient, store *repo.PostgresRepository, chatID, sender, latestID string) {
+	t.Helper()
+	const third = "21d51ef1-66ab-4c0a-a855-6ac43a29d50d"
+	viewer := metadata.AppendToOutgoingContext(ctx, "x-user-id", sender)
+	outsider := metadata.AppendToOutgoingContext(ctx, "x-user-id", third)
+	dialogs := service.NewDialogs(store)
+	createdChat, created, err := dialogs.CreateChat(ctx, sender, sender, third, dto.ChatTypeDirect)
+	if err != nil || !created || len(createdChat.MemberIDs) != 2 {
+		t.Fatalf("create chat = %v, created = %t, error = %v", createdChat, created, err)
+	}
+	replayed, created, err := dialogs.CreateChat(ctx, sender, third, sender, dto.ChatTypeDirect)
+	if err != nil || created || replayed.ID != createdChat.ID {
+		t.Fatalf("repeat create chat = %v, created = %t, error = %v", replayed, created, err)
+	}
+	page, err := client.ListChats(viewer, &pb.ListChatsRequest{Limit: 1})
+	if err != nil || len(page.GetItems()) != 1 || page.GetNextCursor() == "" {
+		t.Fatalf("chat page = %v, error = %v", page, err)
+	}
+	next, err := client.ListChats(viewer, &pb.ListChatsRequest{Limit: 1, Cursor: page.GetNextCursor()})
+	if err != nil || len(next.GetItems()) != 1 || next.GetNextCursor() == "" ||
+		next.GetItems()[0].GetChatId() == page.GetItems()[0].GetChatId() {
+		t.Fatalf("next chat page = %v, error = %v", next, err)
+	}
+	details, err := client.GetChat(viewer, &pb.GetChatRequest{ChatId: chatID})
+	if err != nil || details.GetChat().GetLastMessage().GetMessageId() != latestID {
+		t.Fatalf("chat details = %v, error = %v", details, err)
+	}
+	if _, err := client.GetChat(outsider, &pb.GetChatRequest{ChatId: chatID}); status.Code(err) != codes.NotFound {
+		t.Fatalf("get chat as outsider: %v", err)
+	}
+	if _, err := client.ListChatMessages(outsider, &pb.ListChatMessagesRequest{ChatId: chatID}); status.Code(err) != codes.NotFound {
+		t.Fatalf("get chat history as outsider: %v", err)
+	}
+
+	history, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, Limit: 1})
+	if err != nil || len(history.GetItems()) != 1 || history.GetItems()[0].GetMessageId() != latestID ||
+		history.GetNextCursor() == "" || history.GetSyncCursor() == "" {
+		t.Fatalf("latest history = %v, error = %v", history, err)
+	}
+	older, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, Before: history.GetNextCursor()})
+	if err != nil || len(older.GetItems()) != 2 || older.GetItems()[0].GetText() != "hello" ||
+		older.GetItems()[1].GetText() != "changed" {
+		t.Fatalf("older history = %v, error = %v", older, err)
+	}
+	missed, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, After: older.GetSyncCursor()})
+	if err != nil || len(missed.GetItems()) != 1 || missed.GetItems()[0].GetMessageId() != latestID {
+		t.Fatalf("history after cursor = %v, error = %v", missed, err)
+	}
+}
