@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { RootLayout } from '@/app/layouts/RootLayout'
 import {
   AuthGuard,
+  EventProfileGuard,
   GuestGuard,
   RoleGuard,
   SessionBootstrap,
@@ -79,15 +80,44 @@ export const realRoutes: RouteObject[] = [
                           Component: (await import('@/pages/settings')).OwnProfileSettingsPage,
                         }),
                       },
-                      { path: 'events', element: pending('События') },
-                      { path: 'events/:eventId', element: pending('Событие') },
+                    ],
+                  },
+                  {
+                    Component: EventProfileGuard,
+                    children: [
+                      {
+                        path: 'events',
+                        lazy: async () => {
+                          const { EventsPage } = await import('@/pages/events')
+                          return { element: <EventsPage real /> }
+                        },
+                      },
+                      {
+                        path: 'events/:eventId',
+                        lazy: async () => {
+                          const { EventDetailsPage } = await import('@/pages/event-details')
+                          return { element: <EventDetailsPage real /> }
+                        },
+                      },
                     ],
                   },
                   {
                     element: <RoleGuard roles={['TEACHER', 'ADMIN']} />,
                     children: [
-                      { path: 'events/create', element: pending('Управление мероприятиями') },
-                      { path: 'events/:eventId/edit', element: pending('Управление мероприятием') },
+                      {
+                        path: 'events/create',
+                        lazy: async () => {
+                          const { EventCreatePage } = await import('@/pages/event-create')
+                          return { element: <EventCreatePage real /> }
+                        },
+                      },
+                      {
+                        path: 'events/:eventId/edit',
+                        lazy: async () => {
+                          const { EventCreatePage } = await import('@/pages/event-create')
+                          return { element: <EventCreatePage real /> }
+                        },
+                      },
                     ],
                   },
                   {
