@@ -293,11 +293,15 @@ it('clears private cache and rejects replay if refresh belongs to a different ac
     http.get('/api/v1/events', read),
   )
   await bootstrapSession()
-  queryClient.setQueryData(['account-data'], 'old account')
+  const profileKey = ['profile', 'real', testSession.account.userId]
+  const catalogKey = ['catalog', testSession.account.userId, 'tags']
+  queryClient.setQueryData(profileKey, 'old profile')
+  queryClient.setQueryData(catalogKey, 'old catalog')
   await expect(apiClient.get('/events')).rejects.toMatchObject({ code: 'ERR_CANCELED' })
   expect(read).toHaveBeenCalledTimes(1)
   expect(useSessionStore.getState().account).toEqual(account)
-  expect(queryClient.getQueryData(['account-data'])).toBeUndefined()
+  expect(queryClient.getQueryData(profileKey)).toBeUndefined()
+  expect(queryClient.getQueryData(catalogKey)).toBeUndefined()
 })
 
 it('retains the session on logout failure and allows retry', async () => {
@@ -322,14 +326,14 @@ it('cancels a pending user query and drops its cache on successful logout', asyn
     await pause
     return HttpResponse.json({ private: 'old account' })
   })
-  server.use(...testAuthHandlers(testSession), http.get('/api/v1/events', read))
+  server.use(...testAuthHandlers(testSession), http.get('/api/v1/me/profile', read))
 
   await bootstrapSession()
-  const key = ['account-data']
+  const key = ['profile', 'real', testSession.account.userId]
   const result = queryClient
     .fetchQuery({
       queryKey: key,
-      queryFn: async ({ signal }) => (await apiClient.get('/events', { signal })).data,
+      queryFn: async ({ signal }) => (await apiClient.get('/me/profile', { signal })).data,
     })
     .catch((error: unknown) => error)
   await waitFor(() => expect(read).toHaveBeenCalledTimes(1))

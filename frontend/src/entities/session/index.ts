@@ -8,6 +8,7 @@ export {
   bootstrapSession,
   loginSession,
   logoutSession,
+  syncSessionAccount,
   realSessionRecovery,
   useSessionStore,
 } from './model/session.store'
