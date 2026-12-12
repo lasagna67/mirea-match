@@ -2,12 +2,12 @@ import { delay, http, HttpResponse } from 'msw'
 
 import {
   reportDescriptionLimit,
-  reportReasons,
-  reportStatusLabels,
+  isReportReason,
+  isReportStatus,
   reportTransitions,
 } from '@/entities/report'
 
-import type { AdminReport, AdminReportPage, ReportReceipt, ReportStatus } from '@/entities/report'
+import type { AdminReport, AdminReportPage, ReportReceipt } from '@/entities/report'
 
 import type { Role } from '@/entities/session'
 
@@ -15,7 +15,7 @@ import { env } from '@/shared/config/env'
 
 import { mockProfiles } from '../data/profiles'
 import { mockCandidates } from '../data/candidates'
-import { mockReports } from '../data/reports'
+import { mockReportAttempts, mockReports } from '../data/reports'
 
 const baseUrl = env.apiUrl
 
@@ -61,10 +61,6 @@ function validationError() {
   return reportError(422, 'VALIDATION_ERROR', 'Некорректные данные жалобы')
 }
 
-function isReportStatus(value: unknown): value is ReportStatus {
-  return typeof value === 'string' && Object.keys(reportStatusLabels).includes(value)
-}
-
 export const reportHandlers = [
   // Create report
   http.post(`${baseUrl}/reports`, async ({ request }) => {
@@ -89,7 +85,7 @@ export const reportHandlers = [
     if (
       typeof body.targetUserId !== 'string' ||
       typeof body.reasonCode !== 'string' ||
-      !reportReasons.some((reason) => reason.code === body.reasonCode)
+      !isReportReason(body.reasonCode)
     ) {
       return validationError()
     }
@@ -103,6 +99,21 @@ export const reportHandlers = [
     }
 
     const reporterUserId = mockProfiles[role].userId
+    const nowTime = Date.now()
+    const windowMs = 60 * 60 * 1000
+    const attempts =
+      mockReportAttempts.get(reporterUserId)?.filter((time) => time + windowMs > nowTime) ?? []
+    const oldest = attempts[0]
+    if (attempts.length >= 5 && oldest !== undefined) {
+      return HttpResponse.json(
+        { error: { code: 'RATE_LIMITED', message: 'Лимит жалоб исчерпан' } },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(Math.ceil((oldest + windowMs - nowTime) / 1000)) },
+        },
+      )
+    }
+    mockReportAttempts.set(reporterUserId, [...attempts, nowTime])
 
     if (body.targetUserId === reporterUserId) {
       return reportError(422, 'VALIDATION_ERROR', 'Нельзя пожаловаться на себя')
@@ -162,19 +173,44 @@ export const reportHandlers = [
       return unavailable()
     }
 
-    const status = new URL(request.url).searchParams.get('status')
+    const query = new URL(request.url).searchParams
+    const status = query.get('status')
+    const limit = Number(query.get('limit') ?? 20)
+    const cursor = query.get('cursor')
 
     if (status !== null && !isReportStatus(status)) {
       return reportError(400, 'BAD_REQUEST', 'Неизвестный статус')
     }
 
-    const items = Array.from(mockReports.values())
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return reportError(400, 'BAD_REQUEST', 'Некорректный размер страницы')
+    }
+
+    const ordered = Array.from(mockReports.values())
       .filter((report) => !status || report.status === status)
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .sort(
+        (a, b) =>
+          Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.reportId.localeCompare(a.reportId),
+      )
+
+    const anchor = cursor && mockReports.get(cursor)
+    if (cursor !== null && !anchor) {
+      return reportError(400, 'BAD_REQUEST', 'Некорректный курсор')
+    }
+
+    const remaining = anchor
+      ? ordered.filter(
+          (report) =>
+            report.createdAt < anchor.createdAt ||
+            (report.createdAt === anchor.createdAt &&
+              report.reportId.localeCompare(anchor.reportId) < 0),
+        )
+      : ordered
+    const items = remaining.slice(0, limit)
 
     return HttpResponse.json({
       items,
-      nextCursor: null,
+      nextCursor: remaining.length > limit ? (items.at(-1)?.reportId ?? null) : null,
     } satisfies AdminReportPage)
   }),
 
@@ -218,6 +254,10 @@ export const reportHandlers = [
     const body = (await request.json().catch(() => null)) as {
       status?: unknown
     } | null
+
+    if (body && typeof body === 'object' && 'resolutionNote' in body) {
+      return validationError()
+    }
 
     if (!isReportStatus(body?.status)) {
       return validationError()

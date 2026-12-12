@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
 import { handleEvents } from './event-backend.mjs'
+import { handleReports } from './report-backend.mjs'
 
 const origin = 'http://localhost:4174'
 const sessions = new Map()
@@ -205,18 +206,17 @@ createServer(async (request, response) => {
       failure(response, 403, 'FORBIDDEN')
       return
     }
-    if (
-      await handleEvents(request, response, {
-        pathname,
-        searchParams,
-        account: accessSession.info.account,
-        profiles,
-        parseBody,
-        send,
-        failure,
-      })
-    )
-      return
+    const context = {
+      pathname,
+      searchParams,
+      account: accessSession.info.account,
+      profiles,
+      parseBody,
+      send,
+      failure,
+    }
+    if (await handleEvents(request, response, context)) return
+    if (await handleReports(request, response, context)) return
     const stored = profiles.get(userId)
     const empty = {
       userId,
