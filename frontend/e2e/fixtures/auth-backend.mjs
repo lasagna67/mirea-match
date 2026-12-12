@@ -3,6 +3,11 @@ import { createServer } from 'node:http'
 
 const origin = 'http://localhost:4174'
 const sessions = new Map()
+const profiles = new Map()
+const catalog = {
+  tags: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92', title: 'Go', scope: 'GLOBAL' }],
+  goals: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93', title: 'Найти команду', scope: 'GLOBAL' }],
+}
 const account = {
   userId: 'd48b72dd-f191-4d2a-abb8-13213955e996',
   email: 'browser-auth@example.test',
@@ -23,10 +28,20 @@ function cookie(name, value, path, maxAge) {
   return `${name}=${value}; Path=${path}; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`
 }
 
-function issue(response) {
+function accountState(user) {
+  return { ...user, profileState: profiles.get(user.userId)?.state ?? user.profileState }
+}
+
+async function parseBody(request) {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  return JSON.parse(Buffer.concat(chunks).toString())
+}
+
+function issue(response, user = account) {
   const access = randomUUID()
   const refresh = randomUUID()
-  const info = { account, csrfToken: randomUUID(), accessExpiresIn: 900 }
+  const info = { account: accountState(user), csrfToken: randomUUID(), accessExpiresIn: 900 }
   const session = { access, refresh, info }
   sessions.set(access, session)
   sessions.set(refresh, session)
@@ -66,23 +81,29 @@ createServer(async (request, response) => {
   const refreshSession = sessions.get(refresh)
 
   if (method === 'POST' && url === '/api/v1/auth/login') {
-    const chunks = []
-    for await (const chunk of request) {
-      chunks.push(chunk)
-    }
-    const body = JSON.parse(Buffer.concat(chunks).toString())
-    if (body.email !== account.email || body.password !== 'browser-test-password') {
+    const body = await parseBody(request)
+    const onboarding = /^onboarding-[a-z0-9-]+@example\.test$/.test(body.email)
+    if (
+      (!onboarding && body.email !== account.email) ||
+      body.password !== 'browser-test-password'
+    ) {
       failure(response, 401, 'UNAUTHENTICATED')
       return
     }
-    issue(response)
+    const user = onboarding
+      ? { ...account, email: body.email, userId: randomUUID(), profileState: 'INCOMPLETE' }
+      : account
+    issue(response, user)
   } else if (
     method === 'GET' &&
     url === '/api/v1/me' &&
     accessSession &&
     accessSession.access === access
   ) {
-    send(response, 200, accessSession.info)
+    send(response, 200, {
+      ...accessSession.info,
+      account: accountState(accessSession.info.account),
+    })
   } else if (
     method === 'POST' &&
     url === '/api/v1/auth/refresh' &&
@@ -90,7 +111,7 @@ createServer(async (request, response) => {
     refreshSession.refresh === refresh
   ) {
     remove(refreshSession)
-    issue(response)
+    issue(response, refreshSession.info.account)
   } else if (method === 'POST' && url === '/api/v1/auth/logout' && (access || refresh)) {
     remove(accessSession)
     remove(refreshSession)
@@ -100,6 +121,67 @@ createServer(async (request, response) => {
         cookie('matcher_refresh', '', '/api/v1/auth', 0),
       ],
     })
+  } else if (accessSession && accessSession.access === access) {
+    const { userId } = accessSession.info.account
+    const { pathname, searchParams } = new URL(url, origin)
+    if (
+      method !== 'GET' &&
+      (headers.origin !== origin || headers['x-csrf-token'] !== accessSession.info.csrfToken)
+    ) {
+      failure(response, 403, 'FORBIDDEN')
+      return
+    }
+    const stored = profiles.get(userId)
+    const empty = {
+      userId,
+      state: 'INCOMPLETE',
+      avatarUrl: null,
+      privacy: {
+        discoveryEnabled: true,
+        showAcademicGroup: false,
+        profileAccess: 'MATCHES_ONLY',
+      },
+    }
+    if (pathname === '/api/v1/me/profile' && method === 'GET') {
+      send(response, 200, stored ?? empty)
+    } else if (pathname === '/api/v1/me/profile' && (method === 'PUT' || method === 'PATCH')) {
+      if (!stored && method === 'PATCH') {
+        failure(response, 404, 'NOT_FOUND')
+        return
+      }
+      const next = { ...empty, ...stored, ...(await parseBody(request)) }
+      if (next.firstName && next.lastName && next.institute && next.course && next.academicGroup) {
+        next.state = 'COMPLETE'
+      }
+      profiles.set(userId, next)
+      send(response, stored ? 200 : 201, next)
+    } else if (pathname === '/api/v1/me/profile/privacy' && method === 'PATCH' && stored) {
+      stored.privacy = { ...stored.privacy, ...(await parseBody(request)) }
+      send(response, 200, stored.privacy)
+    } else if (pathname === '/api/v1/tags' || pathname === '/api/v1/goals') {
+      const items = pathname.endsWith('/tags') ? catalog.tags : catalog.goals
+      if (method === 'GET') {
+        if (searchParams.get('q') === '' || searchParams.get('cursor') === '') {
+          failure(response, 400, 'BAD_REQUEST')
+          return
+        }
+        const q = searchParams.get('q')?.toLowerCase() ?? ''
+        const cursor = Number(searchParams.get('cursor') ?? 0)
+        const limit = Number(searchParams.get('limit') ?? 20)
+        const filtered = items.filter(({ title }) => title.toLowerCase().includes(q))
+        const next = cursor + limit
+        send(response, 200, {
+          items: filtered.slice(cursor, next),
+          nextCursor: next < filtered.length ? String(next) : null,
+        })
+      } else if (method === 'POST') {
+        const { title, scope } = await parseBody(request)
+        const previous = items.find((item) => item.title.toLowerCase() === title.toLowerCase())
+        const item = previous ?? { id: randomUUID(), title, scope, origin: 'USER' }
+        if (!previous) items.push(item)
+        send(response, previous ? 200 : 201, item)
+      } else failure(response, 404, 'NOT_FOUND')
+    } else failure(response, 404, 'NOT_FOUND')
   } else {
     failure(response, 401, 'UNAUTHENTICATED')
   }
