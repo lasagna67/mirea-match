@@ -15,7 +15,7 @@ import { PageHeader } from '@/shared/ui/page-header'
 function ProfileSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3 border-b border-border py-4 last:border-b-0">
-      <h2 className="text-base font-extrabold text-foreground">{title}</h2>
+      <h2 className="text-base font-extrabold text-foreground lg:text-section">{title}</h2>
 
       {children}
     </section>
@@ -45,7 +45,7 @@ export function ProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мой профиль"
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           <Link
             to="/profile/settings"
@@ -57,7 +57,7 @@ export function ProfilePage() {
         }
       />
 
-      <div className="mx-auto max-w-[1200px] space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
         {isPending ? (
           <div role="status" aria-label="Загрузка профиля" className="space-y-4">
             <div className="h-48 animate-pulse rounded-card bg-tag" />

@@ -17,9 +17,9 @@ export function OwnProfileEditPage({ onboarding = false }: { onboarding?: boolea
       <PageHeader
         title={onboarding ? 'Заполнение анкеты' : 'Редактирование'}
         onBack={onboarding ? undefined : () => void navigate('/profile')}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
       />
-      <div className="mx-auto max-w-[1200px] px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">
         {query.isPending && <p role="status">Загрузка анкеты…</p>}
         {query.isError && query.data === undefined && (
           <div className="space-y-3">

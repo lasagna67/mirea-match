@@ -134,6 +134,25 @@ it('takes incomplete profiles to the real onboarding form', async () => {
   expect(await screen.findByRole('button', { name: 'Сохранить анкету' })).toBeVisible()
 })
 
+it('keeps logout accessible from an incomplete account when the Gateway rejects it', async () => {
+  server.use(
+    http.post('/api/v1/auth/logout', () => authFailure(503)),
+    ...testAuthHandlers({
+      ...testSession,
+      account: { ...testSession.account, profileState: 'INCOMPLETE' },
+    }),
+  )
+  server.use(...testOwnProfileHandlers(testSession.account.userId).handlers)
+  const { router, user } = open('/search')
+  await screen.findByRole('heading', { name: 'Заполнение анкеты' })
+  await user.click(screen.getByLabelText('Меню аккаунта'))
+  const logout = screen.getByRole('button', { name: 'Выйти из аккаунта' })
+  await user.click(logout)
+  expect(await screen.findByText('Сервер не подтвердил выход. Повторите попытку.')).toBeVisible()
+  expect(logout).toBeEnabled()
+  expect(router.state.location.pathname).toBe('/onboarding')
+})
+
 const roleCases: [components['schemas']['Role'], string, string][] = [
   ['STUDENT', '/reports', 'Доступ запрещён'],
   ['STUDENT', '/events/create', 'Доступ запрещён'],

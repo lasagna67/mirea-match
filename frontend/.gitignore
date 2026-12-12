@@ -31,3 +31,9 @@ dist-ssr
 /coverage/
 /playwright-report/
 /test-results/
+
+/artifacts/ui-audit/
+/artifacts/.ui-audit-*/
+/artifacts/mirea-match-ui-audit.zip
+/artifacts/ui-audit-responsive-*/
+/artifacts/mirea-match-ui-audit-responsive*.zip

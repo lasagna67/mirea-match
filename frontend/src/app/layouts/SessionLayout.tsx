@@ -1,64 +1,51 @@
-import { useState } from 'react'
-import { Link, Outlet } from 'react-router'
+import { UserRound } from 'lucide-react'
+import { Link } from 'react-router'
 
-import { logoutSession, useSessionStore } from '@/entities/session'
-import { Button } from '@/shared/ui/button'
-import { Navigation } from '@/widgets/navigation'
+import { useSessionStore } from '@/entities/session'
+
+import { AppShell } from './AppShell'
+import { SessionLogout } from './SessionLogout'
 
 export function SessionLayout() {
   const account = useSessionStore((state) => state.account)
-  const loggingOut = useSessionStore((state) => state.loggingOut)
-  const [logoutFailed, setLogoutFailed] = useState(false)
 
-  async function logout() {
-    setLogoutFailed(false)
-    try {
-      await logoutSession()
-    } catch {
-      setLogoutFailed(true)
-    }
-  }
+  if (!account) return null
 
-  if (!account) {
-    return null
-  }
-
-  const admin = account.roles.includes('ADMIN')
-  const organizer = admin || account.roles.includes('TEACHER')
-  const navigationRole = admin ? 'admin' : organizer ? 'teacher' : 'student'
+  const role = account.roles.includes('ADMIN')
+    ? 'admin'
+    : account.roles.includes('TEACHER')
+      ? 'teacher'
+      : 'student'
+  const profileReady = account.profileState === 'COMPLETE'
 
   return (
-    <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-background md:flex-row">
-      <main
-        id="main-content"
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain pt-[env(safe-area-inset-top)]"
-      >
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-          <p className="min-w-0 text-sm wrap-anywhere text-secondary">{account.email}</p>
-          <Button variant="secondary" loading={loggingOut} onClick={() => void logout()}>
-            Выйти из аккаунта
-          </Button>
-        </header>
-        {logoutFailed && (
-          <p role="alert" className="px-4 pt-3 text-sm text-error">
-            Сервер не подтвердил выход. Повторите попытку.
-          </p>
-        )}
-        <Outlet key={account.userId} />
-        {organizer && (
-          <div className="flex flex-wrap gap-4 px-6 pb-6 text-sm font-semibold text-primary">
-            <Link to="/events/create" className="underline">
-              Управление мероприятиями
-            </Link>
-            {admin && (
-              <Link to="/reports" className="underline">
-                Модерация
+    <AppShell
+      accountId={account.userId}
+      role={role}
+      profileReady={profileReady}
+      accountAction={
+        <details className="relative">
+          <summary
+            aria-label="Меню аккаунта"
+            className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-secondary hover:bg-selected focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
+          >
+            <UserRound size={22} aria-hidden="true" />
+          </summary>
+          <div className="absolute top-full right-0 z-30 w-64 max-w-[calc(100vw-2rem)] space-y-3 rounded-card border border-border bg-background p-4 shadow-lg">
+            <p className="text-sm wrap-anywhere text-secondary">{account.email}</p>
+            {profileReady && (
+              <Link
+                to="/profile/settings"
+                className="block rounded-button py-2 font-semibold text-primary"
+                onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}
+              >
+                Настройки аккаунта
               </Link>
             )}
+            <SessionLogout />
           </div>
-        )}
-      </main>
-      <Navigation role={navigationRole} />
-    </div>
+        </details>
+      }
+    />
   )
 }

@@ -36,7 +36,7 @@ export function Input({
           [describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined
         }
         className={cn(
-          'h-11 w-full rounded-button border bg-background px-3 text-sm text-foreground transition-colors outline-none',
+          'h-11 w-full min-w-0 rounded-button border bg-background px-3 text-field text-foreground transition-colors outline-none lg:h-12',
           'placeholder:text-muted',
           'focus:border-primary focus:ring-2 focus:ring-primary/10',
           'disabled:opacity-50',

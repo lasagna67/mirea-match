@@ -5,6 +5,8 @@ import { bootstrapSession, useSessionStore } from '@/entities/session'
 import { Button } from '@/shared/ui/button'
 import { PageLoader } from '@/shared/ui/page-loader'
 
+import { SessionLogout } from './SessionLogout'
+
 import type { components } from '@/shared/api'
 
 export function SessionBootstrap() {
@@ -27,6 +29,7 @@ export function SessionBootstrap() {
             Не удалось проверить сессию. Повторите попытку.
           </p>
           <Button onClick={() => void bootstrapSession()}>Повторить</Button>
+          <SessionLogout />
         </div>
       </main>
     )

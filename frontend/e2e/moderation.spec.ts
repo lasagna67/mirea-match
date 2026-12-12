@@ -10,10 +10,11 @@ async function login(page: Page, role: 'student' | 'teacher' | 'admin', cohort: 
   await page.getByLabel('Email').fill(`events-${role}-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
-  await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toBeVisible()
+  await expect(page.getByLabel('Меню аккаунта')).toBeVisible()
 }
 
 async function logout(page: Page) {
+  await page.getByLabel('Меню аккаунта').click()
   await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }

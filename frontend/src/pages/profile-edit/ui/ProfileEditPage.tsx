@@ -25,10 +25,10 @@ export function ProfileEditPage() {
       <PageHeader
         title="Редактирование"
         onBack={goToProfile}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
       />
 
-      <div className="mx-auto max-w-[1200px] px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">
         {isPending ? (
           <div role="status" className="space-y-4">
             <div className="h-40 animate-pulse rounded-card bg-tag" />

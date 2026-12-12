@@ -26,7 +26,7 @@ function ProfileTerms({
   const lookup = new Map(terms.data?.map(({ id, title }) => [id, title]))
   return (
     <section className="space-y-3 border-t border-border py-4">
-      <h2 className="font-extrabold">{title}</h2>
+      <h2 className="font-extrabold lg:text-section">{title}</h2>
       {!ids.length && <p className="text-sm text-secondary">Пока ничего не добавлено</p>}
       {ids.length > 0 && terms.isPending && (
         <p role="status" className="text-sm">
@@ -60,7 +60,7 @@ export function OwnProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мой профиль"
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           <Link
             to="/profile/settings"
@@ -71,7 +71,7 @@ export function OwnProfilePage() {
           </Link>
         }
       />
-      <div className="mx-auto max-w-[1200px] space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
         {query.isPending && <p role="status">Загрузка профиля…</p>}
         {query.isError && (
           <div className="space-y-3">

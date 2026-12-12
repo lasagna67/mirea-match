@@ -65,7 +65,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
       <PageHeader
         title="Мероприятие"
         onBack={goBack}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           canEdit ? (
             <Link
@@ -80,7 +80,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
         }
       />
 
-      <div className="mx-auto max-w-[1200px] px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">
         {event.isPending ? (
           <div role="status" aria-label="Загрузка мероприятия" className="space-y-4">
             <div className="h-56 animate-pulse rounded-card bg-tag" />
@@ -93,7 +93,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
           <Card className="space-y-4 py-10 text-center">
             <CalendarDays size={36} className="mx-auto text-muted" />
 
-            <h2 className="font-extrabold">
+            <h2 className="font-extrabold lg:text-section">
               {real && notFound ? 'Мероприятие не найдено' : 'Мероприятие недоступно'}
             </h2>
 
@@ -147,7 +147,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
             {/* Боковая колонка */}
             <aside className="space-y-4">
               <Card className="space-y-4">
-                <h2 className="font-extrabold">Организатор</h2>
+                <h2 className="font-extrabold lg:text-section">Организатор</h2>
 
                 <div className="flex items-center gap-3">
                   <Avatar
@@ -174,7 +174,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
               )}
 
               <Card className="space-y-4">
-                <h2 className="font-extrabold">Участники в Matcher</h2>
+                <h2 className="font-extrabold lg:text-section">Участники в Matcher</h2>
 
                 <div className="flex items-center gap-2 text-sm text-secondary">
                   <UsersRound size={20} />

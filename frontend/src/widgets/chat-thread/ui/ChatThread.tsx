@@ -93,6 +93,8 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
       {/* История сообщений */}
       <div
         ref={scrollRef}
+        role="region"
+        aria-label="История сообщений"
         className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-surface"
       >
         <div className="mx-auto flex min-h-full w-full max-w-[900px] min-w-0 flex-col gap-3 p-4 md:p-6">

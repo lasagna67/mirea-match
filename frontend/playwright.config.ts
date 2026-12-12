@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4173'
 const authBaseURL = 'http://localhost:4174'
+const responsive = '**/responsive.spec.ts'
 
 export default defineConfig({
   testDir: './e2e',
@@ -16,14 +17,26 @@ export default defineConfig({
   projects: [
     {
       name: 'Desktop Chromium',
+      testIgnore: responsive,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'iPhone 14 (Chromium)',
+      testIgnore: responsive,
       use: { ...devices['iPhone 14'], defaultBrowserType: 'chromium' },
     },
+    { name: 'Responsive Chromium', testMatch: responsive },
     ...(process.env.PLAYWRIGHT_WEBKIT === '1'
       ? [{ name: 'Desktop WebKit', testMatch: '**/auth.spec.ts', use: devices['Desktop Safari'] }]
+      : []),
+    ...(process.env.PLAYWRIGHT_RESPONSIVE_WEBKIT === '1'
+      ? [
+          {
+            name: 'Responsive WebKit',
+            testMatch: responsive,
+            use: { browserName: 'webkit' as const, ignoreHTTPSErrors: true },
+          },
+        ]
       : []),
   ],
   webServer: [
@@ -50,5 +63,14 @@ export default defineConfig({
         VITE_ENABLE_QUERY_DEVTOOLS: 'false',
       },
     },
+    ...(process.env.PLAYWRIGHT_RESPONSIVE_WEBKIT === '1'
+      ? [
+          {
+            command: 'node e2e/fixtures/https-proxy.mjs',
+            url: 'https://localhost:4179',
+            ignoreHTTPSErrors: true,
+          },
+        ]
+      : []),
   ],
 })

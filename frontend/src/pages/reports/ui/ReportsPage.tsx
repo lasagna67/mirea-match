@@ -166,9 +166,12 @@ function ReportsDashboard({ accountId, demoRole }: { accountId: string; demoRole
 
   return (
     <section className="min-h-full md:bg-surface">
-      <PageHeader title="Модерация жалоб" className="md:bg-transparent md:px-8 md:py-6" />
+      <PageHeader
+        title="Модерация жалоб"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+      />
 
-      <div className="mx-auto max-w-[1200px] space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
         <div className={cn('flex flex-wrap items-center gap-3', selectedId && 'hidden lg:flex')}>
           <select
             aria-label="Фильтр по статусу"
