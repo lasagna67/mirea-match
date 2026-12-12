@@ -22,25 +22,26 @@ func NewDialogs(repo *repo.PostgresRepository) *Dialogs {
 	return &Dialogs{repo: repo}
 }
 
-func (s *Dialogs) CreateChat(ctx context.Context, userID, first, second string, chatType dto.ChatType, matchID *string) (dto.ChatDetails, bool, error) {
+func (s *Dialogs) CreateChat(ctx context.Context, input dto.CreateChatInput) (dto.ChatDetails, bool, error) {
+	first, second := input.FirstUserID, input.SecondUserID
 	if !uuidPattern.MatchString(first) || !uuidPattern.MatchString(second) || strings.EqualFold(first, second) {
 		return dto.ChatDetails{}, false, ErrInvalidDialogRequest
 	}
-	if chatType != dto.ChatTypeDirect && chatType != dto.ChatTypeGroup {
+	if input.Type != dto.ChatTypeDirect && input.Type != dto.ChatTypeGroup {
 		return dto.ChatDetails{}, false, ErrInvalidDialogRequest
 	}
-	if matchID != nil && !uuidPattern.MatchString(*matchID) {
+	if input.MatchID != nil && !uuidPattern.MatchString(*input.MatchID) {
 		return dto.ChatDetails{}, false, ErrInvalidDialogRequest
 	}
 	first, second = strings.ToLower(first), strings.ToLower(second)
-	if userID != first && userID != second {
+	if input.UserID != first && input.UserID != second {
 		return dto.ChatDetails{}, false, ErrChatNotFound
 	}
-	id, created, err := s.repo.CreateChat(ctx, first, second, chatType, matchID)
+	id, created, err := s.repo.CreateChat(ctx, first, second, input.Type, input.MatchID)
 	if err != nil {
 		return dto.ChatDetails{}, false, err
 	}
-	chat, err := s.GetChat(ctx, userID, id)
+	chat, err := s.GetChat(ctx, input.UserID, id)
 	return chat, created, err
 }
 

@@ -14,11 +14,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	pb "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/config"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/dto"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/handler"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/hub"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/service"
+	"github.com/lasagna67/mirea-match/backend/services/chat/pkg/logger"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -129,11 +131,33 @@ func TestChatRepository(t *testing.T) {
 	})
 }
 
+type messagePublisherFunc func(context.Context, dto.Message) error
+
+func (f messagePublisherFunc) Publish(ctx context.Context, message dto.Message) error {
+	return f(ctx, message)
+}
+
 func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, senderID, recipientID, replyToID string) {
 	t.Helper()
 	listener := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
-	pb.RegisterChatServiceServer(server, handler.NewChat(hub.New(), service.NewMessages(store), service.NewDialogs(store)))
+	published := make(chan dto.Message, 1)
+	log, err := logger.NewLogger(config.Config{
+		AppName: "chat-test",
+		Logging: config.LoggingConfig{Level: "error", Encoding: "console"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := service.NewMessagesWithPublisher(store, messagePublisherFunc(func(_ context.Context, message dto.Message) error {
+		select {
+		case published <- message:
+		default:
+			t.Error("too many Kafka publications")
+		}
+		return errors.New("test Kafka failure")
+	}), log)
+	pb.RegisterChatServiceServer(server, handler.NewChat(hub.New(), messages, service.NewDialogs(store)))
 	go func() { _ = server.Serve(listener) }()
 	defer server.Stop()
 
@@ -168,13 +192,17 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 	}
 
 	sender := open(senderID)
-	if err := sender.Send(&pb.ConnectRequest{
+	request := &pb.ConnectRequest{
 		RequestId: "send",
 		Event: &pb.ConnectRequest_SendMessage{SendMessage: &pb.SendMessage{
 			ChatId: chatID, Text: "stream reply", ReplyToId: &replyToID,
 			ClientMessageId: "3868a7fb-1c96-4ca6-843c-7f6f811822a5",
 		}},
-	}); err != nil {
+	}
+	if err := sender.Send(request); err != nil {
+		t.Fatal(err)
+	}
+	if err := sender.Send(&pb.ConnectRequest{RequestId: "retry", Event: request.Event}); err != nil {
 		t.Fatal(err)
 	}
 	if err := sender.CloseSend(); err != nil {
@@ -183,6 +211,18 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 	ack, err := sender.Recv()
 	if err != nil || ack.GetRequestId() != "send" || ack.GetMessageAck().GetReplyToId() != replyToID {
 		t.Fatalf("sender acknowledgement = %v, error = %v", ack, err)
+	}
+	if retry, err := sender.Recv(); err != nil || retry.GetRequestId() != "retry" ||
+		retry.GetMessageAck().GetMessageId() != ack.GetMessageAck().GetMessageId() {
+		t.Fatalf("retry acknowledgement = %v, error = %v", retry, err)
+	}
+	select {
+	case message := <-published:
+		if message.ID != ack.GetMessageAck().GetMessageId() || message.Text != request.GetSendMessage().GetText() {
+			t.Fatalf("unexpected published message: %+v", message)
+		}
+	default:
+		t.Fatal("saved message was not published")
 	}
 	event, err := recipient.Recv()
 	if err != nil || event.GetMessageNew().GetMessageId() != ack.GetMessageAck().GetMessageId() {
@@ -252,6 +292,11 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 			t.Fatalf("unexpected typing.stop notification: %v", stop)
 		}
 	})
+	select {
+	case message := <-published:
+		t.Fatalf("unexpected extra publication: %+v", message)
+	default:
+	}
 
 	t.Run("unary chat methods", func(t *testing.T) {
 		testChatUnary(t, ctx, client, store, chatID, senderID, ack.GetMessageAck().GetMessageId())
@@ -264,11 +309,21 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 	viewer := metadata.AppendToOutgoingContext(ctx, "x-user-id", sender)
 	outsider := metadata.AppendToOutgoingContext(ctx, "x-user-id", third)
 	dialogs := service.NewDialogs(store)
-	createdChat, created, err := dialogs.CreateChat(ctx, sender, sender, third, dto.ChatTypeDirect, nil)
+	createdChat, created, err := dialogs.CreateChat(ctx, dto.CreateChatInput{
+		UserID:       sender,
+		FirstUserID:  sender,
+		SecondUserID: third,
+		Type:         dto.ChatTypeDirect,
+	})
 	if err != nil || !created || len(createdChat.MemberIDs) != 2 {
 		t.Fatalf("create chat = %v, created = %t, error = %v", createdChat, created, err)
 	}
-	replayed, created, err := dialogs.CreateChat(ctx, sender, third, sender, dto.ChatTypeDirect, nil)
+	replayed, created, err := dialogs.CreateChat(ctx, dto.CreateChatInput{
+		UserID:       sender,
+		FirstUserID:  third,
+		SecondUserID: sender,
+		Type:         dto.ChatTypeDirect,
+	})
 	if err != nil || created || replayed.ID != createdChat.ID {
 		t.Fatalf("repeat create chat = %v, created = %t, error = %v", replayed, created, err)
 	}

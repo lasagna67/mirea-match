@@ -11,6 +11,7 @@ import (
 
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/dto"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/repo"
+	"github.com/lasagna67/mirea-match/backend/services/chat/pkg/logger"
 )
 
 var (
@@ -29,11 +30,21 @@ func ValidUserID(id string) bool {
 }
 
 type Messages struct {
-	repo *repo.PostgresRepository
+	repo      *repo.PostgresRepository
+	publisher MessagePublisher
+	log       *logger.Logger
+}
+
+type MessagePublisher interface {
+	Publish(context.Context, dto.Message) error
 }
 
 func NewMessages(repo *repo.PostgresRepository) *Messages {
 	return &Messages{repo: repo}
+}
+
+func NewMessagesWithPublisher(repo *repo.PostgresRepository, publisher MessagePublisher, log *logger.Logger) *Messages {
+	return &Messages{repo: repo, publisher: publisher, log: log}
 }
 
 // Send validates membership and returns recipients only for a newly saved message.
@@ -66,6 +77,14 @@ func (s *Messages) Send(ctx context.Context, input dto.Message) (dto.Message, []
 	}
 	if !created {
 		return saved, nil, nil
+	}
+	if s.publisher != nil {
+		// Give the committed message a chance to publish even if the client disconnects.
+		publishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := s.publisher.Publish(publishCtx, saved); err != nil {
+			s.log.ErrorContext(ctx, "publish saved chat message", "message_id", saved.ID, "error", err)
+		}
 	}
 	return saved, recipients, nil
 }

@@ -9,6 +9,15 @@ const (
 	ChatTypeGroup  ChatType = "GROUP"
 )
 
+type CreateChatInput struct {
+	// UserID is the participant on whose behalf the chat is created.
+	UserID       string
+	FirstUserID  string
+	SecondUserID string
+	Type         ChatType
+	MatchID      *string
+}
+
 type Chat struct {
 	ID        string
 	Type      ChatType
