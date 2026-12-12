@@ -35,14 +35,16 @@ func readCreateResult(row pgx.Row, payloadHash []byte) (domain.EventDetail, bool
 		return domain.EventDetail{}, false, nil
 	}
 	if err != nil {
-		return domain.EventDetail{}, false, fmt.Errorf("load event creation result: %w", err)
+		return domain.EventDetail{}, false, storageError("load event creation result", err)
 	}
 	if !bytes.Equal(hash, payloadHash) {
-		return domain.EventDetail{}, false, domain.ErrConflict
+		return domain.EventDetail{}, false, domain.ErrIdempotencyConflict
 	}
 	var result domain.EventDetail
-	err = json.Unmarshal(response, &result)
-	return result, true, err
+	if err := json.Unmarshal(response, &result); err != nil {
+		return domain.EventDetail{}, false, fmt.Errorf("decode event creation result: %w", err)
+	}
+	return result, true, nil
 }
 
 func (r *Events) CreateEvent(ctx context.Context, params service.CreateParams) (domain.EventDetail, error) {
@@ -82,7 +84,10 @@ func (r *Events) CreateEvent(ctx context.Context, params service.CreateParams) (
 		}
 		return nil
 	})
-	return result, err
+	if err != nil {
+		return domain.EventDetail{}, storageError("create event transaction", err)
+	}
+	return result, nil
 }
 
 const lockEvent = `SELECT e.author_id::text FROM events e WHERE e.id = $1::text::uuid AND ` + activeEvent + ` FOR UPDATE`
@@ -119,5 +124,8 @@ func (r *Events) UpdateEvent(ctx context.Context, authorID, eventID string, chan
 		result, err = scanEventDetail(tx.QueryRow(ctx, getEvent, authorID, eventID))
 		return err
 	})
-	return result, err
+	if err != nil {
+		return domain.EventDetail{}, storageError("update event transaction", err)
+	}
+	return result, nil
 }

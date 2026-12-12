@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/base64"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
@@ -11,23 +10,24 @@ func (s *Service) ListEvents(ctx context.Context, request ListRequest) (EventPag
 	if !domain.ValidID(request.UserID) {
 		return EventPage{}, domain.ErrIdentityRequired
 	}
-	if request.Relation != "" && request.Relation != RelationCreated && request.Relation != RelationJoined ||
-		request.DateFrom != "" && !domain.ValidDate(request.DateFrom) ||
-		request.DateTo != "" && !domain.ValidDate(request.DateTo) ||
-		request.DateFrom != "" && request.DateTo != "" && request.DateFrom >= request.DateTo ||
-		request.Limit < 0 || request.Limit > 100 {
-		return EventPage{}, domain.ErrInvalidQuery
+	switch request.Relation {
+	case "", RelationCreated, RelationJoined:
+	default:
+		return EventPage{}, domain.ErrInvalidRequest
+	}
+	if !validDateRange(request.DateFrom, request.DateTo) {
+		return EventPage{}, domain.ErrInvalidRequest
+	}
+	limit, err := pageSize(request.Limit)
+	if err != nil {
+		return EventPage{}, err
 	}
 	after, err := decodeCursor(request.Cursor)
 	if err != nil {
 		return EventPage{}, err
 	}
 	if len(request.TagIDs) != 0 {
-		return EventPage{}, domain.ErrTagsUnavailable
-	}
-	limit := request.Limit
-	if limit == 0 {
-		limit = 20
+		return EventPage{}, domain.ErrTagFilteringUnsupported
 	}
 	items, err := s.events.ListEvents(ctx, ListQuery{
 		UserID: request.UserID, Relation: request.Relation, DateFrom: request.DateFrom,
@@ -39,7 +39,14 @@ func (s *Service) ListEvents(ctx context.Context, request ListRequest) (EventPag
 	if len(items) <= limit {
 		return EventPage{Items: items}, nil
 	}
-	last := items[limit-1]
-	next := base64.RawURLEncoding.EncodeToString([]byte(last.Date + "/" + last.ID))
+	next := encodeCursor(items[limit-1])
 	return EventPage{Items: items[:limit], NextCursor: &next}, nil
+}
+
+// DateTo is exclusive. Either end of the range may be omitted.
+func validDateRange(from, to string) bool {
+	if from != "" && !domain.ValidDate(from) || to != "" && !domain.ValidDate(to) {
+		return false
+	}
+	return from == "" || to == "" || from < to
 }

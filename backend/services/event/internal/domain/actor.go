@@ -7,11 +7,11 @@ type Actor struct {
 	Roles []string
 }
 
-func (a Actor) RequireAdmin() error {
+func (a Actor) RequireOrganizer() error {
 	if !ValidID(a.ID) {
 		return ErrIdentityRequired
 	}
-	if !slices.Contains(a.Roles, "ADMIN") {
+	if !slices.Contains(a.Roles, "ADMIN") && !slices.Contains(a.Roles, "TEACHER") {
 		return ErrForbidden
 	}
 	return nil

@@ -1,7 +1,6 @@
 package event
 
 import (
-	"context"
 	"net/http"
 	"slices"
 
@@ -18,13 +17,4 @@ func requireOrganizer(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
-}
-
-// Event uses ADMIN for organizer permissions. Keep the authenticated role unchanged in the session.
-func organizerRoles(ctx context.Context) []string {
-	roles := middleware.Roles(ctx)
-	if slices.Contains(roles, "TEACHER") && !slices.Contains(roles, "ADMIN") {
-		return append(slices.Clone(roles), "ADMIN")
-	}
-	return roles
 }

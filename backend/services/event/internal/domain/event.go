@@ -1,7 +1,5 @@
 package domain
 
-import "time"
-
 type EventCard struct {
 	ID          string
 	Title       string
@@ -18,32 +16,27 @@ type EventDetail struct {
 	Description string
 }
 
-type MemberRecord struct {
-	ID       string
-	UserID   string
-	JoinedAt time.Time
-}
-
 type EventDraft struct {
 	Title       string
 	Description string
 	Date        string
+	TagIDs      []string
 }
 
-func (d EventDraft) Validate(tagIDs []string) error {
-	return validateChanges(&d.Title, &d.Description, &d.Date, tagIDs)
+func (d EventDraft) Validate() error {
+	return validateChanges(&d.Title, &d.Description, &d.Date, d.TagIDs)
 }
 
 type EventChanges struct {
 	Title       *string
 	Description *string
 	Date        *string
-	TagsPresent bool
+	TagIDs      []string // nil omits the field; an empty slice explicitly clears it.
 }
 
-func (c EventChanges) Validate(tagIDs []string) error {
-	if c.Title == nil && c.Description == nil && c.Date == nil && !c.TagsPresent {
-		return ErrInvalidQuery
+func (c EventChanges) Validate() error {
+	if c.Title == nil && c.Description == nil && c.Date == nil && c.TagIDs == nil {
+		return ErrInvalidRequest
 	}
-	return validateChanges(c.Title, c.Description, c.Date, tagIDs)
+	return validateChanges(c.Title, c.Description, c.Date, c.TagIDs)
 }

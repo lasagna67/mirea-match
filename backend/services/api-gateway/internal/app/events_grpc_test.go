@@ -50,7 +50,7 @@ func TestEventRoutesOverGRPC(t *testing.T) {
 	mux := http.NewServeMux()
 	registerRoutes(mux, routeDependencies{
 		verifySession: func(context.Context, string) (middleware.Session, error) {
-			return middleware.Session{UserID: eventActorID, CSRFToken: "csrf", Roles: []string{"ADMIN"}}, nil
+			return middleware.Session{UserID: eventActorID, CSRFToken: "csrf", Roles: []string{"TEACHER"}}, nil
 		},
 		events:     event.NewGRPCHandler(app.infra.events, nil),
 		profiles:   profile.Handler{Profile: unusedProfileBackend{}, Catalog: unusedProfileBackend{}, Avatar: unusedProfileBackend{}},
@@ -163,6 +163,9 @@ func (s *testEventServer) GetEvent(_ context.Context, req *eventv1.GetEventReque
 }
 
 func (s *testEventServer) CreateEvent(_ context.Context, req *eventv1.CreateEventRequest) (*eventv1.CreateEventResponse, error) {
+	if len(req.AuthorRoles) != 1 || req.AuthorRoles[0] != "TEACHER" {
+		return nil, status.Error(codes.PermissionDenied, "unexpected organizer roles")
+	}
 	if req.AuthorId != eventActorID || req.GetIdempotencyKey() != "event-key" ||
 		req.Title != "Хакатон" || req.Description != "Собираемся после пар." || req.Date != "2027-01-20" {
 		return nil, status.Error(codes.InvalidArgument, "unexpected create request")
@@ -171,6 +174,9 @@ func (s *testEventServer) CreateEvent(_ context.Context, req *eventv1.CreateEven
 }
 
 func (s *testEventServer) UpdateEvent(_ context.Context, req *eventv1.UpdateEventRequest) (*eventv1.UpdateEventResponse, error) {
+	if len(req.AuthorRoles) != 1 || req.AuthorRoles[0] != "TEACHER" {
+		return nil, status.Error(codes.PermissionDenied, "unexpected organizer roles")
+	}
 	if req.AuthorId != eventActorID || req.EventId != testEventID || req.Title == nil ||
 		req.Date != nil || req.Description != nil {
 		return nil, status.Error(codes.InvalidArgument, "unexpected patch request")
