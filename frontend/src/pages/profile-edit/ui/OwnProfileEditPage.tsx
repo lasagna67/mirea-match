@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router'
 
+import { AvatarEditor } from '@/features/edit-avatar'
 import { OwnProfileForm } from '@/features/edit-profile'
 import { useOwnProfile } from '@/entities/profile'
 import { useSessionStore } from '@/entities/session'
@@ -26,6 +27,19 @@ export function OwnProfileEditPage({ onboarding = false }: { onboarding?: boolea
               {query.error.message}
             </p>
             <Button onClick={() => void query.refetch()}>Повторить</Button>
+          </div>
+        )}
+        {!onboarding && account && query.data && (
+          <div className="mb-4 rounded-card border border-border bg-background p-5">
+            <AvatarEditor
+              key={account.userId}
+              userId={account.userId}
+              name={
+                [query.data.firstName, query.data.lastName].filter(Boolean).join(' ') ||
+                account.email
+              }
+              avatarUrl={query.data.avatarUrl}
+            />
           </div>
         )}
         {account && query.data !== undefined && (

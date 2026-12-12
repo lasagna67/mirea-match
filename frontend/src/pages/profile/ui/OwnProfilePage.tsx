@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Settings } from 'lucide-react'
 
+import { AvatarEditor } from '@/features/edit-avatar'
 import { useCatalogTitles } from '@/entities/catalog'
 import type { CatalogKind } from '@/entities/catalog'
 import { useOwnProfile } from '@/entities/profile'
@@ -105,6 +106,13 @@ export function OwnProfilePage() {
             )}
             {profile && (
               <>
+                <AvatarEditor
+                  key={account.userId}
+                  userId={account.userId}
+                  name={name || account.email}
+                  avatarUrl={profile.avatarUrl}
+                  showCurrent={false}
+                />
                 <p className="text-sm wrap-anywhere text-secondary">
                   {[
                     profile.institute,
