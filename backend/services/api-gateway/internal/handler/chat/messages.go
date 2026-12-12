@@ -55,40 +55,6 @@ func (h Handler) listMessages(w http.ResponseWriter, r *http.Request) {
 	httpresponse.JSON(w, http.StatusOK, page)
 }
 
-func (h Handler) sendMessage(w http.ResponseWriter, r *http.Request) {
-	chatID := r.PathValue("chatId")
-	if !httpinput.IsUUID(chatID) {
-		httpresponse.BadRequest(w, r, "chatId должен быть UUID.")
-		return
-	}
-	input, ok := readSendMessage(w, r)
-	if !ok {
-		return
-	}
-	if h.Backend == nil {
-		httpresponse.Unavailable(w, r)
-		return
-	}
-	userID := middleware.UserID(r.Context())
-	result, created, err := h.Backend.SendMessage(r.Context(), userID, chatID, input)
-	if err != nil {
-		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
-			http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity, http.StatusTooManyRequests)
-		return
-	}
-	result, ok = result.forResponse(chatID)
-	if !ok || !strings.EqualFold(result.SenderUserID, userID) ||
-		(result.ClientMessageID != "" && !strings.EqualFold(result.ClientMessageID, input.ClientMessageID)) {
-		httpresponse.Unavailable(w, r)
-		return
-	}
-	status := http.StatusOK
-	if created {
-		status = http.StatusCreated
-	}
-	httpresponse.JSON(w, status, result)
-}
-
 func (m Message) forResponse(chatID string) (Message, bool) {
 	if !httpinput.IsUUID(m.MessageID) || !strings.EqualFold(m.ChatID, chatID) ||
 		!httpinput.IsUUID(m.SenderUserID) || m.SentAt.IsZero() {
@@ -123,36 +89,4 @@ func readMessageQuery(raw string) (MessageQuery, error) {
 	}
 	limit, err := httpinput.ParseLimit(values)
 	return MessageQuery{Before: before, After: after, Limit: limit}, err
-}
-
-func readSendMessage(w http.ResponseWriter, r *http.Request) (SendMessageInput, bool) {
-	var input SendMessageInput
-	fields, err := httpinput.DecodeObject(w, r, 16*1024, &input)
-	if err != nil {
-		httpresponse.BadRequest(w, r, err.Error())
-		return SendMessageInput{}, false
-	}
-	for name := range fields {
-		switch name {
-		case "clientMessageId", "text", "replyToId":
-		default:
-			httpresponse.BadRequest(w, r, "Запрос содержит неизвестное поле.")
-			return SendMessageInput{}, false
-		}
-	}
-	var invalid []string
-	if !httpinput.IsUUID(input.ClientMessageID) {
-		invalid = append(invalid, "clientMessageId")
-	}
-	if strings.TrimSpace(input.Text) == "" || utf8.RuneCountInString(input.Text) > 1000 {
-		invalid = append(invalid, "text")
-	}
-	if _, exists := fields["replyToId"]; exists && (input.ReplyToID == nil || !httpinput.IsUUID(*input.ReplyToID)) {
-		invalid = append(invalid, "replyToId")
-	}
-	if len(invalid) != 0 {
-		httpresponse.ValidationError(w, r, invalid...)
-		return SendMessageInput{}, false
-	}
-	return input, true
 }

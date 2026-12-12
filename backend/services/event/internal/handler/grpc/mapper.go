@@ -54,8 +54,9 @@ func toMemberList(page service.MemberPage) *eventv1.ListEventMembersResponse {
 	for _, member := range page.Items {
 		result.Items = append(result.Items, &eventv1.EventMember{
 			User: &eventv1.UserPreview{
-				UserId: member.UserID, DisplayName: member.Profile.DisplayName,
-				AvatarUrl: member.Profile.AvatarURL, UniversityVerified: member.Profile.UniversityVerified,
+				UserId:      member.UserID,
+				DisplayName: member.Profile.DisplayName,
+				AvatarUrl:   member.Profile.AvatarURL,
 			},
 			JoinedAt: timestamppb.New(member.JoinedAt),
 		})

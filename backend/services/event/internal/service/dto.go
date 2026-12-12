@@ -30,14 +30,14 @@ type EventPage struct {
 
 type CreateInput struct {
 	domain.EventDraft
-	TagsPresent    bool
 	IdempotencyKey *string
 }
 
-type PublicProfile struct {
-	DisplayName        string
-	AvatarURL          *string
-	UniversityVerified *bool
+func (input CreateInput) Validate() error {
+	if input.IdempotencyKey != nil && !domain.ValidIdempotencyKey(*input.IdempotencyKey) {
+		return domain.ErrInvalidRequest
+	}
+	return input.EventDraft.Validate()
 }
 
 type Member struct {

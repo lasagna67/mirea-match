@@ -2,27 +2,75 @@ package app
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/service"
 )
 
-type profileNames struct {
+const profileTimeout = 2 * time.Second
+
+type profileClient struct {
 	client profilev1.ProfileServiceClient
 }
 
-func (p profileNames) organizerName(ctx context.Context, userID string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+func (p profileClient) OrganizerName(ctx context.Context, userID string) (string, error) {
+	rpcCtx, cancel := context.WithTimeout(ctx, profileTimeout)
 	defer cancel()
-	response, err := p.client.GetOwnProfile(ctx, &profilev1.GetOwnProfileRequest{UserId: userID})
+	response, err := p.client.GetOwnProfile(rpcCtx, &profilev1.GetOwnProfileRequest{UserId: userID})
 	if err != nil {
-		return "", err
+		return "", profileLookupError(ctx, err)
 	}
 	account := response.GetProfile()
-	if !strings.EqualFold(account.GetUserId(), userID) {
-		return "", errors.New("Profile returned data for a different account")
+	if account == nil || !strings.EqualFold(account.GetUserId(), userID) {
+		return "", fmt.Errorf("%w: missing or mismatched organizer", service.ErrInvalidProfileResponse)
 	}
 	return strings.TrimSpace(strings.TrimSpace(account.GetFirstName()) + " " + strings.TrimSpace(account.GetLastName())), nil
+}
+
+// Profile omits inaccessible users. The service restores membership order by ID.
+func (p profileClient) VisibleProfiles(ctx context.Context, viewerID string, ids []string) (map[string]service.PublicProfile, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rpcCtx, cancel := context.WithTimeout(ctx, profileTimeout)
+	defer cancel()
+	response, err := p.client.BatchGetPublicProfiles(rpcCtx, &profilev1.BatchGetPublicProfilesRequest{
+		ViewerId: viewerID, UserIds: ids,
+	})
+	if err != nil {
+		return nil, profileLookupError(ctx, err)
+	}
+	if response == nil {
+		return nil, fmt.Errorf("%w: missing batch", service.ErrInvalidProfileResponse)
+	}
+
+	requested := make(map[string]string, len(ids))
+	for _, id := range ids {
+		requested[strings.ToLower(id)] = id
+	}
+	visible := make(map[string]service.PublicProfile, len(ids))
+	for _, profile := range response.GetProfiles() {
+		key := strings.ToLower(profile.GetUserId())
+		id, ok := requested[key]
+		if !ok {
+			return nil, fmt.Errorf("%w: unexpected or duplicate user ID", service.ErrInvalidProfileResponse)
+		}
+		delete(requested, key)
+		visible[id] = service.PublicProfile{
+			DisplayName: profile.GetDisplayName(),
+			AvatarURL:   profile.AvatarUrl,
+		}
+	}
+	return visible, nil
+}
+
+// A Profile timeout is a dependency failure unless the caller's own context ended.
+func profileLookupError(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("%w: %w", service.ErrProfilesUnavailable, err)
 }

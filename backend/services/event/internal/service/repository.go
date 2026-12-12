@@ -15,7 +15,7 @@ type Repository interface {
 	FindCreateResult(ctx context.Context, authorID, key string, payloadHash []byte) (domain.EventDetail, bool, error)
 	CreateEvent(ctx context.Context, params CreateParams) (domain.EventDetail, error)
 	UpdateEvent(ctx context.Context, authorID, eventID string, changes domain.EventChanges) (domain.EventDetail, error)
-	ListMemberRecords(ctx context.Context, eventID string, query MemberQuery) ([]domain.MemberRecord, error)
+	ListMemberships(ctx context.Context, eventID string, query MemberQuery) ([]domain.Membership, error)
 	GetMemberChatState(ctx context.Context, eventID, studentID string) (MemberChatState, error)
 }
 

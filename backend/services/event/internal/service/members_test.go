@@ -10,25 +10,25 @@ import (
 )
 
 func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
-	first := domain.MemberRecord{
+	first := domain.Membership{
 		ID: firstEvent, JoinedAt: time.Unix(100, 0).UTC(), UserID: viewerID,
 	}
-	second := domain.MemberRecord{
+	second := domain.Membership{
 		ID: secondEvent, JoinedAt: first.JoinedAt, UserID: "f48b72dd-f191-4d2a-abb8-13213955e996",
 	}
-	store := memberStoreFunc(func(_ context.Context, eventID string, query MemberQuery) ([]domain.MemberRecord, error) {
+	store := memberStoreFunc(func(_ context.Context, eventID string, query MemberQuery) ([]domain.Membership, error) {
 		if eventID != firstEvent || query.Limit != 2 {
 			t.Fatalf("unexpected member query: %q %+v", eventID, query)
 		}
 		if query.After == (MemberPosition{}) {
-			return []domain.MemberRecord{first, second}, nil
+			return []domain.Membership{first, second}, nil
 		}
 		if query.After != (MemberPosition{ID: first.ID, JoinedAt: first.JoinedAt}) {
 			t.Fatalf("unexpected position: %+v", query.After)
 		}
-		return []domain.MemberRecord{second}, nil
+		return []domain.Membership{second}, nil
 	})
-	profiles := profileLookupFunc(func(_ context.Context, actor string, ids []string) (map[string]PublicProfile, error) {
+	profiles := memberProfilesStub{lookup: func(_ context.Context, actor string, ids []string) (map[string]PublicProfile, error) {
 		if actor != viewerID || len(ids) != 1 {
 			t.Fatalf("unexpected profile lookup: %q %v", actor, ids)
 		}
@@ -36,8 +36,8 @@ func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
 			return map[string]PublicProfile{second.UserID: {DisplayName: "Visible"}}, nil
 		}
 		return nil, nil
-	})
-	events := New(memberStore{list: store}, profiles, nil)
+	}}
+	events := New(memberStore{list: store}, profiles)
 	page, err := events.ListEventMembers(t.Context(), viewerID, firstEvent, "", 1)
 	if err != nil || len(page.Items) != 0 || page.NextCursor == nil {
 		t.Fatalf("private first member: %+v, %v", page, err)
@@ -46,12 +46,32 @@ func TestListEventMembersOnlyReturnsVisibleProfiles(t *testing.T) {
 	if err != nil || len(page.Items) != 1 || page.Items[0].UserID != second.UserID || page.NextCursor != nil {
 		t.Fatalf("visible second member: %+v, %v", page, err)
 	}
-	if _, err := New(memberStore{list: store}, nil, nil).ListEventMembers(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, ErrProfilesUnavailable) {
+	if _, err := New(memberStore{list: store}, nil).ListEventMembers(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, ErrProfilesUnavailable) {
 		t.Fatalf("missing profile adapter: %v", err)
 	}
 }
 
-type memberStoreFunc func(context.Context, string, MemberQuery) ([]domain.MemberRecord, error)
+func TestListEventMembersRejectsInvalidProfileWithoutPartialPage(t *testing.T) {
+	store := memberStore{list: func(context.Context, string, MemberQuery) ([]domain.Membership, error) {
+		return []domain.Membership{{UserID: viewerID}, {UserID: secondEvent}}, nil
+	}}
+	profiles := memberProfilesStub{lookup: func(context.Context, string, []string) (map[string]PublicProfile, error) {
+		return map[string]PublicProfile{viewerID: {DisplayName: "Visible"}, secondEvent: {DisplayName: " "}}, nil
+	}}
+	page, err := New(store, profiles).ListEventMembers(t.Context(), viewerID, firstEvent, "", 2)
+	if !errors.Is(err, ErrInvalidProfileResponse) || len(page.Items) != 0 || page.NextCursor != nil {
+		t.Fatalf("invalid member: %+v, %v", page, err)
+	}
+}
+
+func TestMemberCursorRejectsLineBreaks(t *testing.T) {
+	cursor := encodeMemberCursor(domain.Membership{ID: firstEvent, JoinedAt: time.Unix(100, 0)})
+	if _, err := decodeMemberCursor(cursor[:2] + "\r\n" + cursor[2:]); !errors.Is(err, domain.ErrInvalidRequest) {
+		t.Fatalf("cursor with embedded line break: %v", err)
+	}
+}
+
+type memberStoreFunc func(context.Context, string, MemberQuery) ([]domain.Membership, error)
 
 type memberStore struct {
 	Repository
@@ -60,7 +80,7 @@ type memberStore struct {
 	chatError error
 }
 
-func (s memberStore) ListMemberRecords(ctx context.Context, eventID string, query MemberQuery) ([]domain.MemberRecord, error) {
+func (s memberStore) ListMemberships(ctx context.Context, eventID string, query MemberQuery) ([]domain.Membership, error) {
 	return s.list(ctx, eventID, query)
 }
 
@@ -84,7 +104,7 @@ func TestCheckMemberChat(t *testing.T) {
 		{"member of own event", memberID, MemberChatState{OwnerID: viewerID, Joined: true}, nil, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			events := New(memberStore{chatState: tt.state, chatError: tt.repoError}, nil, nil)
+			events := New(memberStore{chatState: tt.state, chatError: tt.repoError}, nil)
 			if err := events.CheckMemberChat(t.Context(), actor, firstEvent, tt.targetID); !errors.Is(err, tt.want) {
 				t.Fatalf("got %v, want %v", err, tt.want)
 			}
@@ -92,8 +112,11 @@ func TestCheckMemberChat(t *testing.T) {
 	}
 }
 
-type profileLookupFunc func(context.Context, string, []string) (map[string]PublicProfile, error)
+type memberProfilesStub struct {
+	ProfileProvider
+	lookup func(context.Context, string, []string) (map[string]PublicProfile, error)
+}
 
-func (f profileLookupFunc) VisibleProfiles(ctx context.Context, viewerID string, userIDs []string) (map[string]PublicProfile, error) {
-	return f(ctx, viewerID, userIDs)
+func (p memberProfilesStub) VisibleProfiles(ctx context.Context, viewerID string, userIDs []string) (map[string]PublicProfile, error) {
+	return p.lookup(ctx, viewerID, userIDs)
 }

@@ -30,12 +30,7 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	t.Cleanup(func() { _ = listener.Close() })
 	server := grpc.NewServer()
 	const organizerName = "Анна Петрова"
-	events := service.New(eventRepo{}, nil, func(_ context.Context, userID string) (string, error) {
-		if userID != actorID {
-			return "", errors.New("unexpected organizer ID")
-		}
-		return organizerName, nil
-	})
+	events := service.New(eventRepo{}, organizerStub{name: organizerName})
 	eventv1.RegisterEventServiceServer(server, eventgrpc.New(events, slog.Default()))
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
@@ -65,6 +60,15 @@ func TestEventServiceOverGRPC(t *testing.T) {
 		t.Fatalf("unexpected create response: %v, %v", response, err)
 	}
 
+	request.AuthorRoles = []string{"TEACHER"}
+	if _, err := client.CreateEvent(ctx, request); err != nil {
+		t.Fatalf("teacher creating an event: %v", err)
+	}
+	request.Tags = &eventv1.EventTagIDs{Ids: []string{eventID}}
+	if _, err := client.CreateEvent(ctx, request); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("unsupported create tags: %v", err)
+	}
+	request.Tags = nil
 	request.Date = "2027-02-29"
 	_, err = client.CreateEvent(ctx, request)
 	invalid := status.Convert(err)
@@ -77,6 +81,19 @@ func TestEventServiceOverGRPC(t *testing.T) {
 		t.Fatalf("unexpected validation details: %v", details)
 	}
 
+	patch := &eventv1.UpdateEventRequest{AuthorId: actorID, EventId: eventID, AuthorRoles: []string{"TEACHER"}}
+	if _, err := client.UpdateEvent(ctx, patch); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("empty patch: %v", err)
+	}
+	patch.Tags = &eventv1.EventTagIDs{}
+	if _, err := client.UpdateEvent(ctx, patch); err != nil {
+		t.Fatalf("explicit empty tags: %v", err)
+	}
+	patch.Tags.Ids = []string{eventID}
+	if _, err := client.UpdateEvent(ctx, patch); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("unsupported update tags: %v", err)
+	}
+
 	request.AuthorRoles = []string{"STUDENT"}
 	if _, err := client.CreateEvent(ctx, request); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("student creating an event: %v", err)
@@ -84,6 +101,18 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	if _, err := client.GetEvent(ctx, &eventv1.GetEventRequest{UserId: actorID, EventId: eventID}); status.Code(err) != codes.NotFound {
 		t.Fatalf("missing event: %v", err)
 	}
+}
+
+type organizerStub struct {
+	service.ProfileProvider
+	name string
+}
+
+func (p organizerStub) OrganizerName(_ context.Context, userID string) (string, error) {
+	if userID != actorID {
+		return "", errors.New("unexpected organizer ID")
+	}
+	return p.name, nil
 }
 
 type eventRepo struct{ service.Repository }
@@ -96,6 +125,13 @@ func (eventRepo) CreateEvent(_ context.Context, params service.CreateParams) (do
 		EventCard:   domain.EventCard{ID: eventID, Title: params.Title, Date: params.Date, AuthorID: params.AuthorID, AuthorName: params.AuthorName},
 		Description: params.Description,
 	}, nil
+}
+
+func (eventRepo) UpdateEvent(_ context.Context, _, _ string, changes domain.EventChanges) (domain.EventDetail, error) {
+	if changes.TagIDs == nil || len(changes.TagIDs) != 0 {
+		return domain.EventDetail{}, errors.New("expected an explicit empty tag list")
+	}
+	return domain.EventDetail{}, nil
 }
 
 func (eventRepo) GetEvent(context.Context, string, string) (domain.EventDetail, error) {

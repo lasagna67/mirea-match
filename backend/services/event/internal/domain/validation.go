@@ -23,7 +23,7 @@ func ValidDisplayName(name string) bool {
 }
 
 func ValidIdempotencyKey(key string) bool {
-	return strings.TrimSpace(key) != "" && validText(key, 128)
+	return validText(key, 128)
 }
 
 func validateChanges(title, description, date *string, tagIDs []string) error {
@@ -42,5 +42,7 @@ func validateChanges(title, description, date *string, tagIDs []string) error {
 }
 
 func validText(value string, maxLength int) bool {
-	return value != "" && utf8.ValidString(value) && utf8.RuneCountInString(value) <= maxLength
+	// PostgreSQL text cannot store NUL, even in a valid UTF-8 string.
+	return strings.TrimSpace(value) != "" && !strings.ContainsRune(value, '\x00') &&
+		utf8.ValidString(value) && utf8.RuneCountInString(value) <= maxLength
 }

@@ -2,9 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/base64"
+	"fmt"
 	"strings"
-	"time"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
@@ -13,60 +12,58 @@ func (s *Service) ListEventMembers(ctx context.Context, viewerID, eventID, curso
 	if err := validateEventIDs(viewerID, eventID); err != nil {
 		return MemberPage{}, err
 	}
-	if limit < 0 || limit > 100 {
-		return MemberPage{}, domain.ErrInvalidQuery
-	}
-	if limit == 0 {
-		limit = 20
+	limit, err := pageSize(limit)
+	if err != nil {
+		return MemberPage{}, err
 	}
 	after, err := decodeMemberCursor(cursor)
 	if err != nil {
 		return MemberPage{}, err
 	}
-	records, err := s.events.ListMemberRecords(ctx, eventID, MemberQuery{After: after, Limit: limit + 1})
+	memberships, err := s.events.ListMemberships(ctx, eventID, MemberQuery{After: after, Limit: limit + 1})
 	if err != nil {
 		return MemberPage{}, err
 	}
-	if len(records) == 0 {
+	if len(memberships) == 0 {
 		return MemberPage{}, nil
 	}
 	if s.profiles == nil {
 		return MemberPage{}, ErrProfilesUnavailable
 	}
 	page := MemberPage{}
-	if len(records) > limit {
-		records = records[:limit]
-		last := records[limit-1]
-		next := base64.RawURLEncoding.EncodeToString([]byte(last.JoinedAt.UTC().Format(time.RFC3339Nano) + "/" + last.ID))
+	if len(memberships) > limit {
+		memberships = memberships[:limit]
+		// Advance past hidden members even if the entire page is private.
+		next := encodeMemberCursor(memberships[limit-1])
 		page.NextCursor = &next
 	}
-	ids := make([]string, len(records))
-	for i, record := range records {
-		ids[i] = record.UserID
+	ids := make([]string, len(memberships))
+	for i, membership := range memberships {
+		ids[i] = membership.UserID
 	}
 	profiles, err := s.profiles.VisibleProfiles(ctx, viewerID, ids)
 	if err != nil {
-		return MemberPage{}, err
+		return MemberPage{}, fmt.Errorf("resolve member profiles: %w", err)
 	}
-	for _, record := range records {
-		profile, found := profiles[record.UserID]
+	for _, membership := range memberships {
+		profile, found := profiles[membership.UserID]
 		if !found {
 			continue
 		}
 		if !domain.ValidDisplayName(profile.DisplayName) {
-			return MemberPage{}, ErrProfilesUnavailable
+			return MemberPage{}, fmt.Errorf("%w: invalid member display name", ErrInvalidProfileResponse)
 		}
-		page.Items = append(page.Items, Member{UserID: record.UserID, Profile: profile, JoinedAt: record.JoinedAt})
+		page.Items = append(page.Items, Member{UserID: membership.UserID, Profile: profile, JoinedAt: membership.JoinedAt})
 	}
 	return page, nil
 }
 
 func (s *Service) CheckMemberChat(ctx context.Context, actor domain.Actor, eventID, studentID string) error {
-	if err := actor.RequireAdmin(); err != nil {
+	if err := actor.RequireOrganizer(); err != nil {
 		return err
 	}
 	if !domain.ValidID(eventID) || !domain.ValidID(studentID) {
-		return domain.ErrInvalidQuery
+		return domain.ErrInvalidRequest
 	}
 	state, err := s.events.GetMemberChatState(ctx, eventID, studentID)
 	if err != nil {
