@@ -41,14 +41,3 @@ type Message struct {
 	ReplyToID       *string   `json:"replyToId"`
 	SentAt          time.Time `json:"sentAt"`
 }
-
-type SendMessageInput struct {
-	ClientMessageID string  `json:"clientMessageId"`
-	Text            string  `json:"text"`
-	ReplyToID       *string `json:"replyToId"`
-}
-
-type ReadCursor struct {
-	LastReadMessageID string    `json:"lastReadMessageId"`
-	UpdatedAt         time.Time `json:"updatedAt"`
-}

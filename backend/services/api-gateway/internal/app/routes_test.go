@@ -143,10 +143,9 @@ func TestRouteProtection(t *testing.T) {
 		{http.MethodGet, "/api/v1/discovery", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me/incoming-likes", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/chats", false, http.StatusUnauthorized},
-		{http.MethodPost, "/api/v1/chats", true, http.StatusForbidden},
 		{http.MethodGet, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/messages", false, http.StatusUnauthorized},
-		{http.MethodPost, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/messages", true, http.StatusForbidden},
+		{http.MethodGet, "/api/v1/ws/chat", false, http.StatusUnauthorized},
 		{http.MethodPost, "/api/v1/reports", true, http.StatusForbidden},
 		{http.MethodGet, "/api/v1/admin/reports", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/admin/reports", true, http.StatusForbidden},
@@ -183,6 +182,8 @@ func TestAlternativeRoutesAreOffByDefault(t *testing.T) {
 	}{
 		{http.MethodPut, "/api/v1/me/incoming-likes/d48b72dd-f191-4d2a-abb8-13213955e996/dismissal", http.StatusNotFound},
 		{http.MethodPatch, "/api/v1/matches/78823658-a9dd-4f75-b38a-a4309ec0116a", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/api/v1/chats", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/messages", http.StatusMethodNotAllowed},
 		{http.MethodPut, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/read-cursor", http.StatusNotFound},
 	} {
 		resp := httptest.NewRecorder()

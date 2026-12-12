@@ -17,7 +17,13 @@ func DecodeObject(w http.ResponseWriter, r *http.Request, maxBytes int64, dst an
 	if err != nil || mediaType != "application/json" {
 		return nil, errors.New("Требуется тело запроса application/json.")
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBytes))
+	return DecodeJSONObject(http.MaxBytesReader(w, r.Body, maxBytes), dst)
+}
+
+// DecodeJSONObject reads one object without merging duplicate property names.
+// A nil dst requests only the original property values.
+func DecodeJSONObject(body io.Reader, dst any) (map[string]json.RawMessage, error) {
+	decoder := json.NewDecoder(body)
 	var raw json.RawMessage
 	if err := decoder.Decode(&raw); err != nil || decoder.Decode(new(any)) != io.EOF || !utf8.Valid(raw) {
 		return nil, errors.New("Некорректное тело запроса.")
@@ -41,8 +47,10 @@ func DecodeObject(w http.ResponseWriter, r *http.Request, maxBytes int64, dst an
 		}
 		fields[name] = value
 	}
-	if err := json.Unmarshal(raw, dst); err != nil {
-		return nil, errors.New("Неверный тип значения.")
+	if dst != nil {
+		if err := json.Unmarshal(raw, dst); err != nil {
+			return nil, errors.New("Неверный тип значения.")
+		}
 	}
 	return fields, nil
 }

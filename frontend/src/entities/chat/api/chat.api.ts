@@ -2,6 +2,8 @@ import { apiClient } from '@/shared/api'
 
 import type { operations } from '@/shared/api'
 
+import type { Chat, ChatMessage, ReadCursor, SendMessageRequest } from '../model/types'
+
 export const chatApi = {
   async getList(
     role: string,
@@ -51,28 +53,24 @@ export const chatApi = {
     return data
   },
 
-  async sendMessage(
-    role: string,
-    chatId: operations['sendChatMessage']['parameters']['path']['chatId'],
-    input: operations['sendChatMessage']['requestBody']['content']['application/json'],
-  ) {
-    const { data } = await apiClient.post<
-      operations['sendChatMessage']['responses'][201]['content']['application/json']
-    >(`/chats/${encodeURIComponent(chatId)}/messages`, input, {
-      headers: { 'X-Demo-Role': role },
-    })
+  async sendMessage(role: string, chatId: Chat['chatId'], input: SendMessageRequest) {
+    const { data } = await apiClient.post<ChatMessage>(
+      `/chats/${encodeURIComponent(chatId)}/messages`,
+      input,
+      {
+        headers: { 'X-Demo-Role': role },
+      },
+    )
 
     return data
   },
 
   async markRead(
     role: string,
-    chatId: operations['updateChatReadCursor']['parameters']['path']['chatId'],
-    lastReadMessageId: operations['updateChatReadCursor']['requestBody']['content']['application/json']['lastReadMessageId'],
+    chatId: Chat['chatId'],
+    lastReadMessageId: ReadCursor['lastReadMessageId'],
   ) {
-    const { data } = await apiClient.put<
-      operations['updateChatReadCursor']['responses'][200]['content']['application/json']
-    >(
+    const { data } = await apiClient.put<ReadCursor>(
       `/chats/${encodeURIComponent(chatId)}/read-cursor`,
       { lastReadMessageId },
       {
