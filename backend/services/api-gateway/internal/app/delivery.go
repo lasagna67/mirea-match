@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/chat"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
@@ -30,6 +31,7 @@ func NewDelivery(infra *Infra, authAllowedOrigins []string) *Delivery {
 	})
 	registerRoutes(infra.server.Mux(), routeDependencies{
 		auth:       authHandler,
+		chats:      chat.NewGRPCHandler(infra.chats, profiles.Profile),
 		events:     event.NewGRPCHandler(infra.events, nil),
 		profiles:   profiles,
 		moderation: moderation.NewGRPCHandler(infra.moderation),

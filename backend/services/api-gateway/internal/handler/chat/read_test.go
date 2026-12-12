@@ -83,7 +83,7 @@ func TestGetChat(t *testing.T) {
 		{"unknown chat", chatID, chat.Chat{}, status.Error(codes.NotFound, "missing"), 404},
 		{"private chat", chatID, chat.Chat{}, status.Error(codes.PermissionDenied, "not a member"), 404},
 		{"invalid ID", "wrong", chat.Chat{}, nil, 404},
-		{"no match or event", chatID, newChat(), nil, 503},
+		{"no match or event", chatID, newChat(), nil, 200},
 		{"negative unread count", chatID, invalidReadCount, nil, 503},
 	}
 	for _, tt := range tests {
@@ -109,6 +109,12 @@ func TestGetChat(t *testing.T) {
 			if tt.item.MatchID != nil {
 				if string(body["matchId"]) != `"`+matchID+`"` || string(body["lastMessage"]) != "null" || body["eventId"] != nil {
 					t.Fatalf("unexpected match chat: %s", res.Body)
+				}
+				return
+			}
+			if tt.item.EventID == "" {
+				if string(body["matchId"]) != "null" || body["eventId"] != nil {
+					t.Fatalf("unexpected chat without a source: %s", res.Body)
 				}
 				return
 			}
