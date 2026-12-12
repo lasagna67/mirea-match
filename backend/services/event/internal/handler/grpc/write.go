@@ -11,9 +11,12 @@ import (
 func (s *Handler) CreateEvent(ctx context.Context, req *eventv1.CreateEventRequest) (*eventv1.CreateEventResponse, error) {
 	actor := domain.Actor{ID: req.GetAuthorId(), Roles: req.GetAuthorRoles()}
 	detail, err := s.events.CreateEvent(ctx, actor, service.CreateInput{
-		EventDraft:     domain.EventDraft{Title: req.GetTitle(), Description: req.GetDescription(), Date: req.GetDate()},
-		IdempotencyKey: req.IdempotencyKey, TagsPresent: req.GetTags() != nil,
-	}, req.GetTags().GetIds())
+		EventDraft: domain.EventDraft{
+			Title: req.GetTitle(), Description: req.GetDescription(),
+			Date: req.GetDate(), TagIDs: fromEventTags(req.GetTags()),
+		},
+		IdempotencyKey: req.IdempotencyKey,
+	})
 	if err != nil {
 		return nil, s.eventError(ctx, "create event", err)
 	}
@@ -23,10 +26,21 @@ func (s *Handler) CreateEvent(ctx context.Context, req *eventv1.CreateEventReque
 func (s *Handler) UpdateEvent(ctx context.Context, req *eventv1.UpdateEventRequest) (*eventv1.UpdateEventResponse, error) {
 	actor := domain.Actor{ID: req.GetAuthorId(), Roles: req.GetAuthorRoles()}
 	detail, err := s.events.UpdateEvent(ctx, actor, req.GetEventId(), domain.EventChanges{
-		Title: req.Title, Description: req.Description, Date: req.Date, TagsPresent: req.GetTags() != nil,
-	}, req.GetTags().GetIds())
+		Title: req.Title, Description: req.Description, Date: req.Date, TagIDs: fromEventTags(req.GetTags()),
+	})
 	if err != nil {
 		return nil, s.eventError(ctx, "update event", err)
 	}
 	return &eventv1.UpdateEventResponse{Event: toEventDetail(detail)}, nil
+}
+
+// Protobuf decodes an explicitly empty wrapper with a nil repeated field.
+func fromEventTags(tags *eventv1.EventTagIDs) []string {
+	if tags == nil {
+		return nil
+	}
+	if len(tags.Ids) == 0 {
+		return []string{}
+	}
+	return tags.Ids
 }

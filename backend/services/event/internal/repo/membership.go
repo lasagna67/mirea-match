@@ -3,7 +3,6 @@ package repo
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,7 +47,7 @@ func (r *Events) LeaveEvent(ctx context.Context, userID, eventID string) error {
 func (r *Events) changeMembership(ctx context.Context, query, userID, eventID string) error {
 	var active bool
 	if err := r.pool.QueryRow(ctx, query, userID, eventID).Scan(&active); err != nil {
-		return fmt.Errorf("change event membership: %w", err)
+		return storageError("change event membership", err)
 	}
 	if !active {
 		return domain.ErrEventNotFound
@@ -56,7 +55,7 @@ func (r *Events) changeMembership(ctx context.Context, query, userID, eventID st
 	return nil
 }
 
-const listMemberRecords = `
+const listMemberships = `
 SELECT m.id::text, m.user_id::text, m.created_at
 FROM events e
 LEFT JOIN LATERAL (
@@ -71,36 +70,36 @@ WHERE e.id = $1::text::uuid AND ` + activeEvent + `
 ORDER BY m.created_at, m.id
 `
 
-func (r *Events) ListMemberRecords(ctx context.Context, eventID string, query service.MemberQuery) ([]domain.MemberRecord, error) {
+func (r *Events) ListMemberships(ctx context.Context, eventID string, query service.MemberQuery) ([]domain.Membership, error) {
 	var joined *time.Time
 	if !query.After.JoinedAt.IsZero() {
 		joined = &query.After.JoinedAt
 	}
-	rows, err := r.pool.Query(ctx, listMemberRecords, eventID, joined, query.After.ID, query.Limit)
+	rows, err := r.pool.Query(ctx, listMemberships, eventID, joined, query.After.ID, query.Limit)
 	if err != nil {
-		return nil, fmt.Errorf("query event members: %w", err)
+		return nil, storageError("query event members", err)
 	}
 	defer rows.Close()
-	var records []domain.MemberRecord
+	var memberships []domain.Membership
 	found := false
 	for rows.Next() {
 		found = true
 		var id, userID *string
 		var at *time.Time
 		if err := rows.Scan(&id, &userID, &at); err != nil {
-			return nil, fmt.Errorf("scan event member: %w", err)
+			return nil, storageError("scan event member", err)
 		}
 		if id != nil {
-			records = append(records, domain.MemberRecord{ID: *id, UserID: *userID, JoinedAt: *at})
+			memberships = append(memberships, domain.Membership{ID: *id, UserID: *userID, JoinedAt: *at})
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read event members: %w", err)
+		return nil, storageError("read event members", err)
 	}
 	if !found {
 		return nil, domain.ErrEventNotFound
 	}
-	return records, nil
+	return memberships, nil
 }
 
 const getMemberChatState = `
@@ -116,7 +115,7 @@ func (r *Events) GetMemberChatState(ctx context.Context, eventID, studentID stri
 	case errors.Is(err, pgx.ErrNoRows):
 		return service.MemberChatState{}, domain.ErrEventNotFound
 	case err != nil:
-		return service.MemberChatState{}, fmt.Errorf("check event member chat access: %w", err)
+		return service.MemberChatState{}, storageError("check event member chat access", err)
 	default:
 		return state, nil
 	}

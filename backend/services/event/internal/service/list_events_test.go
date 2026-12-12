@@ -24,7 +24,7 @@ func TestListEventsCursor(t *testing.T) {
 			return []domain.EventCard{first, second}, nil
 		}
 		return []domain.EventCard{second}, nil
-	}}, nil, nil)
+	}}, nil)
 	req := ListRequest{UserID: viewerID, Relation: RelationJoined, Limit: 1}
 	page, err := list.ListEvents(t.Context(), req)
 	if err != nil || len(page.Items) != 1 || page.Items[0] != first || page.NextCursor == nil {
@@ -47,19 +47,19 @@ func TestListEventsRejectsInvalidInput(t *testing.T) {
 	list := New(eventReaderStub{list: func(context.Context, ListQuery) ([]domain.EventCard, error) {
 		t.Fatal("invalid request reached the repository")
 		return nil, nil
-	}}, nil, nil)
+	}}, nil)
 	for _, tt := range []struct {
 		name string
 		req  ListRequest
 		want error
 	}{
 		{"missing identity", ListRequest{}, domain.ErrIdentityRequired},
-		{"unknown relation", ListRequest{UserID: viewerID, Relation: "saved"}, domain.ErrInvalidQuery},
-		{"unknown cursor", ListRequest{UserID: viewerID, Cursor: "invalid"}, domain.ErrInvalidQuery},
-		{"same range bounds", ListRequest{UserID: viewerID, DateFrom: "2027-01-20", DateTo: "2027-01-20"}, domain.ErrInvalidQuery},
-		{"invalid date", ListRequest{UserID: viewerID, DateFrom: "2027-02-29"}, domain.ErrInvalidQuery},
-		{"invalid limit", ListRequest{UserID: viewerID, Limit: 101}, domain.ErrInvalidQuery},
-		{"tags disabled", ListRequest{UserID: viewerID, TagIDs: []string{firstEvent}}, domain.ErrTagsUnavailable},
+		{"unknown relation", ListRequest{UserID: viewerID, Relation: "saved"}, domain.ErrInvalidRequest},
+		{"unknown cursor", ListRequest{UserID: viewerID, Cursor: "invalid"}, domain.ErrInvalidRequest},
+		{"same range bounds", ListRequest{UserID: viewerID, DateFrom: "2027-01-20", DateTo: "2027-01-20"}, domain.ErrInvalidRequest},
+		{"invalid date", ListRequest{UserID: viewerID, DateFrom: "2027-02-29"}, domain.ErrInvalidRequest},
+		{"invalid limit", ListRequest{UserID: viewerID, Limit: 101}, domain.ErrInvalidRequest},
+		{"tags disabled", ListRequest{UserID: viewerID, TagIDs: []string{firstEvent}}, domain.ErrTagFilteringUnsupported},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := list.ListEvents(t.Context(), tt.req); !errors.Is(err, tt.want) {

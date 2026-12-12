@@ -27,6 +27,8 @@ service ProfileService {
   rpc GenerateResumeDeleteURL(GenerateResumeDeleteURLRequest) returns (GenerateResumeDeleteURLResponse);
   rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
   rpc CreateCatalogTerm(CreateCatalogTermRequest) returns (CreateCatalogTermResponse);
+  // Omit missing profiles and those hidden by privacy settings or blocks.
+  rpc BatchGetPublicProfiles(BatchGetPublicProfilesRequest) returns (BatchGetPublicProfilesResponse);
 }
 
 message GenerateAvatarUploadURLRequest {
@@ -277,4 +279,20 @@ message CatalogTerm {
   string scope = 3;
   optional string event_id = 4;
   string origin = 5;
+}
+
+message BatchGetPublicProfilesRequest {
+  string viewer_id = 1;
+  // Up to 100 user UUIDs per request.
+  repeated string user_ids = 2;
+}
+
+message BatchGetPublicProfilesResponse {
+  repeated BatchPublicProfile profiles = 1;
+}
+
+message BatchPublicProfile {
+  string user_id = 1;
+  string display_name = 2;
+  optional string avatar_url = 3;
 }

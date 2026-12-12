@@ -3,7 +3,6 @@ package repo
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -67,19 +66,19 @@ func (r *Events) ListEvents(ctx context.Context, query service.ListQuery) ([]dom
 	rows, err := r.pool.Query(ctx, listEvents, query.UserID, string(query.Relation), query.DateFrom, query.DateTo,
 		query.After.Date, query.After.EventID, query.Limit)
 	if err != nil {
-		return nil, fmt.Errorf("query event list: %w", err)
+		return nil, storageError("query event list", err)
 	}
 	defer rows.Close()
 	items := make([]domain.EventCard, 0)
 	for rows.Next() {
 		var event domain.EventCard
 		if err := rows.Scan(cardFields(&event)...); err != nil {
-			return nil, fmt.Errorf("scan event card: %w", err)
+			return nil, storageError("scan event card", err)
 		}
 		items = append(items, event)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read event list: %w", err)
+		return nil, storageError("read event list", err)
 	}
 	return items, nil
 }
@@ -95,7 +94,7 @@ func scanEventDetail(row pgx.Row) (domain.EventDetail, error) {
 		return domain.EventDetail{}, domain.ErrEventNotFound
 	}
 	if err != nil {
-		return domain.EventDetail{}, fmt.Errorf("read event: %w", err)
+		return domain.EventDetail{}, storageError("read event", err)
 	}
 	return result, nil
 }
@@ -108,7 +107,7 @@ func cardFields(event *domain.EventCard) []any {
 func (r *Events) DeleteExpiredEvents(ctx context.Context) error {
 	_, err := r.pool.Exec(ctx, `DELETE FROM events WHERE date < `+moscowToday)
 	if err != nil {
-		return fmt.Errorf("delete expired events: %w", err)
+		return storageError("delete expired events", err)
 	}
 	return nil
 }

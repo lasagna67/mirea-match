@@ -192,7 +192,7 @@ type authEventServer struct {
 }
 
 func (authEventServer) UpdateEvent(_ context.Context, req *eventv1.UpdateEventRequest) (*eventv1.UpdateEventResponse, error) {
-	if req.GetAuthorId() != eventActorID || !slices.Contains(req.GetAuthorRoles(), "ADMIN") {
+	if req.GetAuthorId() != eventActorID || !slices.Equal(req.GetAuthorRoles(), []string{"TEACHER"}) {
 		return nil, status.Error(codes.PermissionDenied, "missing organizer permissions")
 	}
 	return nil, status.Error(codes.NotFound, "event missing")
