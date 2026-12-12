@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { realSessionRecovery, useSessionStore } from '@/entities/session'
 
+import { getPresignedExpiry } from './avatar.api'
 import { ownProfileApi } from './own-profile.api'
 
 import type {
@@ -20,7 +21,40 @@ export function useOwnProfile() {
     queryKey: ownKey(account?.userId),
     enabled: enabled && Boolean(account),
     queryFn: ({ signal }) => ownProfileApi.getOwn(signal),
+    refetchInterval: ({ state }) => {
+      const url = state.data?.avatarUrl
+      const expiry = url ? getPresignedExpiry(url) : undefined
+      if (expiry === undefined || state.status === 'error') return false
+      return Math.max(30_000, expiry - Date.now() - 30_000)
+    },
   })
+}
+
+export function useRefreshOwnAvatar(userId: string) {
+  const cache = useQueryClient()
+  const key = ownKey(userId)
+  return async (signal: AbortSignal, removed: boolean) => {
+    await cache.cancelQueries({ queryKey: key, exact: true })
+    signal.throwIfAborted()
+    if (removed) {
+      cache.setQueryData<OwnProfile>(key, (profile) => profile && { ...profile, avatarUrl: null })
+    }
+    await cache.invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' })
+    signal.throwIfAborted()
+
+    await cache.fetchQuery({
+      queryKey: key,
+      retry: false,
+      queryFn: async ({ signal: querySignal }) => {
+        const requestSignal = AbortSignal.any([signal, querySignal])
+        const profile = await ownProfileApi.getOwn(requestSignal)
+        requestSignal.throwIfAborted()
+        if (profile.userId !== userId) throw new Error('Session changed')
+        return profile
+      },
+    })
+    signal.throwIfAborted()
+  }
 }
 
 type SaveProfile = { replace: ProfileReplace } | { patch: ProfilePatch }
