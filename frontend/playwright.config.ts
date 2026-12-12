@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4173'
+const authBaseURL = 'http://localhost:4174'
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,14 +22,33 @@ export default defineConfig({
       name: 'iPhone 14 (Chromium)',
       use: { ...devices['iPhone 14'], defaultBrowserType: 'chromium' },
     },
+    ...(process.env.PLAYWRIGHT_WEBKIT === '1'
+      ? [{ name: 'Desktop WebKit', testMatch: '**/auth.spec.ts', use: devices['Desktop Safari'] }]
+      : []),
   ],
-  webServer: {
-    command: 'npm run dev -- --mode e2e --host 127.0.0.1 --port 4173 --strictPort',
-    url: baseURL,
-    env: {
-      NODE_ENV: 'development',
-      VITE_API_MODE: 'mock',
-      VITE_ENABLE_QUERY_DEVTOOLS: 'false',
+  webServer: [
+    {
+      command: 'node e2e/fixtures/auth-backend.mjs',
+      url: 'http://127.0.0.1:4175/health',
     },
-  },
+    {
+      command: 'npm run dev -- --mode auth-e2e --host localhost --port 4174 --strictPort',
+      url: authBaseURL,
+      env: {
+        NODE_ENV: 'development',
+        VITE_API_MODE: 'real',
+        API_PROXY_TARGET: 'http://127.0.0.1:4175',
+        VITE_ENABLE_QUERY_DEVTOOLS: 'false',
+      },
+    },
+    {
+      command: 'npm run dev -- --mode e2e --host 127.0.0.1 --port 4173 --strictPort',
+      url: baseURL,
+      env: {
+        NODE_ENV: 'development',
+        VITE_API_MODE: 'mock',
+        VITE_ENABLE_QUERY_DEVTOOLS: 'false',
+      },
+    },
+  ],
 })

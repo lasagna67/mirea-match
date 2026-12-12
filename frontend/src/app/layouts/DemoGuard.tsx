@@ -19,3 +19,8 @@ export function DemoHomeRedirect() {
 
   return <Navigate to={role ? getDemoHomePath(role) : '/login'} replace />
 }
+
+export function DemoGuestGuard() {
+  const role = useDemoSessionStore((state) => state.role)
+  return role ? <Navigate to={getDemoHomePath(role)} replace /> : <Outlet />
+}

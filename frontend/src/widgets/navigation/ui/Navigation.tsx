@@ -54,12 +54,14 @@ export function Navigation({ role, unread = [] }: NavigationProps) {
 
   const isSearchRoute = pathname === '/search' || pathname.startsWith('/search/')
 
-  const searchPath = isSearchRoute
-    ? getSearchPath(readSearchParams(new URLSearchParams(search)))
-    : lastSearchPath
+  const searchPath = !env.enableMocks
+    ? '/search'
+    : isSearchRoute
+      ? getSearchPath(readSearchParams(new URLSearchParams(search)))
+      : lastSearchPath
 
   useEffect(() => {
-    if (isSearchRoute) {
+    if (env.enableMocks && isSearchRoute) {
       rememberSearch(searchPath)
     }
   }, [isSearchRoute, searchPath, rememberSearch])

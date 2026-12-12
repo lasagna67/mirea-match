@@ -2,7 +2,7 @@ import type { RouteObject } from 'react-router'
 
 import { AppLayout } from '@/app/layouts/AppLayout'
 
-import { DemoGuard, DemoHomeRedirect } from '@/app/layouts/DemoGuard'
+import { DemoGuard, DemoGuestGuard, DemoHomeRedirect } from '@/app/layouts/DemoGuard'
 
 import { ProfileGuard } from '@/app/layouts/ProfileGuard'
 
@@ -20,8 +20,8 @@ export const routes: RouteObject[] = [
 
     children: [
       {
-        path: '/login',
-        Component: LoginPage,
+        Component: DemoGuestGuard,
+        children: [{ path: '/login', Component: LoginPage }],
       },
       {
         Component: DemoGuard,
