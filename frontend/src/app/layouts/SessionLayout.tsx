@@ -44,7 +44,7 @@ export function SessionLayout() {
             Сервер не подтвердил выход. Повторите попытку.
           </p>
         )}
-        <Outlet />
+        <Outlet key={account.userId} />
         {organizer && (
           <div className="flex flex-wrap gap-4 px-6 pb-6 text-sm font-semibold text-primary">
             <Link to="/events/create" className="underline">

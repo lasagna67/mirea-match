@@ -145,6 +145,43 @@ export function bootstrapSession() {
   return bootstrapFlight
 }
 
+// Update the authenticated account without taking the form out of the route tree.
+export async function syncSessionAccount(signal: AbortSignal) {
+  function current() {
+    const session = realSessionRecovery.current()
+    if (!session || session.signal !== signal) {
+      throw new DOMException('Session changed', 'AbortError')
+    }
+    return session
+  }
+
+  current()
+  if (refreshFlight) {
+    await refreshFlight
+  }
+
+  let info: SessionInfo
+  let access = current()
+  try {
+    info = await authApi.me(signal)
+  } catch (error) {
+    if (normalizeApiError(error).status !== 401 || !(await realSessionRecovery.recover(access))) {
+      throw error
+    }
+    access = current()
+    info = await authApi.me(signal)
+  }
+
+  const latest = current()
+  if (refreshFlight || latest.revision !== access.revision) {
+    // A concurrent refresh may have rotated CSRF while /me was in flight.
+    return syncSessionAccount(signal)
+  }
+  accept(info, boundary)
+  current()
+  return info.account
+}
+
 export function loginSession(credentials: LoginCredentials) {
   if (loginFlight) {
     return loginFlight

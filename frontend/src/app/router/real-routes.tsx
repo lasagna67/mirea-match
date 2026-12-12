@@ -44,10 +44,10 @@ export const realRoutes: RouteObject[] = [
                     children: [
                       {
                         path: 'onboarding',
-                        element: pending(
-                          'Заполнение анкеты',
-                          'Ваша анкета ещё не заполнена. Заполнение анкеты в приложении пока недоступно.',
-                        ),
+                        lazy: async () => {
+                          const { OwnProfileEditPage } = await import('@/pages/profile-edit')
+                          return { element: <OwnProfileEditPage onboarding /> }
+                        },
                       },
                     ],
                   },
@@ -61,9 +61,24 @@ export const realRoutes: RouteObject[] = [
                       { path: 'matches/:matchId/success', element: pending('Мэтчи') },
                       { path: 'chats', element: pending('Чаты') },
                       { path: 'chats/:chatId', element: pending('Чат') },
-                      { path: 'profile', element: pending('Профиль') },
-                      { path: 'profile/edit', element: pending('Редактирование профиля') },
-                      { path: 'profile/settings', element: pending('Настройки профиля') },
+                      {
+                        path: 'profile',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/profile')).OwnProfilePage,
+                        }),
+                      },
+                      {
+                        path: 'profile/edit',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/profile-edit')).OwnProfileEditPage,
+                        }),
+                      },
+                      {
+                        path: 'profile/settings',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/settings')).OwnProfileSettingsPage,
+                        }),
+                      },
                       { path: 'events', element: pending('События') },
                       { path: 'events/:eventId', element: pending('Событие') },
                     ],

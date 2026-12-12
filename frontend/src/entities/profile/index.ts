@@ -11,3 +11,7 @@ export { ProfileHeader } from './ui/ProfileHeader'
 export { getProfileCompletion } from './model/completion'
 
 export type { ProfileState } from './model/types'
+
+export { ownProfileApi } from './api/own-profile.api'
+export type { OwnProfile, ProfileReplace, ProfilePatch } from './api/own-profile.api'
+export { useOwnProfile, useSaveOwnProfile, useSaveProfilePrivacy } from './api/own-profile.queries'
