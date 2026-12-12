@@ -29,9 +29,11 @@ func NewDelivery(infra *Infra, authAllowedOrigins []string) *Delivery {
 		}
 		return account.State, nil
 	})
+	chats := chat.NewGRPCHandler(infra.chats, profiles.Profile)
+	chats.AllowedOrigins = authAllowedOrigins
 	registerRoutes(infra.server.Mux(), routeDependencies{
 		auth:       authHandler,
-		chats:      chat.NewGRPCHandler(infra.chats, profiles.Profile),
+		chats:      chats,
 		events:     event.NewGRPCHandler(infra.events, nil),
 		profiles:   profiles,
 		moderation: moderation.NewGRPCHandler(infra.moderation),

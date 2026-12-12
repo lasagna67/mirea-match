@@ -2,6 +2,9 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +12,7 @@ import (
 	chatv1 "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -81,6 +85,71 @@ func TestGRPCDialogs(t *testing.T) {
 	}
 	if client.get.GetChatId() != id || item.Participant.UserID != peer || item.Participant.DisplayName != "Пользователь" {
 		t.Fatalf("unexpected request or dialog: %v, %+v", client.get, item)
+	}
+}
+
+func TestDialogMatchIDResponse(t *testing.T) {
+	const viewer = "d48b72dd-f191-4d2a-abb8-13213955e996"
+	const peer = "86241c13-8213-4477-bc3b-52145d026e82"
+	const chatID = "16d9d59d-b262-4aaa-8256-012f477cf109"
+	matchID := "78823658-a9dd-4f75-b38a-a4309ec0116a"
+	invalidID := "not-a-uuid"
+	client := &dialogClient{item: &chatv1.ChatDetails{
+		ChatId: chatID, MemberIds: []string{viewer, peer}, CreatedAt: timestamppb.Now(),
+	}}
+	profiles := lookupProfile(func(context.Context, string, string) (profile.PublicProfile, error) {
+		return profile.PublicProfile{UserID: peer, DisplayName: "Анна"}, nil
+	})
+	mux := http.NewServeMux()
+	NewGRPCHandler(client, profiles).RegisterRoutes(mux)
+	handler := middleware.RequireSession(func(context.Context, string) (middleware.Session, error) {
+		return middleware.Session{UserID: viewer}, nil
+	}, mux)
+
+	for _, tt := range []struct {
+		name   string
+		id     *string
+		status int
+		want   string
+	}{
+		{"matched", &matchID, http.StatusOK, `"78823658-a9dd-4f75-b38a-a4309ec0116a"`},
+		{"without match", nil, http.StatusOK, "null"},
+		{"invalid match", &invalidID, http.StatusServiceUnavailable, ""},
+	} {
+		for _, path := range []string{"/api/v1/chats", "/api/v1/chats/" + chatID} {
+			t.Run(tt.name+" "+path, func(t *testing.T) {
+				client.item.MatchId = tt.id
+				req := httptest.NewRequest(http.MethodGet, path, nil)
+				req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "test-session"})
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				if res.Code != tt.status {
+					t.Fatalf("status = %d, want %d, body = %s", res.Code, tt.status, res.Body)
+				}
+				if tt.status != http.StatusOK {
+					return
+				}
+				var body struct {
+					MatchID json.RawMessage `json:"matchId"`
+					Items   []struct {
+						MatchID json.RawMessage `json:"matchId"`
+					} `json:"items"`
+				}
+				if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				got := body.MatchID
+				if path == "/api/v1/chats" {
+					if len(body.Items) != 1 {
+						t.Fatalf("expected one chat, body = %s", res.Body)
+					}
+					got = body.Items[0].MatchID
+				}
+				if string(got) != tt.want {
+					t.Fatalf("matchId = %s, want %s", got, tt.want)
+				}
+			})
+		}
 	}
 }
 

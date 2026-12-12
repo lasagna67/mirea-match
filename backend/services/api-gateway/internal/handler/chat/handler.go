@@ -3,6 +3,8 @@ package chat
 import (
 	"context"
 	"net/http"
+
+	chatv1 "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
 )
 
 type Backend interface {
@@ -12,11 +14,14 @@ type Backend interface {
 }
 
 type Handler struct {
-	Backend Backend
+	Backend        Backend
+	AllowedOrigins []string
+	streamClient   chatv1.ChatServiceClient
 }
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/chats", h.list)
 	mux.HandleFunc("GET /api/v1/chats/{chatId}", h.get)
 	mux.HandleFunc("GET /api/v1/chats/{chatId}/messages", h.listMessages)
+	mux.HandleFunc("GET /api/v1/ws/chat", h.connectWebSocket)
 }

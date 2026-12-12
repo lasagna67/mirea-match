@@ -27,16 +27,20 @@ type publicProfiles interface {
 }
 
 func NewGRPCHandler(client chatv1.ChatServiceClient, profiles publicProfiles) Handler {
-	return Handler{Backend: grpcBackend{client: client, profiles: profiles}}
+	return Handler{Backend: grpcBackend{client: client, profiles: profiles}, streamClient: client}
 }
 
-// chatContext supplies the authenticated user as trusted metadata to Chat.
 func chatContext(ctx context.Context, userID string) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithTimeout(ctx, chatRPCTimeout)
+	return chatUserContext(ctx, userID), cancel
+}
+
+// chatUserContext supplies the authenticated user as trusted metadata to Chat.
+func chatUserContext(ctx context.Context, userID string) context.Context {
 	md, _ := metadata.FromOutgoingContext(ctx)
 	md = md.Copy()
 	md.Set("x-user-id", userID)
-	return metadata.NewOutgoingContext(ctx, md), cancel
+	return metadata.NewOutgoingContext(ctx, md)
 }
 
 func (b grpcBackend) ListChats(ctx context.Context, userID string, query ListQuery) (Page, error) {

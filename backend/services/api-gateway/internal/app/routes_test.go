@@ -145,6 +145,7 @@ func TestRouteProtection(t *testing.T) {
 		{http.MethodGet, "/api/v1/chats", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/chats/16d9d59d-b262-4aaa-8256-012f477cf109/messages", false, http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/ws/chat", false, http.StatusUnauthorized},
 		{http.MethodPost, "/api/v1/reports", true, http.StatusForbidden},
 		{http.MethodGet, "/api/v1/admin/reports", false, http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/admin/reports", true, http.StatusForbidden},
