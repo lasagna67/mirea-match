@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
+import { handleEvents } from './event-backend.mjs'
+import { handleReports } from './report-backend.mjs'
+
 const origin = 'http://localhost:4174'
 const sessions = new Map()
 const profiles = new Map()
 const uploads = new Map()
+const eventUsers = new Map()
 const storageOrigin = 'http://127.0.0.1:4175'
 const catalog = {
   tags: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92', title: 'Go', scope: 'GLOBAL' }],
@@ -116,13 +120,34 @@ createServer(async (request, response) => {
 
   if (method === 'POST' && url === '/api/v1/auth/login') {
     const body = await parseBody(request)
+    const eventRole = /^events-(teacher|student|admin)-[a-z0-9-]+@example\.test$/.exec(
+      body.email,
+    )?.[1]
     const avatar = /^avatar-[a-z0-9-]+@example\.test$/.test(body.email)
     const onboarding = /^onboarding-[a-z0-9-]+@example\.test$/.test(body.email)
     if (
-      (!onboarding && !avatar && body.email !== account.email) ||
+      (!onboarding && !avatar && !eventRole && body.email !== account.email) ||
       body.password !== 'browser-test-password'
     ) {
       failure(response, 401, 'UNAUTHENTICATED')
+      return
+    }
+    if (eventRole) {
+      let user = eventUsers.get(body.email)
+      if (!user) {
+        user = {
+          ...account,
+          email: body.email,
+          userId: randomUUID(),
+          roles: [eventRole.toUpperCase()],
+        }
+        eventUsers.set(body.email, user)
+        profiles.set(user.userId, {
+          state: 'COMPLETE',
+          firstName: eventRole === 'student' ? 'Студент' : 'Организатор',
+        })
+      }
+      issue(response, user)
       return
     }
     const user = onboarding
@@ -181,6 +206,17 @@ createServer(async (request, response) => {
       failure(response, 403, 'FORBIDDEN')
       return
     }
+    const context = {
+      pathname,
+      searchParams,
+      account: accessSession.info.account,
+      profiles,
+      parseBody,
+      send,
+      failure,
+    }
+    if (await handleEvents(request, response, context)) return
+    if (await handleReports(request, response, context)) return
     const stored = profiles.get(userId)
     const empty = {
       userId,

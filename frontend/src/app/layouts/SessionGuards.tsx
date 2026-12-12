@@ -62,6 +62,13 @@ export function SessionProfileGuard({ onboarding = false }: { onboarding?: boole
   return <Outlet />
 }
 
+export function EventProfileGuard() {
+  const organizer = useSessionStore((state) =>
+    state.account?.roles.some((role) => role === 'TEACHER' || role === 'ADMIN'),
+  )
+  return organizer ? <Outlet /> : <SessionProfileGuard />
+}
+
 export function RoleGuard({ roles }: { roles: readonly components['schemas']['Role'][] }) {
   const allowed = useSessionStore((state) =>
     state.account?.roles.some((role) => roles.includes(role)),

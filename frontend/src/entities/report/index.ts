@@ -15,6 +15,10 @@ export type {
   CreateReport,
   ReportReceipt,
   AdminReport,
+  ReportView,
   AdminReportPage,
   UpdateReportStatus,
 } from './model/types'
+
+export { getReportErrorMessage } from './model/report-error'
+export { reportStatuses, isReportStatus, isReportReason } from './model/constants'

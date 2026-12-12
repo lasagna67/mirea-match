@@ -1,36 +1,38 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { discoveryKeys } from '@/entities/discovery'
-
 import { eventApi, eventKeys } from '@/entities/event'
+import type { EventCreate, EventPatch } from '@/entities/event'
 
-import type { EventCreate } from '@/entities/event'
+type SaveInput = { create: EventCreate; key: string } | { patch: EventPatch; eventId: string }
 
-export function useSaveEvent(role: string, eventId?: string) {
+export function useSaveEvent(role?: string, accountId?: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (input: EventCreate) =>
-      eventId ? eventApi.update(eventId, input, role) : eventApi.create(input, role),
+    mutationFn: ({ input, signal }: { input: SaveInput; signal?: AbortSignal }) =>
+      'patch' in input
+        ? eventApi.update(input.eventId, input.patch, role, signal)
+        : eventApi.create(input.create, role, input.key, signal),
 
     retry: false,
 
-    onSuccess: async (event) => {
-      await queryClient.cancelQueries({
-        queryKey: eventKeys.detail(event.eventId),
-      })
+    onSuccess: async (event, { signal }) => {
+      const queryKey = eventKeys.detail(event.eventId, accountId)
+      await queryClient.cancelQueries({ queryKey })
+      if (signal?.aborted) return
 
-      queryClient.setQueryData(eventKeys.detail(event.eventId), event)
-
+      queryClient.setQueryData(queryKey, event)
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: eventKeys.lists(),
-        }),
-
-        queryClient.invalidateQueries({
-          queryKey: discoveryKeys.lists(),
-          refetchType: 'none',
-        }),
+        queryClient.invalidateQueries({ queryKey: eventKeys.lists(accountId) }),
+        ...(role
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: discoveryKeys.lists(),
+                refetchType: 'none',
+              }),
+            ]
+          : []),
       ])
     },
   })

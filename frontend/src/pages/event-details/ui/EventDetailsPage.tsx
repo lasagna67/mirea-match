@@ -4,10 +4,11 @@ import { CalendarDays, UsersRound } from 'lucide-react'
 
 import { useLocation, useNavigate, useParams } from 'react-router'
 
-import { EventCover, eventQueries, formatEventDate } from '@/entities/event'
+import { EventCover, eventQueries, formatEventDate, useEventViewer } from '@/entities/event'
 
-import { useDemoSessionStore } from '@/entities/session'
+import { normalizeApiError } from '@/shared/api'
 
+import { ReportUserButton } from '@/features/report-user'
 import { EventMembership } from '@/features/event-membership'
 
 import { Pencil } from 'lucide-react'
@@ -21,27 +22,30 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
 
-export function EventDetailsPage() {
+import { EventMembers } from './EventMembers'
+
+export function EventDetailsPage({ real = false }: { real?: boolean }) {
   const { eventId = '' } = useParams()
 
   const navigate = useNavigate()
   const location = useLocation()
 
-  const role = useDemoSessionStore((state) => state.role)
+  const { accountId, demoRole, canManage, canJoin } = useEventViewer(real)
 
-  const event = useQuery(eventQueries.detail(eventId))
+  const event = useQuery(eventQueries.detail(eventId, accountId))
 
   const profile = useQuery({
-    ...profileQueries.own(role),
+    ...profileQueries.own(demoRole ?? null),
 
-    enabled: role === 'admin',
+    enabled: !real && canManage,
   })
 
+  const viewerId = accountId ?? profile.data?.userId
   const canEdit =
-    role === 'admin' &&
-    Boolean(profile.data) &&
-    Boolean(event.data) &&
-    event.data?.organizer.userId === profile.data?.userId
+    canManage &&
+    Boolean(viewerId) &&
+    event.data?.organizer.userId.toLowerCase() === viewerId?.toLowerCase()
+  const notFound = event.isError && normalizeApiError(event.error).status === 404
 
   function goBack() {
     const from = location.state?.fromEvents
@@ -85,17 +89,21 @@ export function EventDetailsPage() {
 
             <div className="h-24 animate-pulse rounded-card bg-tag" />
           </div>
-        ) : event.isError && !event.data ? (
+        ) : (event.isError && !event.data) || notFound ? (
           <Card className="space-y-4 py-10 text-center">
             <CalendarDays size={36} className="mx-auto text-muted" />
 
-            <h2 className="font-extrabold">Мероприятие недоступно</h2>
+            <h2 className="font-extrabold">
+              {real && notFound ? 'Мероприятие не найдено' : 'Мероприятие недоступно'}
+            </h2>
 
-            <p className="text-sm text-error">{event.error.message}</p>
+            {!(real && notFound) && <p className="text-sm text-error">{event.error.message}</p>}
 
-            <Button className="w-full" onClick={() => void event.refetch()}>
-              Повторить
-            </Button>
+            {!notFound && (
+              <Button className="w-full" onClick={() => void event.refetch()}>
+                Повторить
+              </Button>
+            )}
 
             <Button variant="secondary" className="w-full" onClick={goBack}>
               К мероприятиям
@@ -114,7 +122,7 @@ export function EventDetailsPage() {
                   {formatEventDate(event.data.date)}
                 </div>
 
-                <h1 className="text-2xl leading-tight font-extrabold text-foreground md:text-3xl">
+                <h1 className="text-2xl leading-tight font-extrabold wrap-anywhere text-foreground md:text-3xl">
                   {event.data.title}
                 </h1>
 
@@ -129,7 +137,7 @@ export function EventDetailsPage() {
                 <section className="space-y-3">
                   <h2 className="text-lg font-extrabold text-foreground">О мероприятии</h2>
 
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap text-secondary md:text-base">
+                  <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-secondary md:text-base">
                     {event.data.description}
                   </p>
                 </section>
@@ -148,16 +156,21 @@ export function EventDetailsPage() {
                     size="md"
                   />
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 wrap-anywhere">
                     <p className="font-bold text-foreground">{event.data.organizer.displayName}</p>
 
                     <p className="text-xs text-muted">Организатор мероприятия</p>
                   </div>
+                  {real && <ReportUserButton real targetUserId={event.data.organizer.userId} />}
                 </div>
               </Card>
 
-              {role === 'student' && (
-                <EventMembership key={event.data.eventId} event={event.data} />
+              {canJoin && (
+                <EventMembership
+                  key={event.data.eventId}
+                  event={event.data}
+                  accountId={accountId}
+                />
               )}
 
               <Card className="space-y-4">
@@ -168,19 +181,24 @@ export function EventDetailsPage() {
                   Участников: {event.data.memberCount}
                 </div>
 
-                {event.data.memberPreviews?.map((member) => (
-                  <div key={member.userId} className="flex items-center gap-3">
-                    <Avatar
-                      name={member.displayName}
-                      src={member.avatarUrl ?? undefined}
-                      size="md"
-                    />
+                {accountId && <EventMembers eventId={event.data.eventId} accountId={accountId} />}
 
-                    <span className="text-sm font-bold text-foreground">{member.displayName}</span>
-                  </div>
-                ))}
+                {!real &&
+                  event.data.memberPreviews?.map((member) => (
+                    <div key={member.userId} className="flex items-center gap-3">
+                      <Avatar
+                        name={member.displayName}
+                        src={member.avatarUrl ?? undefined}
+                        size="md"
+                      />
 
-                {event.data.memberCount === 0 && (
+                      <span className="text-sm font-bold text-foreground">
+                        {member.displayName}
+                      </span>
+                    </div>
+                  ))}
+
+                {!real && event.data.memberCount === 0 && (
                   <p className="text-xs text-muted">Пока никто не отметил участие.</p>
                 )}
               </Card>

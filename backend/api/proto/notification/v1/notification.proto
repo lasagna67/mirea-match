@@ -2,4 +2,109 @@ syntax = "proto3";
 
 package notification.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/notification/v1;notificationv1";
+
+service NotificationService {
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc MarkNotificationRead(MarkNotificationReadRequest) returns (MarkNotificationReadResponse);
+  rpc ListNotificationSettings(ListNotificationSettingsRequest) returns (ListNotificationSettingsResponse);
+  rpc SetNotificationEnabled(SetNotificationEnabledRequest) returns (SetNotificationEnabledResponse);
+  rpc UpsertPushSubscription(UpsertPushSubscriptionRequest) returns (UpsertPushSubscriptionResponse);
+  rpc DeletePushSubscription(DeletePushSubscriptionRequest) returns (DeletePushSubscriptionResponse);
+}
+
+message ListNotificationsRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+  bool unread_only = 2;
+  // An empty cursor selects the first page.
+  string cursor = 3;
+  // Zero uses the default of 20. Explicit limits must be between 1 and 100.
+  int32 limit = 4;
+}
+
+message ListNotificationsResponse {
+  repeated Notification items = 1;
+  optional string next_cursor = 2;
+}
+
+message Notification {
+  string notification_id = 1;
+  string category_code = 2;
+  string title = 3;
+  optional string content = 4;
+  NotificationContext payload = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Absent while the notification is unread.
+  google.protobuf.Timestamp read_at = 7;
+}
+
+message NotificationContext {
+  optional string user_id = 1;
+  optional string event_id = 2;
+  optional string match_id = 3;
+  optional string chat_id = 4;
+  optional string message_id = 5;
+  optional string report_id = 6;
+}
+
+message MarkNotificationReadRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+  string notification_id = 2;
+}
+
+message MarkNotificationReadResponse {}
+
+message ListNotificationSettingsRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+}
+
+message ListNotificationSettingsResponse {
+  repeated NotificationSetting items = 1;
+}
+
+message NotificationSetting {
+  string category_code = 1;
+  string title = 2;
+  bool enabled = 3;
+  bool default_enabled = 4;
+}
+
+message SetNotificationEnabledRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+  string category_code = 2;
+  optional bool enabled = 3;
+}
+
+message SetNotificationEnabledResponse {
+  NotificationSetting setting = 1;
+}
+
+message UpsertPushSubscriptionRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+  string endpoint = 2;
+  PushSubscriptionKeys keys = 3;
+}
+
+message PushSubscriptionKeys {
+  string p256dh = 1;
+  string auth = 2;
+}
+
+message UpsertPushSubscriptionResponse {
+  string subscription_id = 1;
+}
+
+message DeletePushSubscriptionRequest {
+  // Verified identity supplied by the gateway after session validation.
+  string user_id = 1;
+  string subscription_id = 2;
+}
+
+message DeletePushSubscriptionResponse {}

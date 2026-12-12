@@ -143,7 +143,7 @@ export function EventCalendar({
               </div>
 
               <div className="min-w-0 flex-1">
-                <h3 className="font-bold text-foreground">{event.title}</h3>
+                <h3 className="font-bold wrap-anywhere text-foreground">{event.title}</h3>
 
                 <p className="mt-1 text-xs text-muted">{formatEventDate(event.date)}</p>
               </div>

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import type { FormEvent } from 'react'
 
@@ -6,39 +6,80 @@ import { CheckCircle2, Flag, X } from 'lucide-react'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { reportApi, reportKeys, reportReasons, reportDescriptionLimit } from '@/entities/report'
+import {
+  getReportErrorMessage,
+  isReportReason,
+  reportApi,
+  reportKeys,
+  reportReasons,
+  reportDescriptionLimit,
+} from '@/entities/report'
 
 import type { CreateReport } from '@/entities/report'
 
-import { useDemoSessionStore } from '@/entities/session'
+import { realSessionRecovery, useDemoSessionStore, useSessionStore } from '@/entities/session'
 
 import { Button } from '@/shared/ui/button'
 
 type ReportUserButtonProps = {
   targetUserId: string
+  real?: boolean
 }
 
-export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+
+export function ReportUserButton({ targetUserId, real = false }: ReportUserButtonProps) {
+  const account = useSessionStore((state) => state.account)
+  const loggingOut = useSessionStore((state) => state.loggingOut)
+  const role = useDemoSessionStore((state) => state.role)
+  const accountId = real ? account?.userId : role
+  const allowed = real
+    ? account &&
+      !loggingOut &&
+      uuid.test(targetUserId) &&
+      account.userId.toLowerCase() !== targetUserId.toLowerCase()
+    : role === 'student' || role === 'teacher'
+
+  return allowed && accountId && targetUserId ? (
+    <ReportUserForm
+      key={JSON.stringify([accountId, targetUserId])}
+      accountId={accountId}
+      role={real ? null : role}
+      targetUserId={targetUserId}
+    />
+  ) : null
+}
+
+function ReportUserForm({
+  targetUserId,
+  role,
+  accountId,
+}: {
+  targetUserId: string
+  role: string | null
+  accountId: string
+}) {
+  const descriptionId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   const locked = useRef(false)
 
   const queryClient = useQueryClient()
 
-  const role = useDemoSessionStore((state) => state.role)
-
   const [reasonCode, setReasonCode] = useState('')
 
   const [description, setDescription] = useState('')
 
   const report = useMutation({
-    mutationFn: (input: CreateReport) => reportApi.create(role ?? '', input),
+    mutationFn: ({ input, signal }: { input: CreateReport; signal?: AbortSignal }) =>
+      reportApi.create(role, input, signal),
 
     retry: false,
 
-    onSuccess: () => {
+    onSuccess: (_, { signal }) => {
+      if (signal?.aborted || (role && useDemoSessionStore.getState().role !== role)) return
       void queryClient.invalidateQueries({
-        queryKey: reportKeys.lists(),
+        queryKey: reportKeys.lists(accountId),
       })
     },
   })
@@ -49,9 +90,7 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
     event.preventDefault()
 
     if (
-      !role ||
-      !targetUserId ||
-      !reasonCode ||
+      !isReportReason(reasonCode) ||
       descriptionLength > reportDescriptionLimit ||
       report.isPending ||
       locked.current ||
@@ -60,14 +99,19 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
       return
     }
 
+    const session = role ? undefined : realSessionRecovery.current()
+    if (!role && !session) return
+
     locked.current = true
 
     report.mutate(
       {
-        targetUserId,
-        reasonCode,
-
-        ...(description.trim() ? { description: description.trim() } : {}),
+        signal: session?.signal,
+        input: {
+          targetUserId,
+          reasonCode,
+          ...(description.trim() ? { description: description.trim() } : {}),
+        },
       },
       {
         onSettled: () => {
@@ -81,10 +125,6 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
     setReasonCode('')
     setDescription('')
     report.reset()
-  }
-
-  if (!targetUserId || (role !== 'student' && role !== 'teacher')) {
-    return null
   }
 
   return (
@@ -150,7 +190,7 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
                 >
                   <input
                     type="radio"
-                    name="report-reason"
+                    name={descriptionId + '-reason'}
                     value={reason.code}
                     checked={reasonCode === reason.code}
                     onChange={() => setReasonCode(reason.code)}
@@ -164,12 +204,12 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
             </fieldset>
 
             <div className="space-y-2">
-              <label htmlFor="report-description" className="text-sm font-bold">
+              <label htmlFor={descriptionId} className="text-sm font-bold">
                 Дополнительное описание
               </label>
 
               <textarea
-                id="report-description"
+                id={descriptionId}
                 value={description}
                 rows={4}
                 disabled={report.isPending}
@@ -185,14 +225,18 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
 
             {report.isError && (
               <p role="alert" className="text-sm text-error">
-                {report.error.message}
+                {getReportErrorMessage(report.error, 'create')}
               </p>
             )}
 
             <Button
               type="submit"
               className="w-full"
-              disabled={!reasonCode || descriptionLength > reportDescriptionLimit}
+              disabled={
+                !isReportReason(reasonCode) ||
+                descriptionLength > reportDescriptionLimit ||
+                report.isPending
+              }
               loading={report.isPending}
             >
               Отправить жалобу

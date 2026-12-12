@@ -18,14 +18,17 @@ export function renderWithProviders(
   {
     path = '/',
     routes = [{ path: '*', element: ui }],
-  }: { path?: string; routes?: RouteObject[] } = {},
+    queryClient: providedClient,
+  }: { path?: string; routes?: RouteObject[]; queryClient?: QueryClient } = {},
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, gcTime: Infinity },
-      mutations: { retry: false },
-    },
-  })
+  const queryClient =
+    providedClient ??
+    new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false },
+      },
+    })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const view = render(
     <QueryClientProvider client={queryClient}>

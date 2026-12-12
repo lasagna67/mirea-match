@@ -102,10 +102,9 @@ x-decisions:
     proposal: Минимум для MVP — скрытие из поиска и независимая видимость учебной группы.
   notification-types:
     status: open
-    variants:
-    - Лента в приложении
-    - Лента и push
-    - Лента и почта
+    fixed: >-
+      MVP включает ленту в приложении и Web Push. Web Push включается и выключается для отдельной
+      подписки браузера и применяется ко всем категориям на этом устройстве.
     question: Определить категории, политику по умолчанию и аудиторию уведомлений о событиях.
   moderation-workflow:
     status: open
@@ -2691,6 +2690,84 @@ paths:
         status: compatible
         notes: receiver_id определяет владельца, categoryCode=categories.code, enabled=is_enabled, readAt=read_at,
           payload=JSONB; defaultEnabled из серверной политики. Для settings — уникальность user_id/category_id.
+  /me/push-subscriptions:
+    put:
+      tags:
+      - Notification
+      operationId: upsertPushSubscription
+      summary: Включить Web Push на устройстве
+      description: >-
+        Сохраняет подписку браузера на Web Push для пользователя из сессии. Повторный запрос с тем же
+        endpoint от этого пользователя обновляет ключи и возвращает прежний subscriptionId.
+      x-status: agreed
+      x-decisions:
+      - notification-types
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscriptionRequest'
+      responses:
+        '200':
+          description: Подписка сохранена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushSubscriptionReceipt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Подписка уже привязана к другому аккаунту.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /me/push-subscriptions/{subscriptionId}:
+    delete:
+      tags:
+      - Notification
+      operationId: deletePushSubscription
+      summary: Выключить все Web Push на устройстве
+      description: >-
+        Удаляет подписку текущего пользователя. Web Push прекращается для всех категорий на этом
+        устройстве. Лента, настройки категорий и подписки на других устройствах сохраняются.
+        После 204 клиент может снять подписку в браузере.
+      x-status: agreed
+      x-decisions:
+      - notification-types
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: subscriptionId
+        in: path
+        description: Идентификатор из ответа на сохранение подписки.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+      responses:
+        '204':
+          description: Подписка удалена или уже отсутствует.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /reports:
     post:
       tags:
@@ -4062,6 +4139,41 @@ components:
           type: boolean
       required:
       - enabled
+      additionalProperties: false
+    PushSubscriptionRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          pattern: '^https://'
+          description: HTTPS-адрес доставки из подписки браузера.
+        keys:
+          type: object
+          properties:
+            p256dh:
+              type: string
+              minLength: 1
+              description: Публичный ключ подписки в Base64 URL-safe.
+            auth:
+              type: string
+              minLength: 1
+              description: Секрет подписки в Base64 URL-safe.
+          required:
+          - p256dh
+          - auth
+          additionalProperties: false
+      required:
+      - endpoint
+      - keys
+      additionalProperties: false
+    PushSubscriptionReceipt:
+      type: object
+      properties:
+        subscriptionId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - subscriptionId
       additionalProperties: false
     ReportStatus:
       type: string

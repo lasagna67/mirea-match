@@ -4,6 +4,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { discoveryQueries, getSearchPath, readSearchParams } from '@/entities/discovery'
 
+import { getPublicProfile } from '@/entities/profile'
+import { useSessionStore } from '@/entities/session'
+import { normalizeApiError } from '@/shared/api'
+
 import { Avatar } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
@@ -152,6 +156,63 @@ export function UserProfilePage() {
             </Card>
           </div>
         )}
+      </div>
+    </section>
+  )
+}
+
+export function PublicProfilePage() {
+  const { userId = '' } = useParams()
+  const accountId = useSessionStore((state) => state.account?.userId)
+  const profile = useQuery({
+    queryKey: ['public-profile', accountId, userId],
+    queryFn: ({ signal }) => getPublicProfile(userId, signal),
+    enabled: Boolean(accountId && userId),
+  })
+  const data = profile.data
+  const notFound = normalizeApiError(profile.error).status === 404
+
+  return (
+    <section className="min-h-full md:bg-surface">
+      <PageHeader
+        title="Анкета пользователя"
+        action={data && !profile.isError && <ReportUserButton real targetUserId={data.userId} />}
+        className="md:bg-transparent md:px-8 md:py-6"
+      />
+      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+        {profile.isPending ? (
+          <p role="status" className="text-sm text-muted">
+            Загрузка анкеты…
+          </p>
+        ) : profile.isError ? (
+          <Card className="space-y-4">
+            <p role="alert" className="text-error">
+              {notFound ? 'Анкета недоступна.' : 'Не удалось загрузить анкету.'}
+            </p>
+            {!notFound && <Button onClick={() => void profile.refetch()}>Повторить</Button>}
+          </Card>
+        ) : data ? (
+          <Card className="space-y-5">
+            <div className="flex items-center gap-4">
+              <Avatar name={data.displayName} src={data.avatarUrl ?? undefined} size="lg" />
+              <div className="min-w-0 wrap-anywhere">
+                <h2 className="text-xl font-extrabold">{data.displayName}</h2>
+                <p className="text-sm text-secondary">
+                  {[data.institute, data.course && `${data.course} курс`, data.academicGroup]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+            </div>
+            {data.bio && <p className="text-sm wrap-anywhere whitespace-pre-wrap">{data.bio}</p>}
+            {data.tags?.length ? (
+              <ProfileTags title="Теги" tags={data.tags.map(({ title }) => title)} />
+            ) : null}
+            {data.goals?.length ? (
+              <ProfileTags title="Цели" tags={data.goals.map(({ title }) => title)} />
+            ) : null}
+          </Card>
+        ) : null}
       </div>
     </section>
   )

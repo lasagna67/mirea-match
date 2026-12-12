@@ -49,7 +49,12 @@ function accept(info: SessionInfo, expected: AbortController) {
     return false
   }
   const previous = getState().account
-  if (previous && previous.userId !== info.account.userId) {
+  if (
+    previous &&
+    (previous.userId !== info.account.userId ||
+      previous.roles.length !== info.account.roles.length ||
+      previous.roles.some((role) => !info.account.roles.includes(role)))
+  ) {
     clearAccount()
   }
   setCsrfToken(info.csrfToken)

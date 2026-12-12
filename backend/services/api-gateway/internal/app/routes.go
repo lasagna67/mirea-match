@@ -11,6 +11,7 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/match"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/notification"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
@@ -25,6 +26,7 @@ type routeDependencies struct {
 	matches       match.Handler
 	moderation    moderation.Handler
 	events        event.Handler
+	notifications notification.Handler
 	checkReady    func(context.Context) error
 }
 
@@ -42,6 +44,7 @@ func registerRoutes(mux *http.ServeMux, deps routeDependencies) {
 	deps.matches.RegisterRoutes(api)
 	deps.moderation.RegisterRoutes(api)
 	deps.events.RegisterRoutes(api)
+	deps.notifications.RegisterRoutes(api)
 	mux.Handle("/api/v1/", requestid.Assign(apiGroup(api, deps.verifySession)))
 }
 
