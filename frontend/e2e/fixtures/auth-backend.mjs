@@ -4,6 +4,8 @@ import { createServer } from 'node:http'
 const origin = 'http://localhost:4174'
 const sessions = new Map()
 const profiles = new Map()
+const uploads = new Map()
+const storageOrigin = 'http://127.0.0.1:4175'
 const catalog = {
   tags: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92', title: 'Go', scope: 'GLOBAL' }],
   goals: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93', title: 'Найти команду', scope: 'GLOBAL' }],
@@ -66,6 +68,38 @@ function failure(response, status, code) {
 
 createServer(async (request, response) => {
   const { method, url, headers } = request
+  if (url.startsWith('/profile-media/')) {
+    const { pathname, searchParams } = new URL(url, storageOrigin)
+    const objectKey = pathname.slice('/profile-media/'.length)
+    const item = uploads.get(objectKey)
+    const cors = {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+    }
+    if (method === 'OPTIONS' && headers.origin === origin) {
+      response.writeHead(204, cors).end()
+    } else if (method === 'GET' && item?.body) {
+      response
+        .writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' })
+        .end(item.body)
+    } else if (
+      method === 'PUT' &&
+      headers.origin === origin &&
+      !headers.cookie &&
+      !headers.authorization &&
+      !headers['x-csrf-token'] &&
+      !headers['x-demo-role'] &&
+      !headers['content-type'] &&
+      item?.signature === searchParams.get('signature') &&
+      Number(headers['content-length']) === item?.size
+    ) {
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      item.body = Buffer.concat(chunks)
+      response.writeHead(200, cors).end()
+    } else response.writeHead(403, cors).end()
+    return
+  }
   if (url === '/health') {
     send(response, 200, { status: 'ok' })
     return
@@ -82,9 +116,10 @@ createServer(async (request, response) => {
 
   if (method === 'POST' && url === '/api/v1/auth/login') {
     const body = await parseBody(request)
+    const avatar = /^avatar-[a-z0-9-]+@example\.test$/.test(body.email)
     const onboarding = /^onboarding-[a-z0-9-]+@example\.test$/.test(body.email)
     if (
-      (!onboarding && body.email !== account.email) ||
+      (!onboarding && !avatar && body.email !== account.email) ||
       body.password !== 'browser-test-password'
     ) {
       failure(response, 401, 'UNAUTHENTICATED')
@@ -92,7 +127,22 @@ createServer(async (request, response) => {
     }
     const user = onboarding
       ? { ...account, email: body.email, userId: randomUUID(), profileState: 'INCOMPLETE' }
-      : account
+      : avatar
+        ? { ...account, email: body.email, userId: randomUUID() }
+        : account
+    if (avatar)
+      profiles.set(user.userId, {
+        userId: user.userId,
+        state: 'COMPLETE',
+        avatarUrl: null,
+        firstName: 'Анна',
+        lastName: 'Петрова',
+        privacy: {
+          discoveryEnabled: true,
+          showAcademicGroup: false,
+          profileAccess: 'MATCHES_ONLY',
+        },
+      })
     issue(response, user)
   } else if (
     method === 'GET' &&
@@ -142,7 +192,35 @@ createServer(async (request, response) => {
         profileAccess: 'MATCHES_ONLY',
       },
     }
-    if (pathname === '/api/v1/me/profile' && method === 'GET') {
+    if (pathname === '/api/v1/me/profile/avatar/upload-url' && method === 'POST') {
+      const { sizeBytes } = await parseBody(request)
+      if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 10485760) {
+        failure(response, 422, 'VALIDATION_ERROR')
+        return
+      }
+      const signature = randomUUID()
+      const objectKey = `avatars/user-${userId}/${randomUUID()}`
+      uploads.set(objectKey, { size: sizeBytes, signature })
+      send(response, 200, {
+        objectKey,
+        uploadUrl: `${storageOrigin}/profile-media/${objectKey}?signature=${signature}`,
+      })
+    } else if (pathname === '/api/v1/me/profile/avatar' && method === 'PUT') {
+      const { objectKey } = await parseBody(request)
+      if (
+        !stored ||
+        !objectKey.startsWith(`avatars/user-${userId}/`) ||
+        !uploads.get(objectKey)?.body
+      ) {
+        failure(response, 404, 'NOT_FOUND')
+        return
+      }
+      stored.avatarUrl = `${storageOrigin}/profile-media/${objectKey}`
+      send(response, 204)
+    } else if (pathname === '/api/v1/me/profile/avatar' && method === 'DELETE' && stored) {
+      stored.avatarUrl = null
+      send(response, 204)
+    } else if (pathname === '/api/v1/me/profile' && method === 'GET') {
       send(response, 200, stored ?? empty)
     } else if (pathname === '/api/v1/me/profile' && (method === 'PUT' || method === 'PATCH')) {
       if (!stored && method === 'PATCH') {

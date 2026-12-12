@@ -38,6 +38,11 @@ export function profileFailure(status: number, fields?: components['schemas']['E
 export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
   const endpoint = '/api/v1/me/profile'
   let stored = initial
+  const uploads = new Map<string, { bytes: number; uploaded: boolean }>()
+  const storage = 'http://storage.example.test/profile-media'
+  type UploadRequest = components['schemas']['AvatarUploadURLRequest']
+  type UploadURL = components['schemas']['AvatarUploadURL']
+  type Confirmation = components['schemas']['AvatarUploadConfirmation']
   const empty: OwnProfile = {
     userId,
     state: 'INCOMPLETE',
@@ -66,6 +71,38 @@ export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
       return stored ?? empty
     },
     handlers: [
+      http.post<never, UploadRequest>(`${endpoint}/avatar/upload-url`, async ({ request }) => {
+        const { sizeBytes } = await request.json()
+        if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 10485760) {
+          return profileFailure(422)
+        }
+        const objectKey = `avatars/user-${userId}/${crypto.randomUUID()}`
+        uploads.set(objectKey, { bytes: sizeBytes, uploaded: false })
+        return HttpResponse.json({
+          objectKey,
+          uploadUrl: `${storage}/${objectKey}?signature=fixture`,
+        } satisfies UploadURL)
+      }),
+      http.put(`${storage}/avatars/:owner/:token`, async ({ request, params }) => {
+        const upload = uploads.get(`avatars/${params.owner}/${params.token}`)
+        if (!upload) return new HttpResponse(null, { status: 403 })
+        if ((await request.arrayBuffer()).byteLength !== upload.bytes) {
+          return new HttpResponse(null, { status: 400 })
+        }
+        upload.uploaded = true
+        return new HttpResponse(null)
+      }),
+      http.put<never, Confirmation>(`${endpoint}/avatar`, async ({ request }) => {
+        const { objectKey } = await request.json()
+        if (!stored || !uploads.get(objectKey)?.uploaded) return profileFailure(404)
+        stored = { ...stored, avatarUrl: `${storage}/${objectKey}` }
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.delete(`${endpoint}/avatar`, () => {
+        if (!stored) return profileFailure(404)
+        stored = { ...stored, avatarUrl: null }
+        return new HttpResponse(null, { status: 204 })
+      }),
       http.get(endpoint, () => HttpResponse.json(stored ?? empty)),
       http.put<never, ProfileReplace>(endpoint, async ({ request }) => {
         const status = stored ? 200 : 201
