@@ -137,9 +137,9 @@ const roleCases: [components['schemas']['Role'], string, string][] = [
   ['STUDENT', '/reports', 'Доступ запрещён'],
   ['STUDENT', '/events/create', 'Доступ запрещён'],
   ['TEACHER', '/reports', 'Доступ запрещён'],
-  ['TEACHER', '/events/create', 'Управление мероприятиями'],
+  ['TEACHER', '/events/create', 'Новое мероприятие'],
   ['ADMIN', '/reports', 'Модерация жалоб'],
-  ['ADMIN', '/events/synthetic/edit', 'Управление мероприятием'],
+  ['ADMIN', '/events/synthetic/edit', 'Редактирование'],
 ]
 
 it.each(roleCases)('applies %s permissions on %s', async (role, path, heading) => {
@@ -330,4 +330,174 @@ it('preserves partial onboarding after a 401 and uses the rotated CSRF only on m
   expect(await screen.findByText(/Сервер считает её незаполненной/)).toBeVisible()
   expect(patches).toBe(2)
   expect(router.state.location.pathname).toBe('/onboarding')
+})
+
+const eventPath = '/events/44dcef0d-4987-4a14-9cbe-74fcf3dc34be'
+const eventFixture = {
+  eventId: eventPath.slice('/events/'.length),
+  title: 'Встреча сообщества',
+  description: 'Полное описание',
+  date: '2099-12-10',
+  organizer: { userId: testSession.account.userId, displayName: 'Организатор' },
+  memberCount: 0,
+  joined: false,
+} satisfies components['schemas']['EventDetail']
+
+it('keeps the create key across a lost response and rejects duplicate submits', async () => {
+  const keys: (string | null)[] = []
+  const bodies: unknown[] = []
+  let finish: (() => void) | undefined
+  const pause = new Promise<void>((resolve) => (finish = resolve))
+  server.use(
+    ...testAuthHandlers({
+      ...testSession,
+      account: { ...testSession.account, roles: ['TEACHER'] },
+    }),
+    http.post('/api/v1/events', async ({ request }) => {
+      keys.push(request.headers.get('Idempotency-Key'))
+      bodies.push(await request.json())
+      expect(request.headers.get('X-Demo-Role')).toBeNull()
+      expect(request.headers.get('X-CSRF-Token')).toBe(testSession.csrfToken)
+      if (keys.length === 1) {
+        await pause
+        return HttpResponse.error()
+      }
+      return HttpResponse.json(eventFixture, { status: 201 })
+    }),
+    http.get('/api/v1' + eventPath, () => HttpResponse.json(eventFixture)),
+    http.get('/api/v1' + eventPath + '/members', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+  )
+  const { user, router } = open('/events/create')
+  const submit = await screen.findByRole('button', { name: 'Опубликовать мероприятие' })
+  await user.click(submit)
+  expect(screen.getByLabelText('Название мероприятия')).toHaveAttribute('aria-invalid', 'true')
+  expect(keys).toEqual([])
+
+  fireEvent.change(screen.getByLabelText('Название мероприятия'), {
+    target: { value: eventFixture.title },
+  })
+  fireEvent.change(screen.getByLabelText('Описание'), {
+    target: { value: eventFixture.description },
+  })
+  fireEvent.change(screen.getByLabelText('Дата мероприятия'), {
+    target: { value: eventFixture.date },
+  })
+  const form = submit.closest('form')!
+  fireEvent.submit(form)
+  fireEvent.submit(form)
+  await waitFor(() => expect(bodies).toHaveLength(1))
+  expect(submit).toBeDisabled()
+  finish?.()
+  await screen.findByRole('alert')
+  expect(screen.getByLabelText('Название мероприятия')).toHaveValue(eventFixture.title)
+  await user.click(screen.getByRole('button', { name: 'Опубликовать мероприятие' }))
+  await screen.findByRole('heading', { name: eventFixture.title })
+
+  expect(router.state.location.pathname).toBe(eventPath)
+  expect(keys).toEqual([expect.stringMatching(/^[a-f0-9-]{36}$/), keys[0]])
+  expect(bodies).toEqual(
+    Array(2).fill({
+      title: eventFixture.title,
+      description: eventFixture.description,
+      date: eventFixture.date,
+    }),
+  )
+})
+
+it('preserves the draft when the Gateway rejects a patch and shows the field error', async () => {
+  const patch = vi.fn(async ({ request }: { request: Request }) => {
+    expect(await request.json()).toEqual({ title: 'Новое название' })
+    return HttpResponse.json(
+      {
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Проверьте поля',
+          fields: [{ field: 'title', message: 'Ошибка названия' }],
+        },
+      },
+      { status: 422 },
+    )
+  })
+  server.use(
+    ...testAuthHandlers({ ...testSession, account: { ...testSession.account, roles: ['ADMIN'] } }),
+    http.get('/api/v1' + eventPath, () => HttpResponse.json(eventFixture)),
+    http.patch('/api/v1' + eventPath, patch),
+  )
+  const { user } = open(eventPath + '/edit')
+  const title = await screen.findByLabelText('Название мероприятия')
+  expect(title).toHaveValue(eventFixture.title)
+  expect(screen.getByRole('button', { name: 'Сохранить изменения' })).toBeDisabled()
+  fireEvent.change(title, { target: { value: 'Новое название' } })
+  await user.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+  expect(await screen.findByText('Ошибка названия')).toBeVisible()
+  expect(title).toHaveValue('Новое название')
+  expect(patch).toHaveBeenCalledTimes(1)
+})
+
+it('requires a manual membership retry after refresh and keeps the server count', async () => {
+  let joins = 0
+  let details = 0
+  let members = 0
+  server.use(
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1' + eventPath, () => {
+      details += 1
+      return HttpResponse.json({
+        ...eventFixture,
+        joined: joins > 1,
+        memberCount: joins > 1 ? 3 : 0,
+      })
+    }),
+    http.get('/api/v1' + eventPath + '/members', ({ request }) => {
+      members += 1
+      const cursor = new URL(request.url).searchParams.get('cursor')
+      if (joins < 2) return HttpResponse.json({ items: [], nextCursor: null })
+      return HttpResponse.json({
+        items: cursor ? [] : [{ user: eventFixture.organizer, joinedAt: '2026-12-12T10:00:00Z' }],
+        nextCursor: cursor ? null : 'opaque+cursor',
+      })
+    }),
+    http.put('/api/v1' + eventPath + '/members/me', ({ request }) => {
+      joins += 1
+      if (joins === 1) return authFailure(401)
+      expect(request.headers.get('X-CSRF-Token')).toBe('test-csrf-rotated')
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, queryClient } = open(eventPath)
+  const join = await screen.findByRole('button', { name: /^Участвую$/ })
+  await screen.findByText('Нет участников с доступным профилем.')
+  const listKey = ['events', testSession.account.userId, 'list', {}]
+  queryClient.setQueryData(listKey, { pages: [] })
+  await user.click(join)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Повторите действие')
+  expect(joins).toBe(1)
+  expect(screen.getByText('Участников: 0')).toBeVisible()
+  await user.click(join)
+  expect(await screen.findByText('Участников: 3')).toBeVisible()
+  expect(details).toBe(2)
+  expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true)
+  await user.click(await screen.findByRole('button', { name: 'Загрузить ещё участников' }))
+  await waitFor(() => expect(members).toBe(3))
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Загрузить ещё участников' }),
+    ).not.toBeInTheDocument(),
+  )
+})
+
+it('shows members service failure without hiding event details or fabricating profiles', async () => {
+  server.use(
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1' + eventPath, () => HttpResponse.json({ ...eventFixture, memberCount: 2 })),
+    http.get('/api/v1' + eventPath + '/members', () => authFailure(503)),
+  )
+  open(eventPath)
+  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(screen.getByRole('heading', { name: eventFixture.title })).toBeVisible()
+  expect(screen.getByText('Участников: 2')).toBeVisible()
+  expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /чат/i })).not.toBeInTheDocument()
 })

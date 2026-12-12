@@ -197,6 +197,7 @@ export const eventHandlers = [
       .map((event) => ({
         eventId: event.eventId,
         title: event.title,
+        summary: event.description.slice(0, 250),
         date: event.date,
         organizer: event.organizer,
         memberCount: event.memberCount,

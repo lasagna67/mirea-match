@@ -2,7 +2,14 @@ export { eventApi } from './api/event.api'
 
 export { eventKeys, eventQueries } from './api/event.queries'
 
-export type { EventCard, EventDetail, EventPage, EventCreate, EventListParams } from './model/types'
+export type {
+  EventCard,
+  EventDetail,
+  EventPage,
+  EventCreate,
+  EventPatch,
+  EventListParams,
+} from './model/types'
 
 export {
   getTodayKey,
@@ -15,3 +22,5 @@ export {
 export { EventCover } from './ui/EventCover'
 
 export { EventCard as EventCardView } from './ui/EventCard'
+
+export { useEventViewer } from './model/use-event-viewer'

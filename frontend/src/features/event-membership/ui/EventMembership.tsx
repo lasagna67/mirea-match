@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { CheckCircle2, UsersRound } from 'lucide-react'
 
 import { useNavigate } from 'react-router'
@@ -5,6 +6,8 @@ import { useNavigate } from 'react-router'
 import { getDefaultFilters, getSearchPath } from '@/entities/discovery'
 
 import type { EventDetail } from '@/entities/event'
+import { realSessionRecovery, useSessionStore } from '@/entities/session'
+import { normalizeApiError } from '@/shared/api'
 
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -13,12 +16,14 @@ import { useEventMembership } from '../model/useEventMembership'
 
 type EventMembershipProps = {
   event: EventDetail
+  accountId?: string
 }
 
-export function EventMembership({ event }: EventMembershipProps) {
+export function EventMembership({ event, accountId }: EventMembershipProps) {
   const navigate = useNavigate()
 
-  const membership = useEventMembership(event.eventId)
+  const membership = useEventMembership(event.eventId, accountId)
+  const submitting = useRef(false)
 
   function findParticipants() {
     navigate(
@@ -30,10 +35,19 @@ export function EventMembership({ event }: EventMembershipProps) {
     )
   }
 
-  function changeMembership(joined: boolean) {
-    if (membership.isPending) return
+  async function changeMembership(joined: boolean) {
+    if (submitting.current) return
+    const signal = accountId ? realSessionRecovery.current()?.signal : undefined
+    if (accountId && (!signal || useSessionStore.getState().account?.userId !== accountId)) return
 
-    membership.mutate(joined)
+    submitting.current = true
+    try {
+      await membership.mutateAsync({ joined, signal })
+    } catch {
+      // Render the normalized API error next to the action.
+    } finally {
+      submitting.current = false
+    }
   }
 
   return (
@@ -45,20 +59,23 @@ export function EventMembership({ event }: EventMembershipProps) {
             Участвую
           </div>
 
-          <p className="text-sm leading-relaxed text-secondary">
-            Найди других студентов, которые тоже собираются посетить мероприятие.
-          </p>
-
-          <Button className="w-full" disabled={membership.isPending} onClick={findParticipants}>
-            <UsersRound size={18} />
-            Найти участников
-          </Button>
+          {!accountId && (
+            <>
+              <p className="text-sm leading-relaxed text-secondary">
+                Найди других студентов, которые тоже собираются посетить мероприятие.
+              </p>
+              <Button className="w-full" disabled={membership.isPending} onClick={findParticipants}>
+                <UsersRound size={18} />
+                Найти участников
+              </Button>
+            </>
+          )}
 
           <Button
             variant="secondary"
             className="w-full"
             loading={membership.isPending}
-            onClick={() => changeMembership(false)}
+            onClick={() => void changeMembership(false)}
           >
             Снять отметку
           </Button>
@@ -67,14 +84,16 @@ export function EventMembership({ event }: EventMembershipProps) {
         <>
           <h3 className="font-extrabold text-foreground">Собираешься посетить мероприятие?</h3>
 
-          <p className="text-sm leading-relaxed text-secondary">
-            Отметь участие, чтобы найти компанию среди других студентов.
-          </p>
+          {!accountId && (
+            <p className="text-sm leading-relaxed text-secondary">
+              Отметь участие, чтобы найти компанию среди других студентов.
+            </p>
+          )}
 
           <Button
             className="w-full"
             loading={membership.isPending}
-            onClick={() => changeMembership(true)}
+            onClick={() => void changeMembership(true)}
           >
             Участвую
           </Button>
@@ -83,7 +102,9 @@ export function EventMembership({ event }: EventMembershipProps) {
 
       {membership.isError && (
         <p role="alert" className="rounded-button bg-error-background p-3 text-xs text-error">
-          {membership.error.message}
+          {normalizeApiError(membership.error).status === 401
+            ? 'Повторите действие после восстановления сессии.'
+            : membership.error.message}
         </p>
       )}
 

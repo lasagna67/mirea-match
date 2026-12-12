@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { CalendarDays, List, Plus } from 'lucide-react'
 
@@ -10,9 +10,8 @@ import {
   getTodayKey,
   getMonthDays,
   shiftMonth,
+  useEventViewer,
 } from '@/entities/event'
-
-import { useDemoSessionStore } from '@/entities/session'
 
 import { EventCalendar } from '@/widgets/event-calendar'
 
@@ -21,10 +20,13 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
 
-export function EventsPage() {
+export function EventsPage({ real = false }: { real?: boolean }) {
   const [params, setParams] = useSearchParams()
 
-  const role = useDemoSessionStore((state) => state.role)
+  const { accountId, canManage } = useEventViewer(real)
+  const relationParam = params.get('relation')
+  const relation =
+    real && (relationParam === 'created' || relationParam === 'joined') ? relationParam : undefined
 
   const view = params.get('view') === 'calendar' ? 'calendar' : 'list'
 
@@ -47,38 +49,34 @@ export function EventsPage() {
         }
       : {}
 
-  const events = useQuery(eventQueries.list(filters))
+  const events = useInfiniteQuery(eventQueries.pages({ ...filters, relation }, accountId))
+  const items = events.data?.pages.flatMap((page) => page.items) ?? []
+
+  function setViewParams(values: Record<string, string>) {
+    setParams(relation ? { ...values, relation } : values)
+  }
 
   function changeView(next: 'list' | 'calendar') {
     if (next === 'list') {
-      setParams({})
+      setViewParams({})
       return
     }
 
-    setParams({
+    setViewParams({
       view: 'calendar',
       month,
     })
   }
 
   function changeMonth(offset: number) {
-    setParams({
+    setViewParams({
       view: 'calendar',
       month: shiftMonth(month, offset),
     })
   }
 
   function selectDate(date: string | null) {
-    const next = new URLSearchParams({
-      view: 'calendar',
-      month,
-    })
-
-    if (date) {
-      next.set('date', date)
-    }
-
-    setParams(next)
+    setViewParams(date ? { view: 'calendar', month, date } : { view: 'calendar', month })
   }
 
   return (
@@ -87,7 +85,7 @@ export function EventsPage() {
         title="Мероприятия"
         className="md:bg-transparent md:px-8 md:py-6"
         action={
-          role === 'admin' ? (
+          canManage ? (
             <Link
               to="/events/create"
               aria-label="Создать мероприятие"
@@ -101,8 +99,33 @@ export function EventsPage() {
 
       <div className="mx-auto max-w-[1400px] space-y-5 px-4 pb-8 md:px-8">
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">
-          Отметь мероприятие, чтобы найти людей, которые тоже собираются его посетить.
+          {real
+            ? 'Здесь можно отметить участие в мероприятии.'
+            : 'Отметь мероприятие, чтобы найти людей, которые тоже собираются его посетить.'}
         </p>
+
+        {real && (
+          <div className="space-y-2">
+            <label className="block max-w-sm space-y-1 text-sm font-semibold">
+              <span>Показывать мероприятия</span>
+              <select
+                className="block w-full rounded-button border border-input-border bg-background p-2 text-foreground"
+                value={relation ?? ''}
+                onChange={(event) => {
+                  const next = new URLSearchParams(params)
+                  if (event.target.value) next.set('relation', event.target.value)
+                  else next.delete('relation')
+                  setParams(next)
+                }}
+              >
+                <option value="">Все</option>
+                <option value="joined">С моим участием</option>
+                <option value="created">Созданные мной</option>
+              </select>
+            </label>
+            <p className="text-xs text-muted">Фильтрация по тегам пока недоступна.</p>
+          </div>
+        )}
 
         <div
           role="group"
@@ -156,15 +179,15 @@ export function EventsPage() {
           </Card>
         ) : view === 'calendar' ? (
           <EventCalendar
-            events={events.data?.items ?? []}
+            events={items}
             month={month}
             selectedDate={selectedDate}
             onMonthChange={changeMonth}
             onDateSelect={selectDate}
           />
-        ) : events.data?.items.length ? (
+        ) : items.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {events.data.items.map((event) => (
+            {items.map((event) => (
               <EventCardView key={event.eventId} event={event} />
             ))}
           </div>
@@ -178,6 +201,29 @@ export function EventsPage() {
               Опубликованные университетом события появятся здесь.
             </p>
           </Card>
+        )}
+        {events.isError && events.data && (
+          <p role="alert" className="text-sm text-error">
+            {events.error.message}
+          </p>
+        )}
+        {events.isRefetchError && !events.isFetchNextPageError && (
+          <Button variant="secondary" onClick={() => void events.refetch()}>
+            Повторить обновление
+          </Button>
+        )}
+        {events.hasNextPage && view === 'calendar' && (
+          <p className="text-xs text-muted">Календарь показывает загруженные мероприятия.</p>
+        )}
+        {events.hasNextPage && (
+          <Button
+            variant="secondary"
+            loading={events.isFetchingNextPage}
+            disabled={events.isFetching}
+            onClick={() => void events.fetchNextPage()}
+          >
+            {events.isFetchNextPageError ? 'Повторить загрузку' : 'Загрузить ещё мероприятия'}
+          </Button>
         )}
       </div>
     </section>

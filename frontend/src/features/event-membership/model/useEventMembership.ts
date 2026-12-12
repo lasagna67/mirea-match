@@ -1,37 +1,36 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { discoveryKeys } from '@/entities/discovery'
-
 import { eventApi, eventKeys } from '@/entities/event'
+import type { EventDetail } from '@/entities/event'
 
-export function useEventMembership(eventId: string) {
+export function useEventMembership(eventId: string, accountId?: string) {
   const queryClient = useQueryClient()
+  const detail = eventKeys.detail(eventId, accountId)
 
   return useMutation({
-    mutationFn: async (joined: boolean) => {
-      if (joined) {
-        await eventApi.join(eventId)
-      } else {
-        await eventApi.leave(eventId)
-      }
-    },
+    mutationFn: ({ joined, signal }: { joined: boolean; signal?: AbortSignal }) =>
+      joined ? eventApi.join(eventId, signal) : eventApi.leave(eventId, signal),
 
     retry: false,
 
-    onSuccess: async () => {
+    onSuccess: async (_, { joined, signal }) => {
+      await queryClient.cancelQueries({ queryKey: detail })
+      if (signal?.aborted) return
+
+      queryClient.setQueryData<EventDetail>(detail, (event) => event && { ...event, joined })
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: eventKeys.detail(eventId),
-        }),
-
-        queryClient.invalidateQueries({
-          queryKey: eventKeys.lists(),
-        }),
-
-        queryClient.invalidateQueries({
-          queryKey: discoveryKeys.lists(),
-          refetchType: 'none',
-        }),
+        queryClient.invalidateQueries({ queryKey: detail }),
+        queryClient.invalidateQueries({ queryKey: eventKeys.members(eventId, accountId) }),
+        queryClient.invalidateQueries({ queryKey: eventKeys.lists(accountId) }),
+        ...(!accountId
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: discoveryKeys.lists(),
+                refetchType: 'none',
+              }),
+            ]
+          : []),
       ])
     },
   })
