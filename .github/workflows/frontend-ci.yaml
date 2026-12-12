@@ -42,6 +42,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check generated API types
+        run: |
+          npm run api:generate
+          git diff --exit-code HEAD -- src/shared/api/generated/
+
       - name: Security audit
         run: npm audit --audit-level=high
 
