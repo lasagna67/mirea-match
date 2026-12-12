@@ -1,9 +1,17 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { authFailure, testAuthHandlers, testSession } from '@/app/mocks/handlers/auth'
-import { useSessionStore } from '@/entities/session'
+import {
+  profileFailure,
+  testGoal,
+  testOwnProfileHandlers,
+  testTag,
+} from '@/app/mocks/handlers/own-profile'
+import { registerSessionRecovery } from '@/shared/api'
+import * as routing from '@/shared/api/routing'
+import { realSessionRecovery, useSessionStore } from '@/entities/session'
 
 import { renderWithProviders } from '../testing/render-with-providers'
 import { server } from '../testing/server'
@@ -17,7 +25,15 @@ vi.mock('@/shared/config/env', async (importOriginal) => {
   return { env: { apiUrl: '/api/v1', apiMode, enableMocks: false } }
 })
 
+let unregister: () => void
+
+beforeEach(() => {
+  vi.spyOn(routing, 'usesMockApi').mockReturnValue(false)
+  unregister = registerSessionRecovery(realSessionRecovery)
+})
+
 afterEach(() => {
+  unregister()
   useSessionStore.setState(useSessionStore.getInitialState(), true)
 })
 
@@ -103,17 +119,18 @@ it.each([503, 'network'] as const)(
   },
 )
 
-it('takes incomplete profiles to onboarding without mounting demo forms', async () => {
+it('takes incomplete profiles to the real onboarding form', async () => {
   server.use(
     ...testAuthHandlers({
       ...testSession,
       account: { ...testSession.account, profileState: 'INCOMPLETE' },
     }),
   )
+  server.use(...testOwnProfileHandlers(testSession.account.userId).handlers)
   const { router } = open('/search')
   expect(await screen.findByRole('heading', { name: 'Заполнение анкеты' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/onboarding')
-  expect(screen.queryByRole('button', { name: /сохранить/i })).not.toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Сохранить анкету' })).toBeVisible()
 })
 
 const roleCases: [components['schemas']['Role'], string, string][] = [
@@ -140,6 +157,7 @@ it('reports failed logout, then returns to login after the server confirms the r
   server.use(
     http.post('/api/v1/auth/logout', () => authFailure(503)),
     ...testAuthHandlers(testSession),
+    ...testOwnProfileHandlers(testSession.account.userId).handlers,
   )
   const { user, router } = open('/profile')
   await user.click(await screen.findByRole('button', { name: 'Выйти из аккаунта' }))
@@ -174,4 +192,142 @@ it('recovers a login that set cookies while Profile was unavailable', async () =
   await user.click(screen.getByRole('button', { name: 'Повторить' }))
   expect(await screen.findByRole('heading', { name: 'Поиск' })).toBeVisible()
   expect(refresh).toHaveBeenCalledTimes(1)
+})
+
+it('preserves form values after write errors and retries /me without resending the profile', async () => {
+  const fixture = testOwnProfileHandlers(testSession.account.userId)
+  let sessionUnavailable = false
+  let putRequests = 0
+  server.use(
+    http.get('/api/v1/me', () =>
+      sessionUnavailable
+        ? authFailure(503)
+        : HttpResponse.json({
+            ...testSession,
+            account: { ...testSession.account, profileState: fixture.profile.state },
+          }),
+    ),
+    http.put('/api/v1/me/profile', async ({ request }) => {
+      putRequests++
+      expect(request.headers.get('x-csrf-token')).toBe(testSession.csrfToken)
+      expect(request.headers.has('x-demo-role')).toBe(false)
+      if (putRequests === 1)
+        return profileFailure(422, [
+          { field: 'institute', code: 'INVALID', message: 'Уточните институт.' },
+        ])
+      expect(await request.clone().json()).toMatchObject({
+        firstName: 'Анна',
+        lastName: 'Петрова',
+        institute: 'ИИТ',
+        course: 2,
+        academicGroup: 'ИКБО-10-25',
+        tagIds: [testTag.id],
+        goalIds: [testGoal.id],
+      })
+      sessionUnavailable = true
+    }),
+    ...fixture.handlers,
+  )
+  const { user, router } = open('/onboarding')
+  const submit = await screen.findByRole('button', { name: 'Сохранить анкету' })
+  await user.click(submit)
+  expect(screen.getByLabelText('Имя')).toHaveAttribute('aria-invalid', 'true')
+  for (const [label, value] of [
+    ['Имя', 'Анна'],
+    ['Фамилия', 'Петрова'],
+    ['Институт', 'ИИТ'],
+    ['Курс', '2'],
+    ['Учебная группа', 'ИКБО-10-25'],
+  ]) {
+    await user.type(screen.getByLabelText(label, { exact: true }), value)
+  }
+  await user.click(await screen.findByRole('button', { name: testTag.title }))
+  await user.click(await screen.findByRole('button', { name: testGoal.title }))
+  await user.click(submit)
+  expect(await screen.findByText('Уточните институт.')).toBeVisible()
+  expect(screen.getByLabelText('Имя')).toHaveValue('Анна')
+  await user.click(submit)
+  expect(await screen.findByText(/Анкета сохранена. Не удалось проверить/)).toBeVisible()
+  expect(router.state.location.pathname).toBe('/onboarding')
+  sessionUnavailable = false
+  await user.click(screen.getByRole('button', { name: 'Проверить сессию' }))
+  expect(await screen.findByRole('heading', { name: 'Поиск' })).toBeVisible()
+  expect(putRequests).toBe(2)
+  expect(useSessionStore.getState().account?.profileState).toBe('COMPLETE')
+})
+
+it('searches and loads the next catalog page using its opaque cursor', async () => {
+  const fixture = testOwnProfileHandlers(testSession.account.userId, {
+    userId: testSession.account.userId,
+    state: 'COMPLETE',
+    firstName: 'Анна',
+    lastName: 'Петрова',
+    course: 2,
+    institute: 'ИИТ',
+    academicGroup: 'ИКБО-10-25',
+    privacy: { discoveryEnabled: true, showAcademicGroup: false },
+  })
+  const second = { ...testTag, id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94', title: 'Go RPC' }
+  const cursor = 'a-next-cursor'
+  server.use(
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1/tags', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      expect(params.get('limit')).toBe('20')
+      if (!params.has('q')) {
+        expect(params.has('cursor')).toBe(false)
+        return HttpResponse.json({ items: [testTag], nextCursor: null })
+      }
+      expect(params.get('q')).toBe('Go')
+      if (!params.has('cursor')) return HttpResponse.json({ items: [testTag], nextCursor: cursor })
+      expect(params.get('cursor')).toBe(cursor)
+      return HttpResponse.json({ items: [second], nextCursor: null })
+    }),
+    ...fixture.handlers,
+  )
+  const { user } = open('/profile/edit')
+  await screen.findByRole('button', { name: /^Go$/ })
+  await user.type(screen.getByLabelText('Поиск · Теги'), 'Go{Enter}')
+  await user.click(await screen.findByRole('button', { name: 'Ещё' }))
+  await user.click(await screen.findByRole('button', { name: 'Go RPC' }))
+  expect(screen.getByRole('button', { name: 'Убрать Go RPC' })).toBeVisible()
+})
+
+it('preserves partial onboarding after a 401 and uses the rotated CSRF only on manual retry', async () => {
+  const session = {
+    ...testSession,
+    account: { ...testSession.account, profileState: 'INCOMPLETE' as const },
+  }
+  const fixture = testOwnProfileHandlers(session.account.userId, {
+    userId: session.account.userId,
+    state: 'INCOMPLETE',
+    firstName: 'Анна',
+    lastName: 'Петрова',
+    course: 2,
+    institute: 'ИИТ',
+    privacy: { discoveryEnabled: true, showAcademicGroup: false },
+  })
+  let patches = 0
+  server.use(
+    ...testAuthHandlers(session),
+    http.patch('/api/v1/me/profile', async ({ request }) => {
+      patches++
+      expect(await request.clone().json()).toEqual({ academicGroup: 'ИКБО-10-25' })
+      if (patches === 1) return profileFailure(401)
+      expect(request.headers.get('x-csrf-token')).toBe('test-csrf-rotated')
+    }),
+    ...fixture.handlers,
+  )
+  const { user, router } = open('/onboarding')
+  expect(await screen.findByLabelText('Имя')).toHaveValue('Анна')
+  await user.type(screen.getByLabelText('Учебная группа'), 'ИКБО-10-25')
+  await user.click(screen.getByRole('button', { name: 'Сохранить анкету' }))
+  expect(await screen.findByText('Повторите сохранение после обновления сессии.')).toBeVisible()
+  expect(patches).toBe(1)
+  expect(screen.getByLabelText('Учебная группа')).toHaveValue('ИКБО-10-25')
+
+  await user.click(screen.getByRole('button', { name: 'Сохранить анкету' }))
+  expect(await screen.findByText(/Сервер считает её незаполненной/)).toBeVisible()
+  expect(patches).toBe(2)
+  expect(router.state.location.pathname).toBe('/onboarding')
 })

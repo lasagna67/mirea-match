@@ -1,0 +1,43 @@
+import { useNavigate } from 'react-router'
+
+import { OwnProfileForm } from '@/features/edit-profile'
+import { useOwnProfile } from '@/entities/profile'
+import { useSessionStore } from '@/entities/session'
+import { Button } from '@/shared/ui/button'
+import { PageHeader } from '@/shared/ui/page-header'
+
+export function OwnProfileEditPage({ onboarding = false }: { onboarding?: boolean }) {
+  const account = useSessionStore((state) => state.account)
+  const query = useOwnProfile()
+  const navigate = useNavigate()
+
+  return (
+    <section className="min-h-full md:bg-surface">
+      <PageHeader
+        title={onboarding ? 'Заполнение анкеты' : 'Редактирование'}
+        onBack={onboarding ? undefined : () => void navigate('/profile')}
+        className="md:bg-transparent md:px-8 md:py-6"
+      />
+      <div className="mx-auto max-w-[1200px] px-4 pb-8 md:px-8">
+        {query.isPending && <p role="status">Загрузка анкеты…</p>}
+        {query.isError && query.data === undefined && (
+          <div className="space-y-3">
+            <p role="alert" className="text-error">
+              {query.error.message}
+            </p>
+            <Button onClick={() => void query.refetch()}>Повторить</Button>
+          </div>
+        )}
+        {account && query.data !== undefined && (
+          <OwnProfileForm
+            key={account.userId}
+            profile={query.data}
+            userId={account.userId}
+            onboarding={onboarding}
+            onSaved={() => void navigate(onboarding ? '/' : '/profile', { replace: true })}
+          />
+        )}
+      </div>
+    </section>
+  )
+}
