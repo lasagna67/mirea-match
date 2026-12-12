@@ -8,6 +8,7 @@ import { EventCover, eventQueries, formatEventDate, useEventViewer } from '@/ent
 
 import { normalizeApiError } from '@/shared/api'
 
+import { ReportUserButton } from '@/features/report-user'
 import { EventMembership } from '@/features/event-membership'
 
 import { Pencil } from 'lucide-react'
@@ -155,11 +156,12 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
                     size="md"
                   />
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 wrap-anywhere">
                     <p className="font-bold text-foreground">{event.data.organizer.displayName}</p>
 
                     <p className="text-xs text-muted">Организатор мероприятия</p>
                   </div>
+                  {real && <ReportUserButton real targetUserId={event.data.organizer.userId} />}
                 </div>
               </Card>
 

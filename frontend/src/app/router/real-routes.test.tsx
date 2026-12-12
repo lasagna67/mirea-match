@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -9,9 +9,10 @@ import {
   testOwnProfileHandlers,
   testTag,
 } from '@/app/mocks/handlers/own-profile'
-import { registerSessionRecovery } from '@/shared/api'
+import { reportKeys } from '@/entities/report'
+import { queryClient, registerSessionRecovery } from '@/shared/api'
 import * as routing from '@/shared/api/routing'
-import { realSessionRecovery, useSessionStore } from '@/entities/session'
+import { realSessionRecovery, syncSessionAccount, useSessionStore } from '@/entities/session'
 
 import { renderWithProviders } from '../testing/render-with-providers'
 import { server } from '../testing/server'
@@ -149,6 +150,11 @@ it.each(roleCases)('applies %s permissions on %s', async (role, path, heading) =
       account: { ...testSession.account, roles: [role], profileState: 'INCOMPLETE' },
     }),
   )
+  if (role === 'ADMIN' && path === '/reports') {
+    server.use(
+      http.get('/api/v1/admin/reports', () => HttpResponse.json({ items: [], nextCursor: null })),
+    )
+  }
   open(path)
   expect(await screen.findByRole('heading', { name: heading })).toBeVisible()
 })
@@ -500,4 +506,282 @@ it('shows members service failure without hiding event details or fabricating pr
   expect(screen.getByText('Участников: 2')).toBeVisible()
   expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /чат/i })).not.toBeInTheDocument()
+})
+
+const reportFixture = {
+  reportId: '44dcef0d-4987-4a14-9cbe-74fcf3dc34be',
+  reporterUserId: testSession.account.userId,
+  targetUserId: eventFixture.eventId,
+  status: 'OPEN',
+  reasonCode: 'spam',
+  createdAt: '2026-12-12T10:00:00Z',
+} satisfies components['schemas']['AdminReport']
+
+const reportPath = `/reports/${reportFixture.reportId}`
+const adminSession = {
+  ...testSession,
+  account: {
+    ...testSession.account,
+    userId: '07ea5ec6-11f8-4423-a814-189246fb8561',
+    roles: ['ADMIN'],
+  },
+} satisfies components['schemas']['SessionInfo']
+
+it('reads report details directly, fetches cursor pages, and resets pagination when filtering', async () => {
+  const calls: [string | null, string | null][] = []
+  server.use(
+    ...testAuthHandlers(adminSession),
+    http.get('/api/v1/admin/reports', ({ request }) => {
+      expect(request.headers.get('X-Demo-Role')).toBeNull()
+      const query = new URL(request.url).searchParams
+      const status = query.get('status')
+      const cursor = query.get('cursor')
+      calls.push([status, cursor])
+      return HttpResponse.json({
+        items:
+          status === 'IN_REVIEW'
+            ? []
+            : cursor
+              ? [{ ...reportFixture, reportId: adminSession.account.userId, reasonCode: 'other' }]
+              : [reportFixture],
+        nextCursor: cursor || status ? null : 'opaque+cursor=',
+      } satisfies components['schemas']['AdminReportPage'])
+    }),
+    http.get('/api/v1/admin' + reportPath, () =>
+      HttpResponse.json({
+        ...reportFixture,
+        resolutionNote: 'Поле HTTP-контракта',
+      } satisfies components['schemas']['AdminReport']),
+    ),
+  )
+  const { user, queryClient: client } = open(reportPath)
+  expect(await screen.findByText('Описание отсутствует')).toBeVisible()
+  expect(screen.queryByText('Дата обновления')).not.toBeInTheDocument()
+  expect(
+    client.getQueryData(reportKeys.detail(adminSession.account.userId, reportFixture.reportId)),
+  ).toMatchObject(reportFixture)
+  expect(
+    client.getQueryData(reportKeys.detail(adminSession.account.userId, reportFixture.reportId)),
+  ).not.toHaveProperty('resolutionNote')
+  await user.click(screen.getByRole('link', { name: 'К списку жалоб' }))
+  await user.click(await screen.findByRole('button', { name: 'Загрузить ещё жалобы' }))
+  await screen.findByRole('heading', { name: 'Другое' })
+  expect(calls).toContainEqual([null, 'opaque+cursor='])
+  const filter = screen.getByLabelText('Фильтр по статусу')
+  await user.selectOptions(filter, 'IN_REVIEW')
+  expect(await screen.findByRole('heading', { name: 'Жалоб нет' })).toBeVisible()
+  expect(calls).toContainEqual(['IN_REVIEW', null])
+  await user.selectOptions(filter, '')
+  await screen.findByRole('button', { name: 'Загрузить ещё жалобы' })
+  const list = client.getQueryData<{ pages: unknown[] }>(
+    reportKeys.list(adminSession.account.userId),
+  )
+  expect(list?.pages).toHaveLength(1)
+})
+
+it('refetches details and invalidates list data after a concurrent status update', async () => {
+  let settled = false
+  let details = 0
+  server.use(
+    ...testAuthHandlers(adminSession),
+    http.get('/api/v1/admin/reports', () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get('/api/v1/admin' + reportPath, () => {
+      details += 1
+      return HttpResponse.json({ ...reportFixture, status: settled ? 'RESOLVED' : 'OPEN' })
+    }),
+    http.patch('/api/v1/admin' + reportPath, async ({ request }) => {
+      expect(request.headers.get('X-Demo-Role')).toBeNull()
+      expect(request.headers.get('X-CSRF-Token')).toBe(adminSession.csrfToken)
+      expect(await request.json()).toEqual({ status: 'IN_REVIEW' })
+      settled = true
+      return authFailure(409)
+    }),
+  )
+  const { user, queryClient: client } = open(reportPath)
+  const filteredKey = reportKeys.list(adminSession.account.userId, 'OPEN')
+  const otherKey = reportKeys.list(testSession.account.userId)
+  client.setQueryData(filteredKey, { pages: [] })
+  client.setQueryData(otherKey, { pages: [] })
+  await user.click(await screen.findByRole('button', { name: 'Взять в работу' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Статус жалобы изменился')
+  expect(await screen.findByText('Рассмотрение завершено.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Отклонить жалобу' })).not.toBeInTheDocument()
+  expect(details).toBe(2)
+  expect(client.getQueryState(filteredKey)?.isInvalidated).toBe(true)
+  expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false)
+})
+
+it('shows a missing report on direct navigation', async () => {
+  const get = vi.fn(() => authFailure(404))
+  server.use(
+    ...testAuthHandlers(adminSession),
+    http.get('/api/v1/admin/reports', () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get('/api/v1/admin' + reportPath, get),
+  )
+  open(reportPath)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Жалоба не найдена.')
+  expect(get).toHaveBeenCalledTimes(1)
+})
+
+it.each(['STUDENT', 'TEACHER'] as const)('never requests admin data under %s', async (role) => {
+  const get = vi.fn(() => authFailure(403))
+  server.use(
+    ...testAuthHandlers({ ...testSession, account: { ...testSession.account, roles: [role] } }),
+    http.get('/api/v1/admin/reports', get),
+    http.get('/api/v1/admin' + reportPath, get),
+  )
+  open(reportPath)
+  expect(await screen.findByRole('heading', { name: 'Доступ запрещён' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Жалобы' })).not.toBeInTheDocument()
+  expect(get).not.toHaveBeenCalled()
+})
+
+it('clears admin queries on logout before a student can sign in', async () => {
+  server.use(
+    ...testAuthHandlers(adminSession),
+    http.get('/api/v1/admin/reports', () =>
+      HttpResponse.json({ items: [reportFixture], nextCursor: null }),
+    ),
+    http.get('/api/v1/admin' + reportPath, () => HttpResponse.json(reportFixture)),
+  )
+  const { user, router } = renderWithProviders(null, {
+    routes: realRoutes,
+    path: reportPath,
+    queryClient,
+  })
+  await screen.findByText('Описание отсутствует')
+  expect(
+    queryClient.getQueriesData({ queryKey: reportKeys.account(adminSession.account.userId) })
+      .length,
+  ).toBeGreaterThan(0)
+  await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }))
+  await user.type(await screen.findByLabelText('Email'), testSession.account.email)
+  expect(queryClient.getQueriesData({ queryKey: reportKeys.all })).toEqual([])
+  await user.type(screen.getByLabelText('Пароль'), 'test-only')
+  await user.click(screen.getByRole('button', { name: 'Войти через МИРЭА' }))
+  await screen.findByRole('heading', { name: 'Поиск' })
+  await router.navigate(reportPath)
+  expect(await screen.findByRole('heading', { name: 'Доступ запрещён' })).toBeVisible()
+  expect(queryClient.getQueriesData({ queryKey: reportKeys.all })).toEqual([])
+})
+
+it('keeps the report draft after refresh, throttling and uncertain delivery, and submits only manually', async () => {
+  let posts = 0
+  let finish: (() => void) | undefined
+  const pause = new Promise<void>((resolve) => (finish = resolve))
+  server.use(
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1/profiles/:userId', () =>
+      HttpResponse.json({
+        userId: eventFixture.eventId,
+        displayName: 'Пользователь',
+        tags: [],
+        goals: [],
+      } satisfies components['schemas']['PublicProfile']),
+    ),
+    http.post('/api/v1/reports', async ({ request }) => {
+      posts += 1
+      expect(request.headers.get('X-Demo-Role')).toBeNull()
+      expect(request.headers.get('X-CSRF-Token')).toBe(
+        posts === 1 ? testSession.csrfToken : 'test-csrf-rotated',
+      )
+      expect(await request.json()).toEqual({
+        targetUserId: eventFixture.eventId,
+        reasonCode: 'spam',
+        description: 'Черновик жалобы',
+      })
+      if (posts === 1) {
+        await pause
+        return authFailure(401)
+      }
+      if (posts === 2) {
+        return HttpResponse.json(
+          { error: { code: 'RATE_LIMITED', message: 'internal detail' } },
+          {
+            status: 429,
+            headers: { 'Retry-After': '120' },
+          },
+        )
+      }
+      if (posts === 3) return HttpResponse.error()
+      return HttpResponse.json(
+        {
+          reportId: reportFixture.reportId,
+          status: 'OPEN',
+          createdAt: reportFixture.createdAt,
+        } satisfies components['schemas']['ReportReceipt'],
+        { status: 201 },
+      )
+    }),
+  )
+  const { user } = open(`/search/${eventFixture.eventId}`)
+  await user.click(await screen.findByRole('button', { name: 'Пожаловаться на пользователя' }))
+  await user.click(screen.getByRole('radio', { name: 'Спам' }))
+  const description = screen.getByLabelText('Дополнительное описание')
+  const submit = screen.getByRole('button', { name: 'Отправить жалобу' })
+  const form = submit.closest('form')!
+  fireEvent.change(description, { target: { value: '🙂'.repeat(1001) } })
+  expect(submit).toBeDisabled()
+  fireEvent.submit(form)
+  expect(posts).toBe(0)
+  fireEvent.change(description, { target: { value: 'Черновик жалобы' } })
+  fireEvent.submit(form)
+  fireEvent.submit(form)
+  await waitFor(() => expect(posts).toBe(1))
+  expect(submit).toBeDisabled()
+  finish?.()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Повторите действие вручную')
+  expect(posts).toBe(1)
+  await user.click(submit)
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('через 2 мин.'))
+  expect(description).toHaveValue('Черновик жалобы')
+  await user.click(submit)
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent('Жалоба могла быть принята'),
+  )
+  expect(description).toHaveValue('Черновик жалобы')
+  expect(posts).toBe(3)
+  await user.click(submit)
+  expect(await screen.findByRole('heading', { name: 'Жалоба отправлена' })).toBeVisible()
+  expect(posts).toBe(4)
+})
+
+it('cancels a pending status update and clears its cache when the account loses ADMIN', async () => {
+  let release: (() => void) | undefined
+  let responseSent: (() => void) | undefined
+  const pause = new Promise<void>((resolve) => (release = resolve))
+  const responded = new Promise<void>((resolve) => (responseSent = resolve))
+  let session: components['schemas']['SessionInfo'] = adminSession
+  const update = vi.fn(async () => {
+    await pause
+    responseSent?.()
+    return HttpResponse.json({ ...reportFixture, status: 'IN_REVIEW' })
+  })
+
+  server.use(
+    http.get('/api/v1/me', () => HttpResponse.json(session)),
+    http.get('/api/v1/admin/reports', () =>
+      HttpResponse.json({ items: [reportFixture], nextCursor: null }),
+    ),
+    http.get('/api/v1/admin' + reportPath, () => HttpResponse.json(reportFixture)),
+    http.patch('/api/v1/admin' + reportPath, update),
+  )
+  const { user } = renderWithProviders(null, { routes: realRoutes, path: reportPath, queryClient })
+  await user.click(await screen.findByRole('button', { name: 'Взять в работу' }))
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  const request = realSessionRecovery.current()
+  expect(request).toBeDefined()
+  if (!request) throw new Error('Missing admin session')
+  session = { ...session, account: { ...session.account, roles: ['STUDENT'] } }
+  await act(async () => {
+    await expect(syncSessionAccount(request.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  })
+  expect(request.signal.aborted).toBe(true)
+  expect(await screen.findByRole('heading', { name: 'Доступ запрещён' })).toBeVisible()
+
+  await act(async () => {
+    release?.()
+    await responded
+  })
+  expect(queryClient.getQueriesData({ queryKey: reportKeys.all })).toEqual([])
 })

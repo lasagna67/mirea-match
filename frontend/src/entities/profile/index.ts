@@ -23,3 +23,5 @@ export {
   removeAvatar,
 } from './api/avatar.api'
 export { useRefreshOwnAvatar } from './api/own-profile.queries'
+
+export { getPublicProfile } from './api/public-profile.api'

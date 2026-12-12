@@ -54,3 +54,15 @@ it('matches the server limit and accepts the current moderation reason codes', a
     status: 'OPEN',
   })
 })
+
+it('returns Retry-After after five attempts in the mock window', async () => {
+  const request = { targetUserId: 'demo-anna', reasonCode: 'spam' }
+  const receipts = await Promise.all(
+    Array.from({ length: 5 }, () => reportApi.create('student', request)),
+  )
+  expect(receipts.every(({ status }) => status === 'OPEN')).toBe(true)
+  await expect(reportApi.create('student', request)).rejects.toMatchObject({
+    status: 429,
+    retryAfter: expect.stringMatching(/^\d+$/),
+  })
+})

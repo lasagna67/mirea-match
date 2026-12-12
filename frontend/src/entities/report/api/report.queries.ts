@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 
 import { reportApi } from './report.api'
 
@@ -6,30 +6,31 @@ import type { ReportStatus } from '../model/types'
 
 export const reportKeys = {
   all: ['reports'] as const,
-
-  lists: () => [...reportKeys.all, 'list'] as const,
-
-  list: (status?: ReportStatus) => [...reportKeys.lists(), status ?? 'all'] as const,
-
-  detail: (reportId: string) => [...reportKeys.all, 'detail', reportId] as const,
+  account: (accountId: string) => [...reportKeys.all, accountId] as const,
+  lists: (accountId: string) => [...reportKeys.account(accountId), 'list'] as const,
+  list: (accountId: string, status?: ReportStatus) =>
+    [...reportKeys.lists(accountId), { status }] as const,
+  detail: (accountId: string, reportId: string) =>
+    [...reportKeys.account(accountId), 'detail', reportId] as const,
 }
 
 export const reportQueries = {
-  list: (role: string | null, status?: ReportStatus) =>
-    queryOptions({
-      queryKey: reportKeys.list(status),
-
-      queryFn: ({ signal }) => reportApi.getList(role ?? '', status, signal),
-
-      enabled: role === 'admin',
+  list: (accountId: string, demoRole: string | null, status?: ReportStatus) =>
+    infiniteQueryOptions({
+      queryKey: reportKeys.list(accountId, status),
+      queryFn: ({ pageParam, signal }) =>
+        reportApi.getList(demoRole, { status, cursor: pageParam }, signal),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+      enabled: Boolean(accountId),
+      retry: false,
     }),
 
-  detail: (role: string | null, reportId: string) =>
+  detail: (accountId: string, demoRole: string | null, reportId: string) =>
     queryOptions({
-      queryKey: reportKeys.detail(reportId),
-
-      queryFn: ({ signal }) => reportApi.getById(role ?? '', reportId, signal),
-
-      enabled: role === 'admin' && Boolean(reportId),
+      queryKey: reportKeys.detail(accountId, reportId),
+      queryFn: ({ signal }) => reportApi.getById(demoRole, reportId, signal),
+      enabled: Boolean(accountId && reportId),
+      retry: false,
     }),
 }

@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { mockChats, mockMessages, mockReadCursors } from '@/app/mocks/data/chats'
 import { mockEvents } from '@/app/mocks/data/events'
 import { mockProfiles } from '@/app/mocks/data/profiles'
-import { mockReports } from '@/app/mocks/data/reports'
+import { mockReportAttempts, mockReports } from '@/app/mocks/data/reports'
 import { mockNotificationSettings, mockPrivacy } from '@/app/mocks/data/settings'
 import { mockMatches, mockSwipes } from '@/app/mocks/data/swipes'
 import { useSearchNavigationStore } from '@/entities/discovery'
@@ -37,6 +37,7 @@ const restoreFixtures = [
   restoreMap(mockMessages),
   restoreMap(mockReadCursors),
   restoreMap(mockReports),
+  restoreMap(mockReportAttempts),
   restoreMap(mockMatches),
   restoreMap(mockSwipes),
   restoreObject(mockEvents),

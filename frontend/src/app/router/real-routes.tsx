@@ -57,7 +57,12 @@ export const realRoutes: RouteObject[] = [
                     children: [
                       { path: 'search', element: pending('Поиск') },
                       { path: 'search/filters', element: pending('Фильтры поиска') },
-                      { path: 'search/:userId', element: pending('Анкета пользователя') },
+                      {
+                        path: 'search/:userId',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/user-profile')).PublicProfilePage,
+                        }),
+                      },
                       { path: 'matches', element: pending('Мэтчи') },
                       { path: 'matches/:matchId/success', element: pending('Мэтчи') },
                       { path: 'chats', element: pending('Чаты') },
@@ -122,7 +127,15 @@ export const realRoutes: RouteObject[] = [
                   },
                   {
                     element: <RoleGuard roles={['ADMIN']} />,
-                    children: [{ path: 'reports', element: pending('Модерация жалоб') }],
+                    children: [
+                      {
+                        path: 'reports/:reportId?',
+                        lazy: async () => {
+                          const { ReportsPage } = await import('@/pages/reports')
+                          return { element: <ReportsPage real /> }
+                        },
+                      },
+                    ],
                   },
                 ],
               },

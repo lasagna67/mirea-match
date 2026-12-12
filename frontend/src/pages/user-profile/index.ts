@@ -1,1 +1,1 @@
-export { UserProfilePage } from './ui/UserProfilePage'
+export { PublicProfilePage, UserProfilePage } from './ui/UserProfilePage'
