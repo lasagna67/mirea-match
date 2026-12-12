@@ -1,0 +1,50 @@
+import { http, HttpResponse } from 'msw'
+import { expect, it, vi } from 'vitest'
+
+import { authFailure, testAuthHandlers, testSession } from '@/app/mocks/handlers/auth'
+import { server } from '@/app/testing/server'
+import { setCsrfToken } from '@/shared/api'
+
+import { authApi } from './auth.api'
+
+it('uses the cookie auth contract for login, me, refresh and logout', async () => {
+  server.use(...testAuthHandlers())
+  await expect(authApi.me()).rejects.toMatchObject({ status: 401 })
+  await expect(
+    authApi.login({ email: testSession.account.email, password: 'bad-password' }),
+  ).rejects.toMatchObject({ status: 401 })
+  await expect(
+    authApi.login({ email: testSession.account.email, password: 'test-only' }),
+  ).resolves.toEqual(testSession)
+  await expect(authApi.me()).resolves.toEqual(testSession)
+  await expect(authApi.refresh()).resolves.toMatchObject({ csrfToken: 'test-csrf-rotated' })
+  await authApi.logout()
+  await expect(authApi.me()).rejects.toMatchObject({ status: 401 })
+})
+
+it('passes AbortSignal to me', async () => {
+  const request = vi.fn(() => HttpResponse.json(testSession))
+  server.use(http.get('/api/v1/me', request))
+  const controller = new AbortController()
+  controller.abort()
+  await expect(authApi.me(controller.signal)).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('leaves auth POSTs to browser Origin and omits authorization and CSRF', async () => {
+  setCsrfToken('session-csrf')
+  const capture = vi.fn()
+  server.use(
+    http.post('/api/v1/auth/refresh', async ({ request }) => {
+      capture(
+        await request.text(),
+        request.headers.get('Authorization'),
+        request.headers.get('X-CSRF-Token'),
+      )
+      return authFailure(429)
+    }),
+  )
+
+  await expect(authApi.refresh()).rejects.toMatchObject({ status: 429 })
+  expect(capture).toHaveBeenCalledExactlyOnceWith('', null, null)
+})
