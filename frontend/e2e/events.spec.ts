@@ -7,7 +7,7 @@ test.use({ baseURL: 'http://localhost:4174' })
 
 async function login(page: Page, role: 'teacher' | 'student' | 'admin', cohort: string) {
   await page.goto('/login')
-  await page.getByLabel('Email').fill(`events-${role}-${cohort}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`events-${role}-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await expect(page.getByLabel('Меню аккаунта')).toBeVisible()
@@ -101,7 +101,7 @@ test('account switch isolates membership and checks ownership even for admins', 
   await expect(page.getByRole('button', { name: 'Снять отметку' })).toBeEnabled()
   await logout(page)
   // Submit from the existing SPA document so the previous query cache could leak.
-  await page.getByLabel('Email').fill(`events-admin-${cohort}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`events-admin-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await page.getByRole('link', { name: /Мероприятие для проверки доступа/ }).click()

@@ -144,6 +144,62 @@ for (const viewport of viewports) {
   })
 }
 
+for (const viewport of viewports.filter(({ width }) => width !== 1366)) {
+  test.describe(`Auth layout ${viewport.width}×${viewport.height}`, () => {
+    const mobile = viewport.width < 768
+    test.use({ viewport, isMobile: mobile, hasTouch: mobile })
+
+    test('fits login and onboarding in both themes and keeps draft progress local', async ({
+      page,
+      browserName,
+    }) => {
+      await page.goto(realOrigin(browserName) + '/login')
+      const email = page.getByLabel('Университетская почта')
+      const password = page.getByLabel('Пароль', { exact: true })
+      const nav = page.getByRole('navigation', { name: 'Основная навигация' })
+      await expect(nav).toHaveCount(0)
+      await expectFieldSize(email)
+      await expectFieldSize(password)
+      await expectNoOverflow(page)
+      if (viewport.width === 1920) expect((await email.boundingBox())!.width).toBe(460)
+
+      await page.evaluate(() => {
+        localStorage.setItem(
+          'matcher-theme',
+          JSON.stringify({ state: { theme: 'dark' }, version: 0 }),
+        )
+      })
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+      await expectNoOverflow(page)
+      await email.fill(`onboarding-layout-${viewport.width}@example.test`)
+      await password.fill('browser-test-password')
+      const show = page.getByRole('button', { name: 'Показать пароль' })
+      await show.focus()
+      await page.keyboard.press('Enter')
+      await expect(password).toHaveAttribute('type', 'text')
+      await page.keyboard.press('Space')
+      await expect(password).toHaveAttribute('type', 'password')
+      await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
+
+      await expect(page.getByRole('heading', { name: 'Расскажи о себе' })).toBeVisible()
+      await expect(nav).toHaveCount(0)
+      const progress = page.getByRole('progressbar', { name: 'Заполнение профиля' })
+      await expect(progress).toHaveAttribute('aria-valuenow', '0')
+      await page.getByLabel('Имя', { exact: true }).fill('Анна')
+      await expect(progress).toHaveAttribute('aria-valuenow', '20')
+      await expectFieldSize(page.getByLabel('Поиск · Теги'))
+      await page.getByRole('button', { name: 'Тёмная тема' }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+      await expectNoOverflow(page)
+      const submit = page.getByRole('button', { name: 'Завершить заполнение' })
+      await submit.scrollIntoViewIfNeeded()
+      await expect(submit).toBeInViewport({ ratio: 1 })
+      await expect(page).toHaveURL(/\/onboarding$/)
+    })
+  })
+}
+
 test.describe('mobile fields and account', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
 
@@ -178,10 +234,10 @@ test.describe('mobile fields and account', () => {
     browserName,
   }, testInfo) => {
     await page.goto(realOrigin(browserName) + '/login')
-    await expectFieldSize(page.getByLabel('Email'))
+    await expectFieldSize(page.getByLabel('Университетская почта'))
     await expectFieldSize(page.getByLabel('Пароль', { exact: true }))
     await page
-      .getByLabel('Email')
+      .getByLabel('Университетская почта')
       .fill(`onboarding-responsive-${testInfo.workerIndex}@example.test`)
     await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
     await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()

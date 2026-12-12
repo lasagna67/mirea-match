@@ -10,7 +10,9 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
     localStorage.setItem('matcher-theme', JSON.stringify({ state: { theme }, version: 0 }))
   }, theme)
   await page.goto('/profile')
-  await page.getByLabel('Email').fill(`onboarding-${testInfo.workerIndex}@example.test`)
+  await page
+    .getByLabel('Университетская почта')
+    .fill(`onboarding-${testInfo.workerIndex}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await expect(page).toHaveURL(/\/onboarding$/)
@@ -19,13 +21,32 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
     page.viewportSize()!.width,
   )
 
+  const progress = page.getByRole('progressbar', { name: 'Заполнение профиля' })
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
   await page.getByLabel('Имя', { exact: true }).fill('Анна')
   await page.getByLabel('Фамилия').fill('Петрова')
   await page.getByLabel('Институт').fill('ИИТ')
   await page.getByLabel('Курс').fill('2')
   await page.getByLabel('Учебная группа').fill('ИКБО-10-25')
   await page.getByLabel('О себе').fill('Ищу команду.')
-  await page.getByRole('button', { name: 'Go', exact: true }).click()
+  await expect(progress).toHaveAttribute('aria-valuenow', '100')
+  await expect(page).toHaveURL(/\/onboarding$/)
+  const tags = page.getByRole('group', { name: /^Теги/ })
+  await tags.getByRole('button', { name: 'Go', exact: true }).click()
+  await tags.getByRole('button', { name: 'Убрать Go' }).click()
+  await expect(tags.getByRole('button', { name: 'Go', exact: true })).toBeVisible()
+  await tags.getByLabel('Поиск · Теги').fill('Архитектура сервисов')
+  const createTag = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/tags') && response.request().method() === 'POST',
+  )
+  await tags.getByRole('button', { name: 'Создать и выбрать' }).click()
+  const tagResponse = await createTag
+  expect(tagResponse.ok()).toBe(true)
+  expect(tagResponse.request().postDataJSON()).toEqual({
+    title: 'Архитектура сервисов',
+    scope: 'GLOBAL',
+  })
+  await expect(tags.getByRole('button', { name: 'Убрать Архитектура сервисов' })).toBeVisible()
   const goals = page.getByRole('group', { name: /^Цели/ })
   await goals.getByRole('button', { name: 'Найти команду' }).click()
   await goals.getByLabel('Поиск · Цели').fill('Собрать прототип')
@@ -41,7 +62,11 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
     (response) =>
       response.url().endsWith('/api/v1/me/profile') && response.request().method() === 'PUT',
   )
-  await page.getByRole('button', { name: 'Сохранить анкету' }).click()
+  const refreshedAccount = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/me') && response.request().method() === 'GET',
+  )
+  await page.getByRole('button', { name: 'Завершить заполнение' }).click()
+  expect((await (await refreshedAccount).json()).account.profileState).toBe('COMPLETE')
   const saved = await put
   expect(saved.status()).toBe(201)
   expect(saved.request().headers()['x-demo-role']).toBeUndefined()

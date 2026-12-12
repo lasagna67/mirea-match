@@ -53,7 +53,7 @@ export function DemoLoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <label htmlFor="demo-role" className="text-sm font-bold text-foreground">
           Демоаккаунт

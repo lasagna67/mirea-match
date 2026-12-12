@@ -16,7 +16,7 @@ test('logs in with cookies, reloads, rotates the session and logs out', async ({
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByLabel('Демоаккаунт')).toHaveCount(0)
 
-  await page.getByLabel('Email').fill('browser-auth@example.test')
+  await page.getByLabel('Университетская почта').fill('browser-auth@example.test')
   const password = page.getByLabel('Пароль', { exact: true })
   await password.fill('wrong-password')
   await page.getByRole('button', { name: 'Показать пароль' }).click()

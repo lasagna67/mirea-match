@@ -8,6 +8,7 @@ import {
   RoleGuard,
   SessionBootstrap,
   SessionHome,
+  SessionOnboardingLayout,
   SessionProfileGuard,
 } from '@/app/layouts/SessionGuards'
 import { SessionLayout } from '@/app/layouts/SessionLayout'
@@ -37,11 +38,10 @@ export const realRoutes: RouteObject[] = [
             Component: AuthGuard,
             children: [
               {
-                Component: SessionLayout,
+                element: <SessionProfileGuard onboarding />,
                 children: [
-                  { index: true, Component: SessionHome },
                   {
-                    element: <SessionProfileGuard onboarding />,
+                    Component: SessionOnboardingLayout,
                     children: [
                       {
                         path: 'onboarding',
@@ -52,6 +52,12 @@ export const realRoutes: RouteObject[] = [
                       },
                     ],
                   },
+                ],
+              },
+              {
+                Component: SessionLayout,
+                children: [
+                  { index: true, Component: SessionHome },
                   {
                     Component: SessionProfileGuard,
                     children: [

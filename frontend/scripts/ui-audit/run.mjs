@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { chromium, devices, expect } from '@playwright/test'
 
-import { screens as catalog, seedMock } from './screens.mjs'
+import { authCatalogScreens, screens as catalog, seedMock } from './screens.mjs'
 
 const origins = {
   mock: `http://127.0.0.1:${process.env.UI_AUDIT_MOCK_PORT ?? '4176'}`,
@@ -20,9 +20,11 @@ if (
   throw new Error('UI_AUDIT_GATEWAY должен указывать на локальный Gateway.')
 }
 
+const authRefinement = process.env.UI_AUDIT_SCOPE === 'auth'
 const refinement = process.env.UI_AUDIT_SCOPE === 'responsive'
 const outputName =
-  process.env.UI_AUDIT_OUTPUT ?? (refinement ? 'ui-audit-responsive-after' : 'ui-audit')
+  process.env.UI_AUDIT_OUTPUT ??
+  (authRefinement ? 'ui-audit-auth-after' : refinement ? 'ui-audit-responsive-after' : 'ui-audit')
 if (!/^ui-audit(?:-[a-z0-9-]+)?$/.test(outputName)) throw new Error('Invalid UI_AUDIT_OUTPUT')
 const archiveName = `mirea-match-${outputName}.zip`
 const responsiveScreens = [
@@ -44,7 +46,12 @@ const screens = refinement
       },
       ...catalog.filter(({ slug }) => responsiveScreens.includes(slug)),
     ]
-  : catalog
+  : authRefinement
+    ? [
+        ...catalog.filter(({ slug }) => ['login', 'onboarding'].includes(slug)),
+        ...authCatalogScreens,
+      ]
+    : catalog
 const standardTargets = {
   mobile: { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } },
   desktop: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } },
@@ -60,7 +67,12 @@ const targets = refinement
         deviceScaleFactor: 1.3,
       },
     }
-  : standardTargets
+  : authRefinement
+    ? {
+        ...standardTargets,
+        'iphone-12-mini': { ...devices['iPhone 14'], viewport: { width: 375, height: 812 } },
+      }
+    : standardTargets
 const settings = {
   deviceScaleFactor: 1,
   locale: 'ru-RU',
@@ -263,7 +275,7 @@ async function realLogin(page, role) {
     return 'Для onboarding нужна отдельная синтетическая учётная запись.'
   }
   await open(page, '/login')
-  await page.getByLabel('Email').fill(email)
+  await page.getByLabel(/^(Университетская почта|Email)$/).fill(email)
   await page.getByLabel('Пароль', { exact: true }).fill(password)
   const [response] = await Promise.all([
     page.waitForResponse(
@@ -282,7 +294,8 @@ async function realLogin(page, role) {
       ? account.profileState === 'INCOMPLETE'
       : role !== 'STUDENT' || account.profileState === 'COMPLETE')
   if (!valid) return 'Роль или состояние анкеты в ответе Gateway не соответствует сценарию.'
-  await page.locator('#main-content').waitFor()
+  await expect(page).not.toHaveURL(/\/login(?:[?#]|$)/, { timeout })
+  await page.locator('main').waitFor()
   return null
 }
 

@@ -147,7 +147,7 @@ export function EditProfileForm({ profile, onSaved, mode = 'edit' }: EditProfile
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      {isOnboarding && <ProfileProgress draft={draft} />}
+      {isOnboarding && <ProfileProgress fields={completion.fields} />}
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         {/* Основная информация */}
         <section className="space-y-5 bg-background lg:rounded-card lg:border lg:border-border lg:p-5">

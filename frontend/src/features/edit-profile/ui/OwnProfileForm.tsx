@@ -7,8 +7,17 @@ import { realSessionRecovery, syncSessionAccount, useSessionStore } from '@/enti
 import { normalizeApiError } from '@/shared/api'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
-import { textFields, toForm, toPatch, toReplace, validateProfile } from '../model/own-profile-form'
+import {
+  getRequiredProfileFields,
+  profileBioLimit,
+  textFields,
+  toForm,
+  toPatch,
+  toReplace,
+  validateProfile,
+} from '../model/own-profile-form'
 import type { ProfileFormErrors } from '../model/own-profile-form'
+import { ProfileProgress } from './ProfileProgress'
 import { CatalogPicker } from './CatalogPicker'
 
 export function OwnProfileForm({
@@ -30,6 +39,7 @@ export function OwnProfileForm({
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState({ tags: false, goals: false })
   const locked = useRef(false)
+  const validation = validateProfile(values)
   const mutation = useSaveOwnProfile(userId)
   const loggingOut = useSessionStore((state) => state.loggingOut)
   const disabled = busy || loggingOut || creating.tags || creating.goals
@@ -67,7 +77,6 @@ export function OwnProfileForm({
     event.preventDefault()
     if (disabled || locked.current || syncNeeded) return
     setFeedback('')
-    const validation = validateProfile(values)
     setErrors(validation)
     const firstInvalid = Object.keys(validation)[0]
     if (firstInvalid) {
@@ -116,75 +125,99 @@ export function OwnProfileForm({
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
-      <fieldset disabled={busy || loggingOut || syncNeeded} className="min-w-0 space-y-5">
-        <div className="grid gap-4 rounded-card border border-border bg-background p-4 sm:grid-cols-2">
-          {textFields
-            .filter(({ name }) => name !== 'bio')
-            .map(({ name, label, required }) => (
+      {onboarding && <ProfileProgress fields={getRequiredProfileFields(validation)} />}
+      <fieldset disabled={busy || loggingOut || syncNeeded} className="min-w-0">
+        <div className={onboarding ? 'grid items-start gap-5 lg:grid-cols-2' : 'space-y-5'}>
+          <section
+            className="min-w-0 space-y-5 rounded-card border border-border bg-background p-4 md:p-5"
+            aria-labelledby="own-profile-personal"
+          >
+            <h2 id="own-profile-personal" className="text-lg font-extrabold lg:text-section">
+              Основная информация
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {textFields
+                .filter(({ name }) => name !== 'bio')
+                .map(({ name, label, required }) => (
+                  <Input
+                    key={name}
+                    name={name}
+                    label={label}
+                    required={required}
+                    error={errors[name]}
+                    value={values[name]}
+                    readOnly={managed.some((field) => field === name)}
+                    onChange={(event) => setValues({ ...values, [name]: event.target.value })}
+                  />
+                ))}
               <Input
-                key={name}
-                name={name}
-                label={label}
-                required={required}
-                error={errors[name]}
-                value={values[name]}
-                readOnly={managed.some((field) => field === name)}
-                onChange={(event) => setValues({ ...values, [name]: event.target.value })}
+                name="course"
+                label="Курс"
+                type="number"
+                min={1}
+                max={6}
+                required
+                error={errors.course}
+                value={values.course}
+                readOnly={managed.includes('course')}
+                onChange={(event) => setValues({ ...values, course: event.target.value })}
               />
-            ))}
-          <Input
-            name="course"
-            label="Курс"
-            type="number"
-            min={1}
-            max={6}
-            required
-            error={errors.course}
-            value={values.course}
-            readOnly={managed.includes('course')}
-            onChange={(event) => setValues({ ...values, course: event.target.value })}
-          />
-          <label className="flex flex-col gap-1.5 text-sm font-semibold sm:col-span-2">
-            О себе
-            <textarea
-              name="bio"
-              rows={4}
-              value={values.bio}
-              aria-invalid={Boolean(errors.bio)}
-              aria-describedby={errors.bio ? 'bio-error' : undefined}
-              onChange={(event) => setValues({ ...values, bio: event.target.value })}
-              className="rounded-button border border-input-border bg-background p-3"
-            />
-            {errors.bio && (
-              <span id="bio-error" className="text-xs text-error">
-                {errors.bio}
+            </div>
+            <div className="flex flex-col gap-1.5 text-sm font-semibold">
+              <label htmlFor="own-profile-bio">О себе</label>
+              <textarea
+                id="own-profile-bio"
+                name="bio"
+                rows={4}
+                value={values.bio}
+                aria-invalid={Boolean(errors.bio)}
+                aria-describedby={errors.bio ? 'bio-count bio-error' : 'bio-count'}
+                placeholder="Например, чем увлекаешься и с кем хочешь познакомиться"
+                onChange={(event) => setValues({ ...values, bio: event.target.value })}
+                className="min-w-0 resize-y rounded-button border border-input-border bg-background p-3 text-field font-normal"
+              />
+              <span id="bio-count" className="text-right text-xs font-normal text-secondary">
+                {[...values.bio].length} / {profileBioLimit}
               </span>
-            )}
-          </label>
-        </div>
-        <div className="grid gap-4 rounded-card border border-border bg-background p-4 sm:grid-cols-2">
-          <CatalogPicker
-            userId={userId}
-            kind="tags"
-            label="Теги"
-            limit={10}
-            ids={values.tagIds}
-            initialIds={baseline.tagIds ?? []}
-            error={errors.tagIds}
-            onChange={(tagIds) => setValues((draft) => ({ ...draft, tagIds }))}
-            onCreating={(tags) => setCreating((pending) => ({ ...pending, tags }))}
-          />
-          <CatalogPicker
-            userId={userId}
-            kind="goals"
-            label="Цели"
-            limit={3}
-            ids={values.goalIds}
-            initialIds={baseline.goalIds ?? []}
-            error={errors.goalIds}
-            onChange={(goalIds) => setValues((draft) => ({ ...draft, goalIds }))}
-            onCreating={(goals) => setCreating((pending) => ({ ...pending, goals }))}
-          />
+              {errors.bio && (
+                <span id="bio-error" className="text-xs text-error">
+                  {errors.bio}
+                </span>
+              )}
+            </div>
+          </section>
+          <section
+            className="min-w-0 space-y-4 rounded-card border border-border bg-background p-4 md:p-5"
+            aria-labelledby="own-profile-catalog"
+          >
+            <h2 id="own-profile-catalog" className="text-lg font-extrabold lg:text-section">
+              Теги и цели
+            </h2>
+            <div className={onboarding ? 'grid gap-5' : 'grid gap-5 sm:grid-cols-2'}>
+              <CatalogPicker
+                userId={userId}
+                kind="tags"
+                label="Теги"
+                limit={10}
+                ids={values.tagIds}
+                initialIds={baseline.tagIds ?? []}
+                error={errors.tagIds}
+                onChange={(tagIds) => setValues((draft) => ({ ...draft, tagIds }))}
+                onCreating={(tags) => setCreating((pending) => ({ ...pending, tags }))}
+              />
+              <CatalogPicker
+                userId={userId}
+                kind="goals"
+                label="Цели"
+                limit={3}
+                ids={values.goalIds}
+                initialIds={baseline.goalIds ?? []}
+                error={errors.goalIds}
+                onChange={(goalIds) => setValues((draft) => ({ ...draft, goalIds }))}
+                onCreating={(goals) => setCreating((pending) => ({ ...pending, goals }))}
+              />
+            </div>
+          </section>
         </div>
       </fieldset>
       {feedback && (
@@ -197,8 +230,14 @@ export function OwnProfileForm({
           Проверить сессию
         </Button>
       ) : (
-        <Button type="submit" loading={busy} disabled={disabled}>
-          Сохранить анкету
+        <Button
+          type="submit"
+          size={onboarding ? 'lg' : 'md'}
+          loading={busy}
+          disabled={disabled}
+          className={onboarding ? 'w-full sm:w-auto' : undefined}
+        >
+          {onboarding ? 'Завершить заполнение' : 'Сохранить анкету'}
         </Button>
       )}
     </form>

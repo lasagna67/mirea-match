@@ -1,3 +1,4 @@
+import { Plus, Search, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { useCatalog, useCatalogTitles, useCreateCatalogTerm } from '@/entities/catalog'
@@ -41,6 +42,7 @@ export function CatalogPicker({
   )
   const title = input.trim()
   const full = ids.length >= limit
+  const tooLong = [...title].length > 80
 
   function select(term: CatalogTerm) {
     setChosen((terms) => [...terms.filter(({ id }) => id !== term.id), term])
@@ -61,20 +63,23 @@ export function CatalogPicker({
   }
 
   return (
-    <fieldset className="min-w-0 space-y-3" disabled={create.isPending}>
-      <legend className="text-sm font-extrabold">
+    <fieldset className="min-w-0 space-y-3" disabled={create.isPending} data-catalog={kind}>
+      <legend className="mb-2 text-base font-extrabold">
         {label} ({ids.length}/{limit})
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-catalog-selected>
+        {!ids.length && <p className="text-sm text-secondary">Пока ничего не выбрано</p>}
         {ids.map((id, index) => (
           <Button
             key={id}
             size="sm"
             variant="secondary"
-            className="h-auto min-h-9 max-w-full wrap-anywhere"
+            className="h-auto min-h-9 max-w-full gap-1.5 rounded-pill border-0 bg-selected text-left wrap-anywhere lg:h-auto"
+            aria-label={`Убрать ${titles.get(id) ?? `значение ${index + 1}`}`}
             onClick={() => onChange(ids.filter((item) => item !== id))}
           >
-            Убрать {titles.get(id) ?? `значение ${index + 1}`}
+            <span className="min-w-0">{titles.get(id) ?? `значение ${index + 1}`}</span>
+            <X size={15} className="shrink-0" aria-hidden="true" />
           </Button>
         ))}
       </div>
@@ -86,42 +91,47 @@ export function CatalogPicker({
           </Button>
         </p>
       )}
-      <Input
-        name={kind === 'tags' ? 'tagIds' : 'goalIds'}
-        label={`Поиск · ${label}`}
-        value={input}
-        maxLength={160}
-        error={error}
-        onChange={(event) => {
-          setInput(event.target.value)
-          create.reset()
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            if ([...title].length <= 80) setSearch(title)
+      <div className="grid items-end gap-2 min-[450px]:grid-cols-[minmax(0,1fr)_auto]">
+        <Input
+          name={kind === 'tags' ? 'tagIds' : 'goalIds'}
+          label={`Поиск · ${label}`}
+          placeholder="Название"
+          value={input}
+          maxLength={160}
+          error={error ?? (tooLong ? 'Максимум 80 символов.' : undefined)}
+          onChange={(event) => {
+            setInput(event.target.value)
+            create.reset()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              if (!tooLong) setSearch(title)
+            }
+          }}
+          endAdornment={
+            <Button
+              variant="ghost"
+              aria-label="Найти"
+              className="size-10 p-0 lg:h-10"
+              disabled={tooLong}
+              onClick={() => setSearch(title)}
+            >
+              <Search size={18} aria-hidden="true" />
+            </Button>
           }
-        }}
-      />
-      <div className="flex flex-wrap gap-2">
+        />
         <Button
           variant="secondary"
-          size="sm"
-          disabled={[...title].length > 80}
-          onClick={() => setSearch(title)}
-        >
-          Найти
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
           loading={create.isPending}
-          disabled={!title || [...title].length > 80 || full}
+          disabled={!title || tooLong || full}
           onClick={() => void createTerm()}
         >
+          <Plus size={18} aria-hidden="true" />
           Создать и выбрать
         </Button>
       </div>
+      {full && <p className="text-sm text-secondary">Достигнут лимит выбора</p>}
       {create.isError && (
         <p role="alert" className="text-sm text-error">
           {normalizeApiError(create.error).message}
@@ -143,7 +153,7 @@ export function CatalogPicker({
       {catalog.isSuccess && items.length === 0 && (
         <p className="text-sm text-secondary">Ничего не найдено</p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-catalog-results>
         {items
           .filter(({ id }) => !ids.includes(id))
           .map((term) => (
@@ -152,7 +162,7 @@ export function CatalogPicker({
               size="sm"
               variant="ghost"
               disabled={full}
-              className="h-auto min-h-9 max-w-full wrap-anywhere"
+              className="h-auto min-h-9 max-w-full rounded-pill border border-border bg-surface wrap-anywhere lg:h-auto"
               onClick={() => select(term)}
             >
               {term.title}

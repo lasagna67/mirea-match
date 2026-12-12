@@ -12,46 +12,51 @@ export function OwnProfileEditPage({ onboarding = false }: { onboarding?: boolea
   const query = useOwnProfile()
   const navigate = useNavigate()
 
+  const form = (
+    <>
+      {query.isPending && <p role="status">Загрузка анкеты…</p>}
+      {query.isError && query.data === undefined && (
+        <div className="space-y-3">
+          <p role="alert" className="text-error">
+            {query.error.message}
+          </p>
+          <Button onClick={() => void query.refetch()}>Повторить</Button>
+        </div>
+      )}
+      {!onboarding && account && query.data && (
+        <div className="mb-4 rounded-card border border-border bg-background p-5">
+          <AvatarEditor
+            key={account.userId}
+            userId={account.userId}
+            name={
+              [query.data.firstName, query.data.lastName].filter(Boolean).join(' ') || account.email
+            }
+            avatarUrl={query.data.avatarUrl}
+          />
+        </div>
+      )}
+      {account && query.data !== undefined && (
+        <OwnProfileForm
+          key={account.userId}
+          profile={query.data}
+          userId={account.userId}
+          onboarding={onboarding}
+          onSaved={() => void navigate(onboarding ? '/' : '/profile', { replace: true })}
+        />
+      )}
+    </>
+  )
+
+  if (onboarding) return form
+
   return (
     <section className="min-h-full md:bg-surface">
       <PageHeader
-        title={onboarding ? 'Заполнение анкеты' : 'Редактирование'}
-        onBack={onboarding ? undefined : () => void navigate('/profile')}
+        title="Редактирование"
+        onBack={() => void navigate('/profile')}
         className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
       />
-      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">
-        {query.isPending && <p role="status">Загрузка анкеты…</p>}
-        {query.isError && query.data === undefined && (
-          <div className="space-y-3">
-            <p role="alert" className="text-error">
-              {query.error.message}
-            </p>
-            <Button onClick={() => void query.refetch()}>Повторить</Button>
-          </div>
-        )}
-        {!onboarding && account && query.data && (
-          <div className="mb-4 rounded-card border border-border bg-background p-5">
-            <AvatarEditor
-              key={account.userId}
-              userId={account.userId}
-              name={
-                [query.data.firstName, query.data.lastName].filter(Boolean).join(' ') ||
-                account.email
-              }
-              avatarUrl={query.data.avatarUrl}
-            />
-          </div>
-        )}
-        {account && query.data !== undefined && (
-          <OwnProfileForm
-            key={account.userId}
-            profile={query.data}
-            userId={account.userId}
-            onboarding={onboarding}
-            onSaved={() => void navigate(onboarding ? '/' : '/profile', { replace: true })}
-          />
-        )}
-      </div>
+      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">{form}</div>
     </section>
   )
 }

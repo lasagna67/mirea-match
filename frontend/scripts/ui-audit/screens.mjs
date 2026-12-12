@@ -28,9 +28,9 @@ export const screens = [
     '/onboarding',
     'ONBOARDING',
     {
-      ready: (p, mode) =>
+      ready: (p) =>
         p.getByRole('button', {
-          name: mode === 'mock' ? 'Завершить заполнение' : 'Сохранить анкету',
+          name: /^(Завершить заполнение|Сохранить анкету)$/,
         }),
     },
   ],
@@ -406,3 +406,73 @@ export async function seedMock(page, role) {
     { role, event, report },
   )
 }
+
+const catalogStates = [
+  ['empty', 'Справочник: пустой выбор', async () => {}],
+  [
+    'multiple',
+    'Справочник: несколько значений',
+    async (_page, group) => {
+      for (let count = 0; count < 2; count++) {
+        await group.locator('[data-catalog-results] button').first().click()
+      }
+      await group.locator('[data-catalog-selected] button').nth(1).waitFor()
+    },
+  ],
+  [
+    'search',
+    'Справочник: поиск',
+    async (page, group) => {
+      const title = await group.locator('[data-catalog-results] button').first().innerText()
+      await group.getByRole('textbox').fill(title)
+      await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).searchParams.get('q') === title &&
+            new URL(response.url()).pathname === '/api/v1/goals' &&
+            response.ok(),
+        ),
+        group.getByRole('button', { name: 'Найти', exact: true }).click(),
+      ])
+      await group
+        .locator('[data-catalog-results]')
+        .getByRole('button', { name: title, exact: true })
+        .waitFor()
+    },
+  ],
+  [
+    'create',
+    'Справочник: подготовка создания',
+    async (_page, group) => {
+      await group.getByRole('textbox').fill('Найти команду для учебного проекта')
+    },
+  ],
+  [
+    'limit',
+    'Справочник: достигнутый лимит',
+    async (_page, group) => {
+      for (let count = 0; count < 3; count++) {
+        const first = group.locator('[data-catalog-results] button').first()
+        if (!(await first.count())) await group.getByRole('button', { name: 'Ещё' }).click()
+        await first.click()
+      }
+      await group.getByText('Достигнут лимит выбора').waitFor()
+    },
+  ],
+]
+
+export const authCatalogScreens = catalogStates.map(([id, name, setState]) => ({
+  directory: `catalog-${id}`,
+  slug: `catalog-${id}`,
+  name,
+  route: '/onboarding',
+  role: 'ONBOARDING',
+  unavailable: { mock: 'Снимок состояния серверного CatalogPicker.' },
+  ready: (page) => page.locator('[data-catalog="goals"]').getByRole('textbox'),
+  async action(page) {
+    const group = page.locator('[data-catalog="goals"]')
+    await group.locator('[data-catalog-results] button').first().waitFor()
+    await setState(page, group)
+    await focus(page, group.getByRole('textbox'))
+  },
+}))

@@ -1,12 +1,21 @@
 import type { OwnProfile, ProfilePatch, ProfileReplace } from '@/entities/profile'
 
+export const profileBioLimit = 1000
+
 export const textFields = [
   { name: 'firstName', label: 'Имя', max: 80, required: true },
   { name: 'lastName', label: 'Фамилия', max: 80, required: true },
   { name: 'institute', label: 'Институт', max: 120, required: true },
   { name: 'academicGroup', label: 'Учебная группа', max: 32, required: true },
-  { name: 'bio', label: 'О себе', max: 1000, required: false },
+  { name: 'bio', label: 'О себе', max: profileBioLimit, required: false },
 ] as const
+
+const courseField = { name: 'course', label: 'Курс' } as const
+const requiredFields = [...textFields.filter(({ required }) => required), courseField]
+
+export function getRequiredProfileFields(errors: ProfileFormErrors) {
+  return requiredFields.map(({ name, label }) => ({ id: name, label, completed: !errors[name] }))
+}
 
 type TextField = (typeof textFields)[number]['name']
 type FormValues = Record<TextField | 'course', string> & Pick<ProfileReplace, 'tagIds' | 'goalIds'>

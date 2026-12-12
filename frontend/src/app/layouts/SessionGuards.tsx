@@ -5,6 +5,9 @@ import { bootstrapSession, useSessionStore } from '@/entities/session'
 import { Button } from '@/shared/ui/button'
 import { PageLoader } from '@/shared/ui/page-loader'
 
+import { OnboardingLayout } from '@/shared/ui/onboarding-layout'
+
+import { SessionAccountMenu } from './SessionAccountMenu'
 import { SessionLogout } from './SessionLogout'
 
 import type { components } from '@/shared/api'
@@ -63,6 +66,17 @@ export function SessionProfileGuard({ onboarding = false }: { onboarding?: boole
     return <Navigate to="/onboarding" replace />
   }
   return <Outlet />
+}
+
+export function SessionOnboardingLayout() {
+  const account = useSessionStore((state) => state.account)
+  if (!account) return null
+
+  return (
+    <OnboardingLayout accountAction={<SessionAccountMenu email={account.email} />}>
+      <Outlet key={account.userId} />
+    </OnboardingLayout>
+  )
 }
 
 export function EventProfileGuard() {

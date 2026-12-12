@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -46,7 +46,10 @@ it('hides private pages during bootstrap and redirects anonymous users to the re
   server.use(...testAuthHandlers())
   const { router } = open('/profile')
   expect(screen.queryByRole('heading', { name: 'Профиль' })).not.toBeInTheDocument()
-  expect(await screen.findByLabelText('Email')).toHaveAttribute('autocomplete', 'email')
+  expect(await screen.findByLabelText('Университетская почта')).toHaveAttribute(
+    'autocomplete',
+    'email',
+  )
   expect(screen.getByLabelText('Пароль')).toHaveAttribute('autocomplete', 'current-password')
   expect(router.state.location.pathname).toBe('/login')
   expect(screen.queryByLabelText('Демоаккаунт')).not.toBeInTheDocument()
@@ -55,7 +58,7 @@ it('hides private pages during bootstrap and redirects anonymous users to the re
 it('validates, reveals the password and handles invalid credentials and rate limits', async () => {
   server.use(...testAuthHandlers())
   const { user } = open('/login')
-  const email = await screen.findByLabelText('Email')
+  const email = await screen.findByLabelText('Университетская почта')
   const password = screen.getByLabelText('Пароль')
   await user.click(screen.getByRole('button', { name: 'Войти через МИРЭА' }))
   expect(email).toHaveFocus()
@@ -86,7 +89,7 @@ it('shows loading and prevents duplicate submit, then enters the role returned b
   server.use(http.post('/api/v1/auth/login', login), ...testAuthHandlers())
 
   const { user, router } = open('/login')
-  await user.type(await screen.findByLabelText('Email'), testSession.account.email)
+  await user.type(await screen.findByLabelText('Университетская почта'), testSession.account.email)
   await user.type(screen.getByLabelText('Пароль'), 'test-only')
   const submit = screen.getByRole('button', { name: 'Войти через МИРЭА' })
   const form = submit.closest('form')!
@@ -113,7 +116,7 @@ it.each([503, 'network'] as const)(
     const { user } = open('/login')
 
     expect(await screen.findByRole('heading', { name: 'Сервис временно недоступен' })).toBeVisible()
-    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Университетская почта')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Повторить' }))
     expect(await screen.findByRole('heading', { name: 'Поиск' })).toBeVisible()
     expect(refresh).not.toHaveBeenCalled()
@@ -129,9 +132,9 @@ it('takes incomplete profiles to the real onboarding form', async () => {
   )
   server.use(...testOwnProfileHandlers(testSession.account.userId).handlers)
   const { router } = open('/search')
-  expect(await screen.findByRole('heading', { name: 'Заполнение анкеты' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Расскажи о себе' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/onboarding')
-  expect(await screen.findByRole('button', { name: 'Сохранить анкету' })).toBeVisible()
+  expect(await screen.findByRole('button', { name: 'Завершить заполнение' })).toBeVisible()
 })
 
 it('keeps logout accessible from an incomplete account when the Gateway rejects it', async () => {
@@ -144,13 +147,31 @@ it('keeps logout accessible from an incomplete account when the Gateway rejects 
   )
   server.use(...testOwnProfileHandlers(testSession.account.userId).handlers)
   const { router, user } = open('/search')
-  await screen.findByRole('heading', { name: 'Заполнение анкеты' })
+  await screen.findByRole('heading', { name: 'Расскажи о себе' })
   await user.click(screen.getByLabelText('Меню аккаунта'))
   const logout = screen.getByRole('button', { name: 'Выйти из аккаунта' })
   await user.click(logout)
   expect(await screen.findByText('Сервер не подтвердил выход. Повторите попытку.')).toBeVisible()
   expect(logout).toBeEnabled()
   expect(router.state.location.pathname).toBe('/onboarding')
+})
+
+it('shows catalog request errors and retries without losing the onboarding draft', async () => {
+  const account = { ...testSession.account, profileState: 'INCOMPLETE' } as const
+  server.use(
+    ...testAuthHandlers({ ...testSession, account }),
+    http.get('/api/v1/tags', () => profileFailure(503), { once: true }),
+    ...testOwnProfileHandlers(account.userId).handlers,
+  )
+  const { user } = open('/onboarding')
+  const tags = within(await screen.findByRole('group', { name: /^Теги/ }))
+  const field = screen.getByLabelText('Имя', { exact: true })
+  await user.type(field, 'Анна')
+  expect(await tags.findByRole('alert')).toBeVisible()
+  await user.click(tags.getByRole('button', { name: 'Повторить' }))
+  expect(await tags.findByRole('button', { name: testTag.title })).toBeVisible()
+  expect(field).toHaveValue('Анна')
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')
 })
 
 const roleCases: [components['schemas']['Role'], string, string][] = [
@@ -190,7 +211,7 @@ it('reports failed logout, then returns to login after the server confirms the r
   expect(router.state.location.pathname).toBe('/profile')
   server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })))
   await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }))
-  expect(await screen.findByLabelText('Email')).toBeVisible()
+  expect(await screen.findByLabelText('Университетская почта')).toBeVisible()
   expect(router.state.location.pathname).toBe('/login')
 })
 
@@ -208,7 +229,7 @@ it('recovers a login that set cookies while Profile was unavailable', async () =
     }),
   )
   const { user } = open('/login')
-  await user.type(await screen.findByLabelText('Email'), testSession.account.email)
+  await user.type(await screen.findByLabelText('Университетская почта'), testSession.account.email)
   await user.type(screen.getByLabelText('Пароль'), 'test-only')
   await user.click(screen.getByRole('button', { name: 'Войти через МИРЭА' }))
   expect(await screen.findByRole('heading', { name: 'Сервис временно недоступен' })).toBeVisible()
@@ -254,7 +275,7 @@ it('preserves form values after write errors and retries /me without resending t
     ...fixture.handlers,
   )
   const { user, router } = open('/onboarding')
-  const submit = await screen.findByRole('button', { name: 'Сохранить анкету' })
+  const submit = await screen.findByRole('button', { name: 'Завершить заполнение' })
   await user.click(submit)
   expect(screen.getByLabelText('Имя')).toHaveAttribute('aria-invalid', 'true')
   for (const [label, value] of [
@@ -346,12 +367,12 @@ it('preserves partial onboarding after a 401 and uses the rotated CSRF only on m
   const { user, router } = open('/onboarding')
   expect(await screen.findByLabelText('Имя')).toHaveValue('Анна')
   await user.type(screen.getByLabelText('Учебная группа'), 'ИКБО-10-25')
-  await user.click(screen.getByRole('button', { name: 'Сохранить анкету' }))
+  await user.click(screen.getByRole('button', { name: 'Завершить заполнение' }))
   expect(await screen.findByText('Повторите сохранение после обновления сессии.')).toBeVisible()
   expect(patches).toBe(1)
   expect(screen.getByLabelText('Учебная группа')).toHaveValue('ИКБО-10-25')
 
-  await user.click(screen.getByRole('button', { name: 'Сохранить анкету' }))
+  await user.click(screen.getByRole('button', { name: 'Завершить заполнение' }))
   expect(await screen.findByText(/Сервер считает её незаполненной/)).toBeVisible()
   expect(patches).toBe(2)
   expect(router.state.location.pathname).toBe('/onboarding')
@@ -674,7 +695,7 @@ it('clears admin queries on logout before a student can sign in', async () => {
       .length,
   ).toBeGreaterThan(0)
   await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }))
-  await user.type(await screen.findByLabelText('Email'), testSession.account.email)
+  await user.type(await screen.findByLabelText('Университетская почта'), testSession.account.email)
   expect(queryClient.getQueriesData({ queryKey: reportKeys.all })).toEqual([])
   await user.type(screen.getByLabelText('Пароль'), 'test-only')
   await user.click(screen.getByRole('button', { name: 'Войти через МИРЭА' }))

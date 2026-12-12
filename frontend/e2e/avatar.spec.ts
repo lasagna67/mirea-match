@@ -9,7 +9,7 @@ const png = Buffer.from(
 
 test('uploads, reloads, replaces and removes an avatar', async ({ page }, testInfo) => {
   await page.goto('/profile')
-  await page.getByLabel('Email').fill(`avatar-${testInfo.workerIndex}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`avatar-${testInfo.workerIndex}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await page.getByRole('link', { name: 'Профиль', exact: true }).click()

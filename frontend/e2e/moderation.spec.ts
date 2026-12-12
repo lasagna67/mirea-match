@@ -7,7 +7,7 @@ test.use({ baseURL: 'http://localhost:4174' })
 
 async function login(page: Page, role: 'student' | 'teacher' | 'admin', cohort: string) {
   await page.goto('/login')
-  await page.getByLabel('Email').fill(`events-${role}-${cohort}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`events-${role}-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await expect(page.getByLabel('Меню аккаунта')).toBeVisible()

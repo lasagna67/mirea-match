@@ -37,3 +37,5 @@ dist-ssr
 /artifacts/mirea-match-ui-audit.zip
 /artifacts/ui-audit-responsive-*/
 /artifacts/mirea-match-ui-audit-responsive*.zip
+/artifacts/ui-audit-auth-*/
+/artifacts/mirea-match-ui-audit-auth-*.zip
