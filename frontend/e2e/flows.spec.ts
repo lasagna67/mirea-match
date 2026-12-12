@@ -136,3 +136,18 @@ test('opens an existing chat and sends a message', async ({ page }) => {
   await page.getByRole('button', { name: 'Отправить сообщение' }).click()
   await expect(page.getByRole('main').getByText(message, { exact: true })).toBeVisible()
 })
+
+test('returns a mock error for an API route without a handler', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByLabel('Демоаккаунт')).toBeVisible()
+
+  const result = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/missing-mock-handler')
+    return { status: response.status, body: await response.json() }
+  })
+
+  expect(result).toMatchObject({
+    status: 501,
+    body: { error: { code: 'MOCK_HANDLER_MISSING' } },
+  })
+})

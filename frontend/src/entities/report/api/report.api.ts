@@ -1,23 +1,16 @@
 import { apiClient } from '@/shared/api'
-import { env } from '@/shared/config/env'
 
-import type {
-  AdminReport,
-  AdminReportPage,
-  CreateReport,
-  ReportReceipt,
-  ReportStatus,
-  UpdateReportStatus,
-} from '../model/types'
-
-function getDemoHeaders(role: string) {
-  return env.enableMocks ? { 'X-Demo-Role': role } : undefined
-}
+import type { operations } from '@/shared/api'
 
 export const reportApi = {
-  async create(role: string, input: CreateReport): Promise<ReportReceipt> {
-    const { data } = await apiClient.post<ReportReceipt>('/reports', input, {
-      headers: getDemoHeaders(role),
+  async create(
+    role: string,
+    input: operations['createUserReport']['requestBody']['content']['application/json'],
+  ) {
+    const { data } = await apiClient.post<
+      operations['createUserReport']['responses'][201]['content']['application/json']
+    >('/reports', input, {
+      headers: { 'X-Demo-Role': role },
     })
 
     return data
@@ -25,42 +18,45 @@ export const reportApi = {
 
   async getList(
     role: string,
-    status?: ReportStatus,
+    status?: NonNullable<operations['listAdminReports']['parameters']['query']>['status'],
     signal?: AbortSignal,
-  ): Promise<AdminReportPage> {
-    const { data } = await apiClient.get<AdminReportPage>('/admin/reports', {
+  ) {
+    const { data } = await apiClient.get<
+      operations['listAdminReports']['responses'][200]['content']['application/json']
+    >('/admin/reports', {
       params: status ? { status } : {},
       signal,
-      headers: getDemoHeaders(role),
+      headers: { 'X-Demo-Role': role },
     })
 
     return data
   },
 
-  async getById(role: string, reportId: string, signal?: AbortSignal): Promise<AdminReport> {
-    const { data } = await apiClient.get<AdminReport>(
-      `/admin/reports/${encodeURIComponent(reportId)}`,
-      {
-        signal,
-        headers: getDemoHeaders(role),
-      },
-    )
+  async getById(
+    role: string,
+    reportId: operations['getAdminReport']['parameters']['path']['reportId'],
+    signal?: AbortSignal,
+  ) {
+    const { data } = await apiClient.get<
+      operations['getAdminReport']['responses'][200]['content']['application/json']
+    >(`/admin/reports/${encodeURIComponent(reportId)}`, {
+      signal,
+      headers: { 'X-Demo-Role': role },
+    })
 
     return data
   },
 
   async updateStatus(
     role: string,
-    reportId: string,
-    input: UpdateReportStatus,
-  ): Promise<AdminReport> {
-    const { data } = await apiClient.patch<AdminReport>(
-      `/admin/reports/${encodeURIComponent(reportId)}`,
-      input,
-      {
-        headers: getDemoHeaders(role),
-      },
-    )
+    reportId: operations['updateAdminReportStatus']['parameters']['path']['reportId'],
+    input: operations['updateAdminReportStatus']['requestBody']['content']['application/json'],
+  ) {
+    const { data } = await apiClient.patch<
+      operations['updateAdminReportStatus']['responses'][200]['content']['application/json']
+    >(`/admin/reports/${encodeURIComponent(reportId)}`, input, {
+      headers: { 'X-Demo-Role': role },
+    })
 
     return data
   },

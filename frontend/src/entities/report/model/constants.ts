@@ -1,8 +1,11 @@
 import type { ReportStatus } from './types'
 
+export const reportDescriptionLimit = 1000
+
 export const reportReasons = [
   { code: 'spam', label: 'Спам' },
-  { code: 'harassment', label: 'Оскорбления' },
+  { code: 'insult', label: 'Оскорбления' },
+  { code: 'fake_profile', label: 'Поддельный профиль' },
   {
     code: 'inappropriate_content',
     label: 'Неприемлемый контент',

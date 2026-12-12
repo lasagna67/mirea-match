@@ -6,7 +6,7 @@ import { CheckCircle2, Flag, X } from 'lucide-react'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { reportApi, reportKeys, reportReasons } from '@/entities/report'
+import { reportApi, reportKeys, reportReasons, reportDescriptionLimit } from '@/entities/report'
 
 import type { CreateReport } from '@/entities/report'
 
@@ -43,6 +43,8 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
     },
   })
 
+  const descriptionLength = Array.from(description).length
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -50,7 +52,7 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
       !role ||
       !targetUserId ||
       !reasonCode ||
-      description.length > 2000 ||
+      descriptionLength > reportDescriptionLimit ||
       report.isPending ||
       locked.current ||
       report.isSuccess
@@ -170,14 +172,15 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
                 id="report-description"
                 value={description}
                 rows={4}
-                maxLength={2000}
                 disabled={report.isPending}
                 placeholder="Расскажи, что произошло..."
                 onChange={(event) => setDescription(event.target.value)}
                 className="w-full resize-y rounded-xl border border-input-border bg-background p-3 text-sm outline-none focus:border-primary"
               />
 
-              <p className="text-right text-xs text-muted">{description.length}/2000</p>
+              <p className="text-right text-xs text-muted">
+                {descriptionLength}/{reportDescriptionLimit}
+              </p>
             </div>
 
             {report.isError && (
@@ -189,7 +192,7 @@ export function ReportUserButton({ targetUserId }: ReportUserButtonProps) {
             <Button
               type="submit"
               className="w-full"
-              disabled={!reasonCode}
+              disabled={!reasonCode || descriptionLength > reportDescriptionLimit}
               loading={report.isPending}
             >
               Отправить жалобу

@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
+import { env } from '@/shared/config/env'
+
 import type { Role } from './types'
 
 type DemoSessionState = {
@@ -15,11 +17,16 @@ export const useDemoSessionStore = create<DemoSessionState>()(
     (set) => ({
       role: null,
 
-      login: (role) => set({ role }),
+      login: (role) => {
+        if (env.enableMocks) {
+          set({ role })
+        }
+      },
       logout: () => set({ role: null }),
     }),
     {
       name: 'matcher-demo-session',
+      skipHydration: !env.enableMocks,
       storage: createJSONStorage(() => sessionStorage),
       partialize: (state) => ({
         role: state.role,

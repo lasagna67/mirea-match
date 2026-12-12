@@ -11,8 +11,7 @@ export default defineConfig((context) =>
         environment: 'jsdom',
         environmentOptions: { jsdom: { url: 'http://localhost/' } },
         env: {
-          VITE_ENABLE_MOCKS: 'true',
-          VITE_API_URL: '/api/v1',
+          VITE_API_MODE: 'mock',
         },
         include: ['src/**/*.test.{ts,tsx}'],
         setupFiles: ['./src/app/testing/setup.ts'],

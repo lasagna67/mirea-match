@@ -27,9 +27,8 @@ export default defineConfig({
     url: baseURL,
     env: {
       NODE_ENV: 'development',
-      VITE_ENABLE_MOCKS: 'true',
+      VITE_API_MODE: 'mock',
       VITE_ENABLE_QUERY_DEVTOOLS: 'false',
-      VITE_API_URL: '/api/v1',
     },
   },
 })

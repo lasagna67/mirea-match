@@ -1,10 +1,14 @@
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { expect, it, vi } from 'vitest'
 
 import { server } from '@/app/testing/server'
 import { eventApi } from '@/entities/event'
 import { matchApi } from '@/entities/match'
 import { profileApi } from '@/entities/profile'
+
+import { env } from '@/shared/config/env'
+
+import * as routing from './routing'
 
 import { apiClient } from './client'
 import { setCsrfToken } from './csrf'
@@ -61,4 +65,94 @@ it('returns a 422 when an incomplete profile is sent to the API', async () => {
       github: '',
     }),
   ).rejects.toMatchObject({ status: 422, code: 'VALIDATION_FAILED' })
+})
+
+it('uses the same-origin API base and sends requests with cookie credentials', async () => {
+  expect(apiClient.defaults.baseURL).toBe('/api/v1')
+
+  await apiClient.get('/events', {
+    async adapter(config) {
+      expect(config.withCredentials).toBe(true)
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+    },
+  })
+})
+
+it('serializes OpenAPI array filters as repeated query parameters', async () => {
+  const tagId = ['cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92', 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93']
+  const capture = vi.fn()
+  server.use(
+    http.get('/api/v1/events', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      capture(params.getAll('tagId'), params.has('tagId[]'))
+    }),
+  )
+
+  await eventApi.getList({ tagId })
+
+  expect(capture).toHaveBeenCalledExactlyOnceWith(tagId, false)
+})
+
+it('excludes auth mutations from the CSRF header', async () => {
+  setCsrfToken('test-token')
+  const capture = vi.fn()
+  server.use(
+    http.post('/api/v1/auth/:action', ({ request }) => {
+      capture(request.headers.get('X-CSRF-Token'))
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+
+  await Promise.all(
+    ['login', 'logout', 'refresh'].map((action) => apiClient.post(`/auth/${action}`)),
+  )
+
+  expect(capture.mock.calls).toEqual([[null], [null], [null]])
+})
+
+it('preserves Axios cancellation for AbortSignal consumers', async () => {
+  const controller = new AbortController()
+  controller.abort()
+
+  await expect(eventApi.getList({}, controller.signal)).rejects.toMatchObject({
+    code: 'ERR_CANCELED',
+  })
+})
+
+it.each(['real', 'hybrid'] as const)(
+  'strips demo identity on a real request in %s mode',
+  async (mode) => {
+    const useMock = routing.usesMockApi
+    vi.spyOn(routing, 'usesMockApi').mockImplementation((url, method) =>
+      useMock(url, method, mode, [{ method: 'POST', path: /^\/api\/v1\/events$/ }]),
+    )
+    expect(env.apiMode).toBe('mock')
+
+    const capture = vi.fn()
+    server.use(
+      http.post('/api/v1/events', ({ request }) => {
+        capture(request.headers.get('X-Demo-Role'))
+        return HttpResponse.json({})
+      }),
+    )
+
+    await apiClient.post('/events', {}, { headers: { 'x-demo-role': 'admin' } })
+
+    expect(capture).toHaveBeenCalledExactlyOnceWith(null)
+  },
+)
+
+it('accepts a partial event update and preserves omitted fields', async () => {
+  const event = await eventApi.create(
+    { title: 'Встреча', description: 'Описание', date: '2099-01-01' },
+    'admin',
+  )
+
+  await expect(
+    eventApi.update(event.eventId, { title: 'Новое название' }, 'admin'),
+  ).resolves.toMatchObject({
+    title: 'Новое название',
+    description: event.description,
+    date: event.date,
+  })
 })

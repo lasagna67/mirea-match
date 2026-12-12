@@ -1,6 +1,11 @@
 import { delay, http, HttpResponse } from 'msw'
 
-import { reportReasons, reportStatusLabels, reportTransitions } from '@/entities/report'
+import {
+  reportDescriptionLimit,
+  reportReasons,
+  reportStatusLabels,
+  reportTransitions,
+} from '@/entities/report'
 
 import type { AdminReport, AdminReportPage, ReportReceipt, ReportStatus } from '@/entities/report'
 
@@ -91,7 +96,8 @@ export const reportHandlers = [
 
     if (
       body.description !== undefined &&
-      (typeof body.description !== 'string' || body.description.length > 2000)
+      (typeof body.description !== 'string' ||
+        Array.from(body.description).length > reportDescriptionLimit)
     ) {
       return validationError()
     }

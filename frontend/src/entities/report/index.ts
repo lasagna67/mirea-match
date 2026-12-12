@@ -4,6 +4,7 @@ export { reportKeys, reportQueries } from './api/report.queries'
 
 export {
   reportReasons,
+  reportDescriptionLimit,
   reportStatusLabels,
   reportTransitions,
   getReportReasonLabel,

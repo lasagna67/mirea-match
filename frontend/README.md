@@ -1,76 +1,68 @@
-# React + TypeScript + Vite
+# MIREA Match Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Для локальной разработки используйте Node.js 24.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local
+VITE_API_MODE=mock npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## HTTP-контракт
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Канонический контракт Gateway хранится в [backend/api/openapi.yaml](../backend/api/openapi.yaml).
+После изменения контракта запустите `npm run api:generate` из `frontend/` и включите
+`src/shared/api/generated/schema.d.ts` в тот же PR. Команда `npm run api:check` сравнивает
+локальный файл со свежей генерацией во временной директории. Generated-файл обновляется через генератор.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Вызовы сущностей находятся в `src/entities/<entity>/api`. Они используют единый
+Axios-клиент из `@/shared/api`. Клиент отправляет cookie, сериализует массивы
+как `tagId=a&tagId=b`, добавляет сохранённый CSRF-токен к изменяющим запросам API
+(кроме login, refresh и logout) и нормализует ошибки. Запросы чтения принимают
+`AbortSignal` от TanStack Query. Реальная авторизация и обновление сессии
+запланированы на следующий этап.
+
+## Режимы API
+
+Выберите `VITE_API_MODE` в `.env.local` и перезапустите Vite.
+
+| Режим    | Обработка запросов                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mock`   | MSW обслуживает API. Доступен выбор демонстрационной роли.                                                                                        |
+| `hybrid` | MSW пропускает к Gateway только пары метода и полного пути из `src/shared/api/routing.ts`. Остальные запросы обслуживаются MSW. Список пока пуст. |
+| `real`   | HTTP-клиент обращается к Gateway через `/api/v1`. Это режим по умолчанию и единственный режим в production.                                       |
+
+Mock и Hybrid предназначены для разработки и тестов. При ошибке реального
+запроса Hybrid возвращает ошибку, а неизвестный запрос к API за пределами списка
+останавливает MSW. Клиент удаляет `X-Demo-Role` с запросов к Gateway.
+Для Hybrid разрешайте только маршруты, которые не зависят от аккаунта, сессии
+или идентификаторов из фикстур. Все бизнес-маршруты Gateway на этом этапе
+требуют отдельного подключения сессии. Профиль и поиск используют отдельные
+демонстрационные проекции. Для них, а также для текущих вызовов мэтчей,
+доступ к сетевому маршруту из демосценария заблокирован.
+
+Локальный Vite проксирует `/api` в `API_PROXY_TARGET` (по умолчанию
+`http://127.0.0.1:8080`). Поднимите Gateway по [инструкции backend](../backend/README.md),
+затем запустите Vite. В production `/api/v1` обслуживается через тот же origin,
+что и фронтенд.
+
+```bash
+API_PROXY_TARGET=http://127.0.0.1:8080 VITE_API_MODE=real npm run dev
+VITE_API_MODE=hybrid npm run dev
 ```
+
+## Добавление API-вызова
+
+1. Найдите метод и путь в каноническом OpenAPI. При обновлении контракта
+   перегенерируйте типы и запустите `npm run api:check`.
+2. Добавьте вызов в API сущности. Используйте `paths` или `operations`
+   для параметров, тела и ответа, `components` для DTO и явный mapper,
+   если экрану нужна другая модель данных.
+3. Для демосценария добавьте MSW handler и тест в существующую структуру.
+   Перед переключением вызова проверьте маршрут Gateway, его требования к сессии,
+   CSRF, UUID и форму ошибок. Добавляйте пару метода и пути в Hybrid только
+   после выполнения условий режима.
 
 ## Тестирование
 
@@ -109,7 +101,7 @@ proxy отключён, а production PWA Service Worker не регистрир
 результаты. HTML-отчёт находится в `playwright-report/`, трассировки
 сохраняются в `test-results/` при сбоях.
 
-В Frontend CI основной job запускает установку, аудит, TypeScript, ESLint,
+В Frontend CI основной job запускает установку, генерацию и проверку типов API, аудит, TypeScript, ESLint,
 Prettier, Vitest с покрытием и production build. Отдельный job устанавливает
 Chromium с системными зависимостями и запускает Playwright. Оба job
 публикуют отчёты как artifacts и при падении тестов. Порог покрытия пока не установлен.

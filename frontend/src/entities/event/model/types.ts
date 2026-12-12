@@ -1,4 +1,4 @@
-import type { components, paths } from '@/shared/api/generated/schema'
+import type { components, paths } from '@/shared/api'
 
 export type EventCard = components['schemas']['EventCard']
 
