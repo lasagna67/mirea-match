@@ -1,6 +1,6 @@
 import type { Role } from '@/entities/session'
 
-import type { components } from '@/shared/api/generated/schema'
+import type { components } from '@/shared/api'
 
 export type ProfilePrivacy = components['schemas']['ProfilePrivacy']
 

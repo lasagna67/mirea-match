@@ -1,21 +1,14 @@
 import { apiClient } from '@/shared/api'
-import { env } from '@/shared/config/env'
 
-import type {
-  NotificationSetting,
-  NotificationSettings,
-  SetNotificationEnabled,
-} from '../model/types'
-
-function getDemoHeaders(role: string) {
-  return env.enableMocks ? { 'X-Demo-Role': role } : undefined
-}
+import type { operations } from '@/shared/api'
 
 export const notificationApi = {
-  async getSettings(role: string, signal?: AbortSignal): Promise<NotificationSettings> {
-    const { data } = await apiClient.get<NotificationSettings>('/me/notification-settings', {
+  async getSettings(role: string, signal?: AbortSignal) {
+    const { data } = await apiClient.get<
+      operations['listNotificationSettings']['responses'][200]['content']['application/json']
+    >('/me/notification-settings', {
       signal,
-      headers: getDemoHeaders(role),
+      headers: { 'X-Demo-Role': role },
     })
 
     return data
@@ -23,16 +16,14 @@ export const notificationApi = {
 
   async setEnabled(
     role: string,
-    categoryCode: string,
-    input: SetNotificationEnabled,
-  ): Promise<NotificationSetting> {
-    const { data } = await apiClient.put<NotificationSetting>(
-      `/me/notification-settings/${encodeURIComponent(categoryCode)}`,
-      input,
-      {
-        headers: getDemoHeaders(role),
-      },
-    )
+    categoryCode: operations['setNotificationEnabled']['parameters']['path']['categoryCode'],
+    input: operations['setNotificationEnabled']['requestBody']['content']['application/json'],
+  ) {
+    const { data } = await apiClient.put<
+      operations['setNotificationEnabled']['responses'][200]['content']['application/json']
+    >(`/me/notification-settings/${encodeURIComponent(categoryCode)}`, input, {
+      headers: { 'X-Demo-Role': role },
+    })
 
     return data
   },

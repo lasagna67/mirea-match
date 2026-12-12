@@ -1,44 +1,17 @@
-export type SwipeDecision = 'LIKE' | 'DISLIKE'
+import type { components } from '@/shared/api'
 
-export type SwipeRequest = {
-  decision: SwipeDecision
-}
+export type SwipeDecision = components['schemas']['SwipeDecision']
 
-export type MatchParticipant = {
-  userId: string
-  displayName: string
-  avatarUrl: string | null
-}
+export type SwipeRequest = components['schemas']['SwipeRequest']
 
-export type Match = {
-  matchId: string
-  participant: MatchParticipant
+export type MatchParticipant = components['schemas']['PublicUserPreview']
 
-  status: 'CONFIRMED' | 'CANCELED'
+export type Match = components['schemas']['Match']
 
-  chatStatus: 'READY' | 'PENDING'
-  chatId: string | null
+export type SwipeResult = components['schemas']['SwipeResult']
 
-  matchedAt: string
-}
+export type IncomingLike = components['schemas']['IncomingLike']
 
-export type SwipeResult = {
-  targetUserId: string
-  decision: SwipeDecision
-  match: Match | null
-}
+export type IncomingLikePage = components['schemas']['IncomingLikePage']
 
-export type IncomingLike = {
-  sender: MatchParticipant
-  createdAt: string
-}
-
-export type IncomingLikePage = {
-  items: IncomingLike[]
-  nextCursor: string | null
-}
-
-export type MatchPage = {
-  items: Match[]
-  nextCursor: string | null
-}
+export type MatchPage = components['schemas']['MatchPage']

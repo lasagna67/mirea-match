@@ -1,48 +1,56 @@
-import { apiClient } from '@/shared/api'
-import { env } from '@/shared/config/env'
+import { apiClient, requireDemoApi } from '@/shared/api'
 
-import type { IncomingLikePage, Match, MatchPage, SwipeRequest, SwipeResult } from '../model/types'
-
-function assertMockMode() {
-  if (!env.enableMocks) {
-    throw new Error('Match API ещё не подключён')
-  }
-}
+import type { operations } from '@/shared/api'
 
 export const matchApi = {
-  async swipe(targetUserId: string, body: SwipeRequest): Promise<SwipeResult> {
-    assertMockMode()
+  async swipe(
+    targetUserId: operations['applySwipe']['parameters']['path']['targetUserId'],
+    body: operations['applySwipe']['requestBody']['content']['application/json'],
+  ) {
+    const path = `/me/swipes/${encodeURIComponent(targetUserId)}`
+    requireDemoApi('PUT', path)
 
-    const { data } = await apiClient.put<SwipeResult>(
-      `/me/swipes/${encodeURIComponent(targetUserId)}`,
-      body,
-    )
+    const { data } = await apiClient.put<
+      operations['applySwipe']['responses'][200]['content']['application/json']
+    >(path, body)
 
     return data
   },
 
-  async getById(matchId: string, signal?: AbortSignal): Promise<Match> {
-    assertMockMode()
+  async getById(
+    matchId: operations['getMatch']['parameters']['path']['matchId'],
+    signal?: AbortSignal,
+  ) {
+    const path = `/matches/${encodeURIComponent(matchId)}`
+    requireDemoApi('GET', path)
 
-    const { data } = await apiClient.get<Match>(`/matches/${encodeURIComponent(matchId)}`, {
+    const { data } = await apiClient.get<
+      operations['getMatch']['responses'][200]['content']['application/json']
+    >(path, {
       signal,
     })
 
     return data
   },
 
-  async getIncoming(signal?: AbortSignal): Promise<IncomingLikePage> {
-    assertMockMode()
+  async getIncoming(signal?: AbortSignal) {
+    const path = '/me/incoming-likes'
+    requireDemoApi('GET', path)
 
-    const { data } = await apiClient.get<IncomingLikePage>('/me/incoming-likes', { signal })
+    const { data } = await apiClient.get<
+      operations['listIncomingLikes']['responses'][200]['content']['application/json']
+    >(path, { signal })
 
     return data
   },
 
-  async getList(signal?: AbortSignal): Promise<MatchPage> {
-    assertMockMode()
+  async getList(signal?: AbortSignal) {
+    const path = '/matches'
+    requireDemoApi('GET', path)
 
-    const { data } = await apiClient.get<MatchPage>('/matches', { signal })
+    const { data } = await apiClient.get<
+      operations['listConfirmedMatches']['responses'][200]['content']['application/json']
+    >(path, { signal })
 
     return data
   },

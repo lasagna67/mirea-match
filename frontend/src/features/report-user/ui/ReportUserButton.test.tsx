@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest'
 
 import { renderWithProviders } from '@/app/testing/render-with-providers'
 import { server } from '@/app/testing/server'
+import { reportApi } from '@/entities/report'
 import { useDemoSessionStore } from '@/entities/session'
 
 import { ReportUserButton } from './ReportUserButton'
@@ -31,5 +32,25 @@ it('requires a reason and reports a candidate with a trimmed description', async
     targetUserId: 'demo-anna',
     reasonCode: 'spam',
     description: 'Повторяющаяся реклама',
+  })
+})
+
+it('matches the server limit and accepts the current moderation reason codes', async () => {
+  const base = { targetUserId: 'demo-anna', reasonCode: 'fake_profile' }
+
+  await expect(
+    reportApi.create('student', { ...base, description: '🙂'.repeat(1001) }),
+  ).rejects.toMatchObject({
+    status: 422,
+  })
+  await expect(
+    reportApi.create('student', { ...base, reasonCode: 'harassment' }),
+  ).rejects.toMatchObject({
+    status: 422,
+  })
+  await expect(
+    reportApi.create('student', { ...base, description: '🙂'.repeat(1000) }),
+  ).resolves.toMatchObject({
+    status: 'OPEN',
   })
 })

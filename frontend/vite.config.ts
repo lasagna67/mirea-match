@@ -5,10 +5,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
+    define: command === 'build' ? { 'import.meta.env.VITE_API_MODE': JSON.stringify('real') } : {},
+
     plugins: [
       react(),
       tailwindcss(),

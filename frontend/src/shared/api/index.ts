@@ -4,3 +4,7 @@ export { queryClient } from './query-client'
 export { ApiRequestError, normalizeApiError } from './errors'
 
 export { getCsrfToken, setCsrfToken, clearCsrfToken } from './csrf'
+
+export { isApiRequest, requireDemoApi, usesMockApi } from './routing'
+
+export type { components, operations, paths } from './generated/schema'

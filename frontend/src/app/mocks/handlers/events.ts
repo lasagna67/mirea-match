@@ -88,12 +88,12 @@ function forbidden() {
   )
 }
 
-function validateEventInput(input: unknown): EventCreate | null {
-  if (!input || typeof input !== 'object') {
+function validateEventInput(input: unknown, current?: EventDetail): EventCreate | null {
+  if (!input || typeof input !== 'object' || Object.keys(input).length === 0) {
     return null
   }
 
-  const data = input as Record<string, unknown>
+  const data = { ...current, ...input }
 
   if (
     typeof data.title !== 'string' ||
@@ -308,7 +308,7 @@ export const eventHandlers = [
       return forbidden()
     }
 
-    const input = validateEventInput(await request.json().catch(() => null))
+    const input = validateEventInput(await request.json().catch(() => null), event)
 
     if (!input) {
       return validationError()

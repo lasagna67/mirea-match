@@ -1,12 +1,14 @@
 import { apiClient } from '@/shared/api'
 
-import { env } from '@/shared/config/env'
+import type { operations } from '@/shared/api'
 
-import type { EventCreate, EventDetail, EventListParams, EventPage } from '../model/types'
+import type { EventListParams } from '../model/types'
 
 export const eventApi = {
-  async getList(params: EventListParams = {}, signal?: AbortSignal): Promise<EventPage> {
-    const { data } = await apiClient.get<EventPage>('/events', {
+  async getList(params: EventListParams = {}, signal?: AbortSignal) {
+    const { data } = await apiClient.get<
+      operations['listEvents']['responses'][200]['content']['application/json']
+    >('/events', {
       params,
       signal,
     })
@@ -14,38 +16,50 @@ export const eventApi = {
     return data
   },
 
-  async getById(eventId: string, signal?: AbortSignal): Promise<EventDetail> {
-    const { data } = await apiClient.get<EventDetail>(`/events/${encodeURIComponent(eventId)}`, {
+  async getById(
+    eventId: operations['getEvent']['parameters']['path']['eventId'],
+    signal?: AbortSignal,
+  ) {
+    const { data } = await apiClient.get<
+      operations['getEvent']['responses'][200]['content']['application/json']
+    >(`/events/${encodeURIComponent(eventId)}`, {
       signal,
     })
 
     return data
   },
 
-  async join(eventId: string): Promise<void> {
-    await apiClient.put(`/events/${encodeURIComponent(eventId)}/members/me`)
+  async join(eventId: operations['joinEvent']['parameters']['path']['eventId']): Promise<void> {
+    await apiClient.put<void>(`/events/${encodeURIComponent(eventId)}/members/me`)
   },
 
-  async leave(eventId: string): Promise<void> {
-    await apiClient.delete(`/events/${encodeURIComponent(eventId)}/members/me`)
+  async leave(eventId: operations['leaveEvent']['parameters']['path']['eventId']): Promise<void> {
+    await apiClient.delete<void>(`/events/${encodeURIComponent(eventId)}/members/me`)
   },
 
-  async create(input: EventCreate, role: string): Promise<EventDetail> {
-    const { data } = await apiClient.post<EventDetail>('/events', input, {
-      headers: env.enableMocks ? { 'X-Demo-Role': role } : undefined,
+  async create(
+    input: operations['createEvent']['requestBody']['content']['application/json'],
+    role: string,
+  ) {
+    const { data } = await apiClient.post<
+      operations['createEvent']['responses'][201]['content']['application/json']
+    >('/events', input, {
+      headers: { 'X-Demo-Role': role },
     })
 
     return data
   },
 
-  async update(eventId: string, input: EventCreate, role: string): Promise<EventDetail> {
-    const { data } = await apiClient.patch<EventDetail>(
-      `/events/${encodeURIComponent(eventId)}`,
-      input,
-      {
-        headers: env.enableMocks ? { 'X-Demo-Role': role } : undefined,
-      },
-    )
+  async update(
+    eventId: operations['updateEvent']['parameters']['path']['eventId'],
+    input: operations['updateEvent']['requestBody']['content']['application/json'],
+    role: string,
+  ) {
+    const { data } = await apiClient.patch<
+      operations['updateEvent']['responses'][200]['content']['application/json']
+    >(`/events/${encodeURIComponent(eventId)}`, input, {
+      headers: { 'X-Demo-Role': role },
+    })
 
     return data
   },

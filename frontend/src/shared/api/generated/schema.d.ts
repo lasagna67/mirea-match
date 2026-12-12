@@ -152,6 +152,26 @@ export interface paths {
         patch: operations["updateProfilePrivacy"];
         trace?: never;
     };
+    "/me/profile/avatar/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Получить ссылку для прямой загрузки аватара
+         * @description Ссылка действительна 15 минут и подписана на точный размер файла. Клиент отправляет файл напрямую в MinIO методом PUT по uploadUrl, передавая исходные байты в теле запроса. После успешного PUT клиент подтверждает загрузку по ключу objectKey.
+         */
+        post: operations["createProfileAvatarUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/profile/avatar": {
         parameters: {
             query?: never;
@@ -161,8 +181,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Загрузить фотографию анкеты
-         * @description Базовый вариант — multipart. В прототипе принимаются JPEG, PNG и WebP размером до 10 МБ. Сервер проверяет содержимое файла. При прямой загрузке в объектное хранилище потребуется отдельный двухшаговый поток.
+         * Подтвердить загрузку аватара
+         * @description Принимает objectKey, выданный для текущего пользователя. Profile проверяет принадлежность ключа, наличие объекта, размер до 10 МиБ и формат по содержимому файла. Допустимы JPEG, PNG и WebP. Формат или размер вне этих ограничений дают 422. После успешного подтверждения клиент может перечитать GET /me/profile, чтобы получить avatarUrl для отображения.
          */
         put: operations["uploadProfileAvatar"];
         post?: never;
@@ -351,7 +371,7 @@ export interface paths {
         };
         /**
          * Получить список личных диалогов
-         * @description Список личных чатов текущего пользователя, включая созданные автоматически или POST /chats; lastMessage может быть null. Поиск по имени требует Profile gRPC.
+         * @description Список личных чатов текущего пользователя, включая диалоги после мэтча и диалоги с участниками мероприятий. lastMessage может быть null. Поиск по имени требует Profile gRPC.
          */
         get: operations["listChats"];
         put?: never;
@@ -445,7 +465,7 @@ export interface paths {
         put?: never;
         /**
          * Создать и сразу опубликовать мероприятие
-         * @description Требуется роль ADMIN. Автор определяется из сессии. Дата события раньше текущей даты по Europe/Moscow даёт 422. Если передан Idempotency-Key, повтор с тем же телом возвращает исходный результат, а повтор с другим телом — 409.
+         * @description Требуется роль ADMIN или TEACHER. Автор определяется из сессии. Дата события раньше текущей даты по Europe/Moscow даёт 422. Если передан Idempotency-Key, повтор с тем же телом возвращает исходный результат, а повтор с другим телом — 409.
          */
         post: operations["createEvent"];
         delete?: never;
@@ -473,7 +493,7 @@ export interface paths {
         head?: never;
         /**
          * Изменить своё мероприятие
-         * @description Только администратор, создавший мероприятие. Для завершившегося мероприятия возвращается 404. Перенос на дату раньше текущей даты по Europe/Moscow даёт 422.
+         * @description Доступно автору мероприятия с ролью ADMIN или TEACHER. Для завершившегося мероприятия возвращается 404. Перенос на дату раньше текущей даты по Europe/Moscow даёт 422.
          */
         patch: operations["updateEvent"];
         trace?: never;
@@ -517,6 +537,26 @@ export interface paths {
          * @description Повтор для активного мероприятия возвращает 204. Для завершившегося мероприятия возвращается 404.
          */
         delete: operations["leaveEvent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/members/{studentId}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Открыть личный чат с участником своего мероприятия
+         * @description Требуется роль ADMIN или TEACHER. Event проверяет, что вызывающий создал мероприятие, а studentId принадлежит студенту с действующей записью участия в этом мероприятии. Чат открывается без мэтча и без отправки сообщения. При повторном запросе Chat возвращает существующий диалог. Для чужого мероприятия или недостаточной роли возвращается 403. Для отсутствующего или завершившегося мероприятия либо студента, который не состоит в нём, возвращается 404. Уже открытый диалог остаётся доступен обоим участникам после удаления мероприятия.
+         */
+        post: operations["createEventMemberChat"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -613,7 +653,7 @@ export interface paths {
         put?: never;
         /**
          * Пожаловаться на пользователя
-         * @description Автор жалобы определяется из сессии. MVP принимает жалобу на пользователя. Причины согласуются с модераторами и проверяются сервером.
+         * @description Автор жалобы определяется из сессии. MVP принимает жалобу на пользователя. Причины согласуются с модераторами и проверяются сервером. Gateway учитывает до пяти прошедших валидацию запросов на пользователя за последние 60 минут. При превышении лимита возвращается 429 с Retry-After.
          */
         post: operations["createUserReport"];
         delete?: never;
@@ -689,12 +729,12 @@ export interface components {
             };
         };
         /** @enum {string} */
-        Role: "STUDENT" | "ADMIN";
+        Role: "STUDENT" | "TEACHER" | "ADMIN";
         Account: {
             userId: components["schemas"]["Id"];
             /** Format: email */
             email: string;
-            /** @description STUDENT для auth_db.users, ADMIN для auth_db.admins. */
+            /** @description Роль аккаунта из auth_db.users.role. Для текущей модели возвращается один элемент. */
             roles: components["schemas"]["Role"][];
             /**
              * @description Вычисляется по Profile через gRPC; для администратора без анкеты INCOMPLETE.
@@ -851,9 +891,17 @@ export interface components {
             items: components["schemas"]["ProfileCard"][];
             nextCursor: components["schemas"]["CursorOrNull"];
         };
-        AvatarUploaded: {
-            /** Format: uri-reference */
-            avatarUrl: string;
+        AvatarUploadURLRequest: {
+            /** @description Точный размер загружаемого файла в байтах. */
+            sizeBytes: number;
+        };
+        AvatarUploadURL: {
+            /** Format: uri */
+            uploadUrl: string;
+            objectKey: string;
+        };
+        AvatarUploadConfirmation: {
+            objectKey: string;
         };
         /** @enum {string} */
         DiscoveryMode: "FRIENDS" | "TEAM" | "EVENTS";
@@ -917,14 +965,16 @@ export interface components {
         /** @description lastMessage равно null у нового чата. Поля прочтения и readOnly зависят от включённых функций. */
         Chat: {
             chatId: components["schemas"]["Id"];
-            /** @description Вычисляется через Match по паре user_one/user_two; поля match_id в chats нет. Предлагается одна стабильная запись мэтча на пару. */
-            matchId: components["schemas"]["Id"];
+            /** @description Идентификатор мэтча. Равен null для диалога, открытого через мероприятие без мэтча. */
+            matchId: components["schemas"]["Id"] | null;
+            /** @description Идентификатор мероприятия, по которому открыли диалог. Может ссылаться на уже удалённое событие. */
+            eventId?: components["schemas"]["Id"];
             participant: components["schemas"]["PublicUserPreview"];
             createdAt: components["schemas"]["Timestamp"];
             lastMessage: components["schemas"]["LastMessagePreview"] | null;
             unreadCount?: number;
             peerLastReadMessageId?: components["schemas"]["Id"] | null;
-            /** @description Вычисляется из состояния мэтча через Match, если включена отмена. */
+            /** @description Для чатов, доступных только по мэтчу, вычисляется из его состояния, если включена отмена. */
             readOnly?: boolean;
         };
         ChatPage: {
@@ -1098,7 +1148,9 @@ export interface components {
         CreateChatRequest: {
             matchId: components["schemas"]["Id"];
         };
-        CreateChatResponse: components["schemas"]["Chat"];
+        CreateChatResponse: components["schemas"]["Chat"] & {
+            matchId?: components["schemas"]["Id"];
+        };
     };
     responses: {
         /** @description Некорректный формат или несовместимые параметры запроса. */
@@ -1755,6 +1807,46 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    createProfileAvatarUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sizeBytes": 123456
+                 *     }
+                 */
+                "application/json": components["schemas"]["AvatarUploadURLRequest"];
+            };
+        };
+        responses: {
+            /** @description Ссылка загрузки и ключ для подтверждения. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "uploadUrl": "https://minio.example.org/matcher-media/avatars/user-example/upload-token?X-Amz-Expires=900",
+                     *       "objectKey": "avatars/user-example/upload-token"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AvatarUploadURL"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableContent"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     uploadProfileAvatar: {
         parameters: {
             query?: never;
@@ -1766,32 +1858,19 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "file": "<binary image data>"
+                 *       "objectKey": "avatars/user-example/upload-token"
                  *     }
                  */
-                "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description Бинарное содержимое JPEG, PNG или WebP, до 10 МБ.
-                     */
-                    file: string;
-                };
+                "application/json": components["schemas"]["AvatarUploadConfirmation"];
             };
         };
         responses: {
-            /** @description Фотография сохранена. */
-            200: {
+            /** @description Аватар сохранён. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    /**
-                     * @example {
-                     *       "avatarUrl": "/media/avatars/example.webp"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["AvatarUploaded"];
-                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
@@ -3168,6 +3247,59 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createEventMemberChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: components["schemas"]["Id"];
+                studentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Существующий личный диалог. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            /** @description Личный диалог создан. */
+            201: {
+                headers: {
+                    /** @description URI созданного диалога. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "chatId": "16d9d59d-b262-4aaa-8256-012f477cf109",
+                     *       "matchId": null,
+                     *       "eventId": "692eb923-518b-4b6a-9c44-71ac6727497e",
+                     *       "participant": {
+                     *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
+                     *         "displayName": "Анна Петрова",
+                     *         "avatarUrl": null
+                     *       },
+                     *       "createdAt": "2027-01-20T10:00:00Z",
+                     *       "lastMessage": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };

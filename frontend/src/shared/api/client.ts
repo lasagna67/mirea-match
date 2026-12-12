@@ -4,6 +4,7 @@ import { env } from '@/shared/config/env'
 
 import { getCsrfToken } from './csrf'
 import { normalizeApiError } from './errors'
+import { isApiRequest, usesMockApi } from './routing'
 
 const authEndpoints = new Set(['/auth/login', '/auth/logout', '/auth/refresh'])
 
@@ -27,10 +28,16 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const method = config.method?.toLowerCase() ?? 'get'
-  const isAuthEndpoint = authEndpoints.has(config.url ?? '')
+  const url = new URL(apiClient.getUri(config), window.location.origin)
+  const isAuthEndpoint = authEndpoints.has(url.pathname.slice(env.apiUrl.length))
+
+  if (!usesMockApi(url, method)) {
+    config.headers.delete('X-Demo-Role')
+  }
+
   const csrfToken = getCsrfToken()
 
-  if (!safeMethods.has(method) && !isAuthEndpoint && csrfToken) {
+  if (isApiRequest(url) && !safeMethods.has(method) && !isAuthEndpoint && csrfToken) {
     config.headers.set('X-CSRF-Token', csrfToken)
   }
 

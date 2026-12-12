@@ -27,7 +27,6 @@ dist-ssr
 .env.*
 !.env.example
 
-/openapi.yaml
 
 /coverage/
 /playwright-report/

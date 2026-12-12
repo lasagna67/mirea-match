@@ -1,5 +1,17 @@
-export const env = {
-  apiUrl: import.meta.env.VITE_API_URL || '/api/v1',
+export type ApiMode = 'mock' | 'hybrid' | 'real'
 
-  enableMocks: import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCKS === 'true',
+export function resolveApiMode(dev: boolean, configuredMode?: string): ApiMode {
+  if (dev && (configuredMode === 'mock' || configuredMode === 'hybrid')) {
+    return configuredMode
+  }
+
+  return 'real'
+}
+
+const apiMode = resolveApiMode(import.meta.env.DEV, import.meta.env.VITE_API_MODE)
+
+export const env = {
+  apiUrl: '/api/v1',
+  apiMode,
+  enableMocks: apiMode !== 'real',
 } as const

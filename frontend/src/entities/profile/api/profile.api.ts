@@ -1,24 +1,18 @@
 import type { Role } from '@/entities/session'
 
-import { apiClient } from '@/shared/api'
-import { env } from '@/shared/config/env'
+import { apiClient, requireDemoApi } from '@/shared/api'
 
-import type { Profile, ProfileDraft, ProfilePrivacy, ProfilePrivacyPatch } from '../model/types'
+import type { operations } from '@/shared/api'
 
-function getDemoHeaders(role: Role) {
-  if (!env.enableMocks) {
-    throw new Error('Profile API ещё не подключён')
-  }
+import type { Profile, ProfileDraft } from '../model/types'
 
-  return {
-    'X-Demo-Role': role,
-  }
-}
-
+// Demo profile editing uses labels, photos and social links from the demo fixture.
 export const profileApi = {
   async getOwn(role: Role, signal?: AbortSignal): Promise<Profile> {
+    requireDemoApi('GET', '/me/profile')
+
     const { data } = await apiClient.get<Profile>('/me/profile', {
-      headers: getDemoHeaders(role),
+      headers: { 'X-Demo-Role': role },
       signal,
     })
 
@@ -26,16 +20,23 @@ export const profileApi = {
   },
 
   async updateOwn(role: Role, draft: ProfileDraft): Promise<Profile> {
+    requireDemoApi('PATCH', '/me/profile')
+
     const { data } = await apiClient.patch<Profile>('/me/profile', draft, {
-      headers: getDemoHeaders(role),
+      headers: { 'X-Demo-Role': role },
     })
 
     return data
   },
 
-  async updatePrivacy(role: string, input: ProfilePrivacyPatch): Promise<ProfilePrivacy> {
-    const { data } = await apiClient.patch<ProfilePrivacy>('/me/profile/privacy', input, {
-      headers: env.enableMocks ? { 'X-Demo-Role': role } : undefined,
+  async updatePrivacy(
+    role: string,
+    input: operations['updateProfilePrivacy']['requestBody']['content']['application/json'],
+  ) {
+    const { data } = await apiClient.patch<
+      operations['updateProfilePrivacy']['responses'][200]['content']['application/json']
+    >('/me/profile/privacy', input, {
+      headers: { 'X-Demo-Role': role },
     })
 
     return data

@@ -37,3 +37,21 @@ it('preserves previously normalized errors and handles unknown values', () => {
   expect(normalizeApiError(apiError)).toBe(apiError)
   expect(normalizeApiError(null)).toMatchObject({ code: 'UNKNOWN_ERROR' })
 })
+
+it('preserves HTTP status when the proxy returns an error outside the API envelope', () => {
+  const config = { headers: new AxiosHeaders() }
+  const error = new AxiosError('Bad Gateway', undefined, config, undefined, {
+    status: 502,
+    statusText: 'Bad Gateway',
+    headers: {},
+    config,
+    data: 'Bad Gateway',
+  })
+
+  expect(normalizeApiError(error)).toMatchObject({
+    status: 502,
+    code: 'HTTP_ERROR',
+    message: 'Bad Gateway',
+    fields: [],
+  })
+})
