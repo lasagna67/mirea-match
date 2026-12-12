@@ -1667,10 +1667,9 @@ paths:
         tables:
         - chat_db.chats
         - chat_db.messages
-        - match_db.matches
         status: partial
-        notes: Мэтч определяется через Match gRPC. Для диалогов с участниками нужно хранить основание доступа
-          в Chat. Для одного чата на пару нужен уникальный индекс канонической пары.
+        notes: matchId берётся из chat_db.chats.match_id через Chat gRPC. Для диалогов с участниками нужно хранить
+          основание доступа в Chat. Для одного чата на пару нужен уникальный индекс канонической пары.
     post:
       tags:
       - Chat
@@ -1789,8 +1788,8 @@ paths:
         - chat_db.chats
         - chat_db.messages
         status: partial
-        notes: participant через Profile; lastMessage из messages; readOnly через Match. unreadCount
-          и peerLastReadMessageId вычисляются по chat_members.last_read_message_id.
+        notes: matchId и lastMessage возвращает Chat gRPC. participant берётся из Profile, readOnly из Match.
+          unreadCount и peerLastReadMessageId вычисляются по chat_members.last_read_message_id.
   /chats/{chatId}/messages:
     get:
       tags:

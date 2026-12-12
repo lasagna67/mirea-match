@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -52,39 +53,52 @@ func TestChatRepository(t *testing.T) {
 			t.Errorf("drop test schema: %v", err)
 		}
 	}()
-	migration, err := os.ReadFile("../../migrations/20261212000000_create_chat_tables.sql")
+	migrations, err := filepath.Glob("../../migrations/*.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	up, _, _ := strings.Cut(string(migration), "-- +goose Down")
-	if _, err := pool.Exec(ctx, up, pgx.QueryExecModeSimpleProtocol); err != nil {
-		t.Fatal(err)
+	if len(migrations) == 0 {
+		t.Fatal("no Chat migrations found")
+	}
+	for _, path := range migrations {
+		migration, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		up, _, _ := strings.Cut(string(migration), "-- +goose Down")
+		if _, err := pool.Exec(ctx, up, pgx.QueryExecModeSimpleProtocol); err != nil {
+			t.Fatalf("apply migration %s: %v", path, err)
+		}
 	}
 
 	const sender = "d48b72dd-f191-4d2a-abb8-13213955e996"
 	const otherUser = "16d9d59d-b262-4aaa-8256-012f477cf109"
 	store := repo.NewRepository(pool)
-	if _, _, err := store.CreateChat(ctx, sender, "invalid-uuid", dto.ChatTypeDirect); err == nil {
+	if _, _, err := store.CreateChat(ctx, sender, "invalid-uuid", dto.ChatTypeDirect, nil); err == nil {
 		t.Fatal("expected invalid member to fail chat creation")
 	}
 	var count int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM chats").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("chats after failed creation = %d, error = %v", count, err)
 	}
-	if _, _, err := store.CreateChat(ctx, sender, otherUser, dto.ChatType("INVALID")); err == nil {
+	if _, _, err := store.CreateChat(ctx, sender, otherUser, dto.ChatType("INVALID"), nil); err == nil {
 		t.Fatal("expected PostgreSQL to reject an invalid chat type")
 	}
-	groupID, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeGroup)
+	groupID, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeGroup, nil)
 	if err != nil || !created || groupID == "" {
 		t.Fatalf("create group = %q, created = %t, error = %v", groupID, created, err)
 	}
-	id, created, err := store.CreateChat(ctx, otherUser, sender, dto.ChatTypeDirect)
+	matchID := "30acdbfb-d816-43c7-8baa-ed3e75a573f4"
+	id, created, err := store.CreateChat(ctx, otherUser, sender, dto.ChatTypeDirect, &matchID)
 	if err != nil || !created || id == groupID {
 		t.Fatalf("create direct next to group = %q, created = %t, error = %v", id, created, err)
 	}
 	chat, err := store.GetChat(ctx, sender, id)
 	if err != nil || chat.ID == "" || chat.CreatedAt.IsZero() {
 		t.Fatalf("create chat = %+v, error = %v", chat, err)
+	}
+	if chat.MatchID == nil || *chat.MatchID != matchID {
+		t.Fatalf("chat = %+v, want match ID %s", chat, matchID)
 	}
 
 	input := dto.Message{
@@ -139,6 +153,9 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 		stream, err := client.Connect(metadata.AppendToOutgoingContext(ctx, "x-user-id", userID))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if headers, err := stream.Header(); err != nil || headers == nil {
+			t.Fatalf("Chat stream did not send headers before commands: %v", err)
 		}
 		return stream
 	}
@@ -247,11 +264,11 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 	viewer := metadata.AppendToOutgoingContext(ctx, "x-user-id", sender)
 	outsider := metadata.AppendToOutgoingContext(ctx, "x-user-id", third)
 	dialogs := service.NewDialogs(store)
-	createdChat, created, err := dialogs.CreateChat(ctx, sender, sender, third, dto.ChatTypeDirect)
+	createdChat, created, err := dialogs.CreateChat(ctx, sender, sender, third, dto.ChatTypeDirect, nil)
 	if err != nil || !created || len(createdChat.MemberIDs) != 2 {
 		t.Fatalf("create chat = %v, created = %t, error = %v", createdChat, created, err)
 	}
-	replayed, created, err := dialogs.CreateChat(ctx, sender, third, sender, dto.ChatTypeDirect)
+	replayed, created, err := dialogs.CreateChat(ctx, sender, third, sender, dto.ChatTypeDirect, nil)
 	if err != nil || created || replayed.ID != createdChat.ID {
 		t.Fatalf("repeat create chat = %v, created = %t, error = %v", replayed, created, err)
 	}

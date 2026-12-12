@@ -48,6 +48,10 @@ func (h *Chat) Connect(stream pb.ChatService_ConnectServer) error {
 	client := hub.NewClient(userID, sendBufferSize)
 	h.hub.Register(client)
 	defer h.hub.Unregister(client)
+	// Gateway waits for these headers before accepting the WebSocket Upgrade.
+	if err := stream.SendHeader(nil); err != nil {
+		return err
+	}
 
 	readDone, writeDone := make(chan error, 1), make(chan error, 1)
 	go func() { readDone <- readpump.Run(stream, h.hub, client, userID, h.messages) }()
