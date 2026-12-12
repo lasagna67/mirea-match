@@ -271,7 +271,7 @@ export interface paths {
         get?: never;
         /**
          * Сохранить свайп по анкете
-         * @description Текущий пользователь берётся из сессии. Один свайп на направленную пару; повтор идентичного свайпа не дублирует запись. При взаимном LIKE фиксируется один CONFIRMED мэтч на неупорядоченную пару. Запускается EnsureChat; если чат ещё отсутствует, клиент может вызвать POST /chats с matchId. Правила повторного свайпа согласовываются отдельно.
+         * @description Текущий пользователь берётся из сессии. Один свайп на направленную пару; повтор идентичного свайпа не дублирует запись. При взаимном LIKE фиксируется один CONFIRMED мэтч на неупорядоченную пару. Запускается создание чата; если чат ещё отсутствует, клиент может вызвать POST /chats с matchId. Правила повторного свайпа согласовываются отдельно.
          */
         put: operations["applySwipe"];
         post?: never;
@@ -371,13 +371,13 @@ export interface paths {
         };
         /**
          * Получить список личных диалогов
-         * @description Список личных чатов текущего пользователя, включая диалоги после мэтча и диалоги с участниками мероприятий. lastMessage может быть null. Поиск по имени требует Profile gRPC.
+         * @description Список личных чатов текущего пользователя, включая диалоги после мэтча и диалоги с участниками мероприятий. lastMessage может быть null.
          */
         get: operations["listChats"];
         put?: never;
         /**
          * Создать личный чат после мэтча
-         * @description Текущий userId берётся из сессии. Match по matchId возвращает CONFIRMED и пару участников; постороннему доступ запрещён (404). CANCELED даёт 409. Chat.EnsureChat создаёт один чат на каноническую пару UUID. Если автоматическое создание уже произошло, возвращает существующий чат (200), иначе 201. При повторном мэтче предлагается использовать прежний чат; правило требует согласования.
+         * @description Текущий userId берётся из сессии. Match по matchId возвращает CONFIRMED и пару участников; постороннему доступ запрещён (404). CANCELED даёт 409. Chat создаёт один чат на каноническую пару UUID. Если автоматическое создание уже произошло, возвращает существующий чат (200), иначе 201. При повторном мэтче предлагается использовать прежний чат; правило требует согласования.
          */
         post: operations["createChat"];
         delete?: never;
@@ -414,35 +414,31 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Получить историю или новые сообщения
-         * @description Без курсора возвращает последние limit сообщений. before листает назад, after — вперёд и подходит для polling. Их нельзя передавать вместе. items идут от старых к новым внутри страницы. nextCursor продолжает выбранное направление, Для следующего опроса используйте syncCursor из начальной страницы или ответа на after.
+         * Получить историю сообщений
+         * @description Без курсора возвращает последние limit сообщений. before листает назад, after — вперёд для восстановления истории после переподключения. Их нельзя передавать вместе. items идут от старых к новым внутри страницы. nextCursor продолжает выбранное направление. Для догрузки через after используйте syncCursor из начальной страницы или ответа на after.
          */
         get: operations["listChatMessages"];
         put?: never;
-        /**
-         * Отправить текстовое сообщение
-         * @description Sender определяется по сессии. Повтор с тем же clientMessageId в том же чате у того же отправителя возвращает ранее созданное сообщение. Другое тело при том же clientMessageId даёт 409. replyToId должен существовать в том же чате.
-         */
-        post: operations["sendChatMessage"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/chats/{chatId}/read-cursor": {
+    "/ws/chat": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
         /**
-         * Отметить сообщения прочитанными
-         * @description Предложение для отметок о прочтении. Позиция задаётся сообщением из текущего чата и может только продвигаться вперёд. Старое значение возвращает текущее состояние без отката.
+         * Открыть WebSocket для всех диалогов сессии
+         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error.
          */
-        put: operations["updateChatReadCursor"];
+        get: operations["connectChatWebSocket"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -989,9 +985,9 @@ export interface components {
             chatId: components["schemas"]["Id"];
             senderUserId: components["schemas"]["Id"];
             clientMessageId?: components["schemas"]["Id"];
-            /** @description Соответствует messages.content. */
+            /** @description Соответствует messages.text. */
             text: string;
-            /** @description Соответствует messages.reply_to_id, только сообщение в том же чате. */
+            /** @description UUID сообщения в том же чате. Хранение связи требует расширения схемы Chat. */
             replyToId?: components["schemas"]["Id"] | null;
             /** @description Соответствует messages.created_at. */
             sentAt: components["schemas"]["Timestamp"];
@@ -1005,7 +1001,7 @@ export interface components {
         /** @description lastMessage равно null у нового чата. Поля прочтения и readOnly зависят от включённых функций. */
         Chat: {
             chatId: components["schemas"]["Id"];
-            /** @description Идентификатор мэтча. Равен null для диалога, открытого через мероприятие без мэтча. */
+            /** @description Идентификатор мэтча или null, если источник диалога неизвестен или диалог создан без мэтча. */
             matchId: components["schemas"]["Id"] | null;
             /** @description Идентификатор мероприятия, по которому открыли диалог. Может ссылаться на уже удалённое событие. */
             eventId?: components["schemas"]["Id"];
@@ -1024,21 +1020,8 @@ export interface components {
         MessagePage: {
             items: components["schemas"]["ChatMessage"][];
             nextCursor: components["schemas"]["CursorOrNull"];
-            /** @description Позиция для опроса новых сообщений через after. Значение из страницы before не заменяет позицию текущего опроса. */
+            /** @description Позиция для догрузки истории через after. Страница before не меняет позицию синхронизации. */
             syncCursor: string;
-        };
-        SendMessageRequest: {
-            /** @description UUID клиента для идемпотентности; требуется добавить messages.client_message_id и уникальный индекс (chat_id, sender_id, client_message_id). */
-            clientMessageId: components["schemas"]["Id"];
-            text: string;
-            replyToId?: components["schemas"]["Id"];
-        };
-        UpdateReadCursorRequest: {
-            lastReadMessageId: components["schemas"]["Id"];
-        };
-        ReadCursor: {
-            lastReadMessageId: components["schemas"]["Id"];
-            updatedAt: components["schemas"]["Timestamp"];
         };
         EventCreate: {
             title: string;
@@ -2576,7 +2559,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Поиск по имени собеседника.
+                 * @description Зарезервировано для поиска по имени собеседника. Пока не влияет на выдачу.
                  * @example Анна
                  */
                 q?: string;
@@ -2804,125 +2787,46 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
-    sendChatMessage: {
+    connectChatWebSocket: {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description UUID личного чата.
-                 * @example 16d9d59d-b262-4aaa-8256-012f477cf109
-                 */
-                chatId: components["schemas"]["Id"];
+            header: {
+                Origin: string;
+                /** @description Содержит токен Upgrade. */
+                Connection: string;
+                Upgrade: string;
+                "Sec-WebSocket-Version": "13";
+                /** @description Случайные 16 байт в Base64. */
+                "Sec-WebSocket-Key": string;
             };
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "clientMessageId": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90",
-                 *       "text": "Привет! Идём на хакатон?"
-                 *     }
-                 */
-                "application/json": components["schemas"]["SendMessageRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Ранее отправленное сообщение при повторе. */
-            200: {
+            /** @description Switching Protocols. Соединение переключено на WebSocket. */
+            101: {
                 headers: {
+                    Connection: string;
+                    Upgrade: string;
+                    "Sec-WebSocket-Accept": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Некорректный Upgrade или неподдерживаемая версия WebSocket. */
+            400: {
+                headers: {
+                    /** @description Допустимая версия при ошибке версии. */
+                    "Sec-WebSocket-Version"?: "13";
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "messageId": "7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254",
-                     *       "chatId": "16d9d59d-b262-4aaa-8256-012f477cf109",
-                     *       "senderUserId": "d48b72dd-f191-4d2a-abb8-13213955e996",
-                     *       "clientMessageId": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90",
-                     *       "text": "Привет! Идём на хакатон?",
-                     *       "replyToId": null,
-                     *       "sentAt": "2026-12-09T10:00:00Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ChatMessage"];
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Сообщение создано. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "messageId": "7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254",
-                     *       "chatId": "16d9d59d-b262-4aaa-8256-012f477cf109",
-                     *       "senderUserId": "d48b72dd-f191-4d2a-abb8-13213955e996",
-                     *       "clientMessageId": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc90",
-                     *       "text": "Привет! Идём на хакатон?",
-                     *       "replyToId": null,
-                     *       "sentAt": "2026-12-09T10:00:00Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ChatMessage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableContent"];
-            429: components["responses"]["TooManyRequests"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    updateChatReadCursor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description UUID личного чата.
-                 * @example 16d9d59d-b262-4aaa-8256-012f477cf109
-                 */
-                chatId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "lastReadMessageId": "7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254"
-                 *     }
-                 */
-                "application/json": components["schemas"]["UpdateReadCursorRequest"];
-            };
-        };
-        responses: {
-            /** @description Фактическая позиция прочтения. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "lastReadMessageId": "7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254",
-                     *       "updatedAt": "2026-12-09T10:00:00Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ReadCursor"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["UnprocessableContent"];
             503: components["responses"]["Unavailable"];
         };
     };

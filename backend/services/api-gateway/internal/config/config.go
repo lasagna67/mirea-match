@@ -20,7 +20,7 @@ type Config struct {
 	EventGRPCAddr        string
 	ProfileGRPCAddr      string
 	ModerationGRPCAddr   string
-  ChatGRPCAddr         string
+	ChatGRPCAddr         string
 	NotificationGRPCAddr string
 	AuthAllowedOrigins   []string
 }
@@ -73,7 +73,7 @@ func ParseEnvConfig() (*Config, error) {
 		Logging:              shared.ReadLogging(values),
 		AuthGRPCAddr:         authAddr,
 		EventGRPCAddr:        eventAddr,
-    ChatGRPCAddr:         chatAddr,
+		ChatGRPCAddr:         chatAddr,
 		ProfileGRPCAddr:      profileAddr,
 		ModerationGRPCAddr:   moderationAddr,
 		NotificationGRPCAddr: notificationAddr,

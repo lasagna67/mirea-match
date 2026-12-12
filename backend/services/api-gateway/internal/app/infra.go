@@ -30,10 +30,10 @@ type Infra struct {
 	moderation       moderationv1.ModerationServiceClient
 	authConn         *grpc.ClientConn
 	auth             authv1.AuthServiceClient
+	chatConn         *grpc.ClientConn
+	chats            chatv1.ChatServiceClient
 	notificationConn *grpc.ClientConn
 	notifications    notificationv1.NotificationServiceClient
-  chatConn       *grpc.ClientConn
-	chats          chatv1.ChatServiceClient
 }
 
 func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
@@ -58,22 +58,10 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create Chat gRPC client: %w", err), authConn.Close(), moderationConn.Close(), profileConn.Close(), conn.Close())
 	}
-	return &Infra{
-		server:         server.NewServer(cfg.HTTP, log),
-		eventConn:      conn,
-		events:         eventv1.NewEventServiceClient(conn),
-		profileConn:    profileConn,
-		profiles:       profilev1.NewProfileServiceClient(profileConn),
-		moderationConn: moderationConn,
-		moderation:     moderationv1.NewModerationServiceClient(moderationConn),
-		authConn:       authConn,
-		auth:           authv1.NewAuthServiceClient(authConn),
-		chatConn:       chatConn,
-		chats:          chatv1.NewChatServiceClient(chatConn),
 	notificationConn, err := grpcclient.New(cfg.NotificationGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create Notification gRPC client: %w", err),
-			authConn.Close(), moderationConn.Close(), profileConn.Close(), conn.Close())
+			chatConn.Close(), authConn.Close(), moderationConn.Close(), profileConn.Close(), conn.Close())
 	}
 	return &Infra{
 		server:           server.NewServer(cfg.HTTP, log),
@@ -85,13 +73,16 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 		moderation:       moderationv1.NewModerationServiceClient(moderationConn),
 		authConn:         authConn,
 		auth:             authv1.NewAuthServiceClient(authConn),
+		chatConn:         chatConn,
+		chats:            chatv1.NewChatServiceClient(chatConn),
 		notificationConn: notificationConn,
 		notifications:    notificationv1.NewNotificationServiceClient(notificationConn),
 	}, nil
 }
 
 func (infra *Infra) Close() error {
-	return errors.Join(infra.server.Close(), infra.eventConn.Close(), infra.profileConn.Close(), infra.moderationConn.Close(), infra.authConn.Close(), infra.chatConn.Close(), infra.moderationConn.Close())
+	return errors.Join(infra.server.Close(), infra.eventConn.Close(), infra.profileConn.Close(),
+		infra.moderationConn.Close(), infra.authConn.Close(), infra.chatConn.Close(), infra.notificationConn.Close())
 }
 
 func (infra *Infra) checkEventReady(ctx context.Context) error {
