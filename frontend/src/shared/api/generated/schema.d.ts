@@ -2224,7 +2224,7 @@ export interface operations {
                 /** @description INTEREST или SKILL. */
                 type?: components["schemas"]["TagType"];
                 /**
-                 * @description Поиск по названию.
+                 * @description Поиск по названию. Сначала точные совпадения, затем начало и часть названия. Для запроса от четырёх символов добавляются похожие названия с учётом опечаток.
                  * @example Go
                  */
                 q?: string;
