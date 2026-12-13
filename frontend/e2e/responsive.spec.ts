@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
-import { devices, expect, test } from '@playwright/test'
+import { devices } from '@playwright/test'
+import { expect, test } from './fixtures/real-test.ts'
 import type { Locator, Page } from '@playwright/test'
 
 function realOrigin(browserName: string) {
@@ -95,7 +96,7 @@ for (const viewport of viewports) {
       }
       await expectNoOverflow(page)
 
-      await page.goto('/chats/demo-chat-alexander')
+      await page.goto('/chats/88266dd2-db4f-5e07-9d29-1ecfaf5500fa')
       const history = page.getByRole('region', { name: 'История сообщений' })
       await expect(history.getByText('Привет! Собираешься на хакатон?')).toBeVisible()
       if (mobile) await expect(nav).toBeHidden()
@@ -186,9 +187,9 @@ for (const viewport of viewports.filter(({ width }) => width !== 1366)) {
       await expect(nav).toHaveCount(0)
       const progress = page.getByRole('progressbar', { name: 'Заполнение профиля' })
       await expect(progress).toHaveAttribute('aria-valuenow', '0')
-      await page.getByLabel('Имя', { exact: true }).fill('Анна')
+      await page.getByLabel('Пол', { exact: true }).selectOption('FEMALE')
       await expect(progress).toHaveAttribute('aria-valuenow', '20')
-      await expectFieldSize(page.getByLabel('Поиск · Теги'))
+      await expectFieldSize(page.getByLabel('Поиск · Интересы'))
       await page.getByRole('button', { name: 'Тёмная тема' }).click()
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
       await expectNoOverflow(page)
@@ -223,7 +224,7 @@ test.describe('mobile fields and account', () => {
     await demoLogin(page)
     await page.goto('/chats')
     await expectFieldSize(page.getByRole('searchbox', { name: 'Поиск по чатам' }))
-    await page.goto('/search/demo-alexander')
+    await page.goto('/search/267c3894-75c8-5bb3-bda8-3b6f4d519f1b')
     await page.getByRole('button', { name: 'Пожаловаться на пользователя' }).click()
     await expectFieldSize(page.getByRole('dialog').getByRole('textbox'))
     await expectNoOverflow(page)
@@ -243,7 +244,7 @@ test.describe('mobile fields and account', () => {
     await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
     await expect(page).toHaveURL(/\/onboarding$/)
     await expectFieldSize(page.getByLabel('О себе'))
-    await expectFieldSize(page.getByLabel('Поиск · Теги'))
+    await expectFieldSize(page.getByLabel('Поиск · Интересы'))
     await expectFieldSize(page.getByLabel('Поиск · Цели'))
     const logout = page.getByRole('button', { name: 'Выйти из аккаунта' })
     await expect(logout).toBeHidden()

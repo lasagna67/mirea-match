@@ -1,38 +1,27 @@
-import type { ProfileDraft } from './types'
+import type { components } from '@/shared/api'
 
-export function getProfileCompletion(profile: ProfileDraft) {
+type Tag = components['schemas']['Tag']
+type OwnProfile = components['schemas']['OwnProfile']
+
+export function getProfileCompletion({
+  photos,
+  bio,
+  gender,
+  tags,
+}: {
+  photos: OwnProfile['photos']
+  bio?: string
+  gender?: OwnProfile['gender'] | ''
+  tags: readonly Tag[]
+}) {
+  const hasGlobal = (type: Tag['type']) =>
+    tags.some((tag) => tag.type === type && tag.scope === 'GLOBAL')
   const fields = [
-    {
-      id: 'photos',
-      label: 'Фотография',
-      completed: profile.photos.length >= 1 && profile.photos.length <= 3,
-    },
-    {
-      id: 'bio',
-      label: 'О себе',
-      completed: profile.bio.trim().length > 0,
-    },
-    {
-      id: 'interests',
-      label: 'Интересы',
-      completed: profile.interests.some((interest) => interest.trim().length > 0),
-    },
-    {
-      id: 'skills',
-      label: 'Hard skills',
-      completed: profile.skills.some((skill) => skill.trim().length > 0),
-    },
+    { id: 'photos', label: 'Фотография', completed: photos.length >= 1 && photos.length <= 3 },
+    { id: 'bio', label: 'О себе', completed: Boolean(bio?.trim()) },
+    { id: 'gender', label: 'Пол', completed: Boolean(gender) },
+    { id: 'interests', label: 'Интересы', completed: hasGlobal('INTEREST') },
+    { id: 'skills', label: 'Hard skills', completed: hasGlobal('SKILL') },
   ]
-
-  const completed = fields.filter((field) => field.completed).length
-
-  const total = fields.length
-
-  return {
-    fields,
-    completed,
-    total,
-    percentage: Math.round((completed / total) * 100),
-    isComplete: completed === total,
-  }
+  return { fields, isComplete: fields.every((field) => field.completed) }
 }

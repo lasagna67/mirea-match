@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { FormEvent } from 'react'
 
 import { Send, X } from 'lucide-react'
 
+import { useChatConnection, useChatSession } from '@/entities/chat'
 import type { ChatMessage, SendMessageRequest } from '@/entities/chat'
 
 import { Button } from '@/shared/ui/button'
@@ -11,7 +12,6 @@ import { Button } from '@/shared/ui/button'
 import { useSendMessage } from '../model/useSendMessage'
 
 type MessageComposerProps = {
-  role: string
   chatId: string
   replyTo: ChatMessage | null
 
@@ -21,7 +21,6 @@ type MessageComposerProps = {
 }
 
 export function MessageComposer({
-  role,
   chatId,
   replyTo,
   onCancelReply,
@@ -33,9 +32,38 @@ export function MessageComposer({
 
   const locked = useRef(false)
 
-  const send = useSendMessage(role, chatId)
+  const send = useSendMessage(chatId)
+  const { transport } = useChatSession()
+  const { connected } = useChatConnection()
+  const active = useRef(false)
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const canSend = !disabled && !send.isPending && text.trim().length > 0 && text.length <= 1000
+  useEffect(
+    () => () => {
+      clearTimeout(idle.current)
+      if (active.current) transport.typing(chatId, false)
+      active.current = false
+    },
+    [transport, chatId, connected, disabled],
+  )
+
+  function updateTyping(value: string) {
+    clearTimeout(idle.current)
+    if (value.trim() && connected && !disabled) {
+      if (!active.current) transport.typing(chatId, true)
+      active.current = true
+      idle.current = setTimeout(() => {
+        transport.typing(chatId, false)
+        active.current = false
+      }, 2000)
+    } else {
+      if (active.current) transport.typing(chatId, false)
+      active.current = false
+    }
+  }
+
+  const canSend =
+    connected && !disabled && !send.isPending && text.trim().length > 0 && text.length <= 1000
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -61,6 +89,7 @@ export function MessageComposer({
 
     lastAttempt.current = input
 
+    updateTyping('')
     locked.current = true
 
     send.mutate(input, {
@@ -104,6 +133,11 @@ export function MessageComposer({
         </div>
       )}
 
+      {!disabled && !connected && (
+        <p role="status" className="text-xs text-muted">
+          Восстанавливаем соединение…
+        </p>
+      )}
       {send.isError && (
         <p role="alert" className="text-xs text-error">
           {send.error.message}
@@ -123,6 +157,7 @@ export function MessageComposer({
             disabled={send.isPending}
             onChange={(event) => {
               setText(event.target.value)
+              updateTyping(event.target.value)
 
               if (send.isError) {
                 send.reset()

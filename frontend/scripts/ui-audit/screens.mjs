@@ -71,7 +71,7 @@ export const screens = [
     '/search/:userId',
     'STUDENT',
     {
-      ids: ['demo-alexander', 'PUBLIC_USER_ID'],
+      ids: ['267c3894-75c8-5bb3-bda8-3b6f4d519f1b', 'PUBLIC_USER_ID'],
       ready: (p) => p.getByRole('button', { name: 'Пожаловаться на пользователя' }),
     },
   ],
@@ -217,7 +217,7 @@ export const screens = [
     '/chats/:chatId',
     'STUDENT',
     {
-      ids: ['demo-chat-alexander'],
+      ids: ['88266dd2-db4f-5e07-9d29-1ecfaf5500fa'],
       ready: (p) =>
         p
           .getByRole('main')
@@ -290,7 +290,7 @@ export const screens = [
     '/search/:userId',
     'STUDENT',
     {
-      ids: ['demo-alexander', 'PUBLIC_USER_ID'],
+      ids: ['267c3894-75c8-5bb3-bda8-3b6f4d519f1b', 'PUBLIC_USER_ID'],
       async action(p) {
         await p.getByRole('button', { name: 'Пожаловаться на пользователя' }).click()
         await p.getByRole('dialog', { name: 'Жалоба на пользователя' }).waitFor()
@@ -329,7 +329,7 @@ export const screens = [
     '/matches/:matchId/success',
     'STUDENT',
     {
-      ids: ['demo-match-alexander'],
+      ids: ['3fbb0a72-0a4d-5d1a-8c8e-4bdad34cb4ef'],
       ready: (p) => p.getByRole('heading', { name: 'У вас мэтч!' }),
       action: (p) =>
         p.waitForFunction(() => {

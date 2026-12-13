@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/real-test.ts'
 
 test.use({ baseURL: 'http://localhost:4174' })
 

@@ -1,7 +1,8 @@
 import { useId } from 'react'
 
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
+import { useSessionStore } from '@/entities/session'
 import { eventQueries } from '@/entities/event'
 
 import { Button } from '@/shared/ui/button'
@@ -13,8 +14,12 @@ type EventSelectProps = {
 
 export function EventSelect({ value, onChange }: EventSelectProps) {
   const id = useId()
+  const accountId = useSessionStore((state) => state.account?.userId)
 
-  const { data, isPending, isError, refetch } = useQuery(eventQueries.list())
+  const { data, isPending, isError, refetch, hasNextPage, fetchNextPage } = useInfiniteQuery(
+    eventQueries.pages({ relation: 'joined' }, accountId),
+  )
+  const items = data?.pages.flatMap((page) => page.items) ?? []
 
   if (isPending) {
     return (
@@ -47,20 +52,25 @@ export function EventSelect({ value, onChange }: EventSelectProps) {
       <select
         id={id}
         value={value}
-        disabled={!data.items.length}
+        disabled={!items.length}
         onChange={(event) => onChange(event.target.value)}
         className="h-12 w-full rounded-button border border-input-border bg-surface px-3 text-base outline-none focus:border-primary"
       >
         <option value="">
-          {data.items.length ? 'Выберите мероприятие' : 'Нет доступных мероприятий'}
+          {items.length ? 'Выберите мероприятие' : 'Нет доступных мероприятий'}
         </option>
 
-        {data.items.map((event) => (
+        {items.map((event) => (
           <option key={event.eventId} value={event.eventId}>
             {event.title}
           </option>
         ))}
       </select>
+      {hasNextPage && (
+        <Button size="sm" onClick={() => void fetchNextPage()}>
+          Ещё мероприятия
+        </Button>
+      )}
     </div>
   )
 }

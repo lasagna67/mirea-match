@@ -1,324 +1,284 @@
-import { delay, http, HttpResponse } from 'msw'
+import { http, HttpResponse } from 'msw'
 
 import { getTodayKey } from '@/entities/event'
+import type { EventCreate, EventDetail } from '@/entities/event'
 
-import type { EventCreate, EventDetail, EventPage } from '@/entities/event'
-
+import { mockCatalog } from '../data/catalog'
+import { mockCandidates } from '../data/candidates'
+import { createMockChat } from '../data/chats'
+import {
+  eventMembers,
+  mockAutomaticEventTags,
+  mockEventCreates,
+  mockEventMembers,
+  mockEvents,
+} from '../data/events'
+import { mockPage } from '../data/page'
 import { mockProfiles } from '../data/profiles'
+import { mockDemoRole, mockProfileError, uuidPattern } from './catalog'
 
-import { env } from '@/shared/config/env'
+const endpoint = '/api/v1/events'
+const notFound = () => mockProfileError(404, 'NOT_FOUND', 'Мероприятие не найдено')
+const forbidden = () =>
+  mockProfileError(403, 'FORBIDDEN', 'Недостаточно прав для выполнения действия')
+const invalid = () => mockProfileError(422, 'VALIDATION_ERROR', 'Проверьте данные мероприятия')
+const datePattern = /^\d{4}-\d{2}-\d{2}$/
 
-import { mockEvents } from '../data/events'
-
-const baseUrl = env.apiUrl
-
-const mockConfig = {
-  failList: false,
-  failDetail: false,
-  failMembership: false,
-  failSave: false,
-  delay: 500,
-}
-
-function findActiveEvent(eventId: string) {
+export function findActiveEvent(eventId: string) {
   return mockEvents.items.find((event) => event.eventId === eventId && event.date >= getTodayKey())
 }
 
-function notFound() {
-  return HttpResponse.json(
-    {
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Мероприятие не найдено',
-      },
-    },
-    { status: 404 },
-  )
+function view(event: EventDetail, viewerId: string) {
+  const members = eventMembers(event.eventId)
+  return { ...event, joined: members.has(viewerId), memberCount: members.size }
 }
 
-function unavailable() {
-  return HttpResponse.json(
-    {
-      error: {
-        code: 'SERVICE_UNAVAILABLE',
-        message: 'Сервис мероприятий временно недоступен',
-      },
-    },
-    { status: 503 },
-  )
-}
-
-async function changeMembership(eventId: string, joined: boolean) {
-  await delay(mockConfig.delay)
-
-  if (mockConfig.failMembership) {
-    return unavailable()
-  }
-
-  const event = findActiveEvent(eventId)
-
-  if (!event) {
-    return notFound()
-  }
-
-  if (event.joined !== joined) {
-    event.joined = joined
-
-    event.memberCount = Math.max(0, event.memberCount + (joined ? 1 : -1))
-  }
-
-  return new HttpResponse(null, {
-    status: 204,
-  })
-}
-
-function isAdmin(request: Request) {
-  return request.headers.get('X-Demo-Role') === 'admin'
-}
-
-function forbidden() {
-  return HttpResponse.json(
-    {
-      error: {
-        code: 'FORBIDDEN',
-        message: 'Недостаточно прав для выполнения действия',
-      },
-    },
-    { status: 403 },
-  )
-}
-
-function validateEventInput(input: unknown, current?: EventDetail): EventCreate | null {
-  if (!input || typeof input !== 'object' || Object.keys(input).length === 0) {
-    return null
-  }
-
-  const data = { ...current, ...input }
-
+function eventInput(raw: unknown, current?: EventDetail): EventCreate | undefined {
   if (
+    !raw ||
+    typeof raw !== 'object' ||
+    Array.isArray(raw) ||
+    !Object.keys(raw).length ||
+    Object.keys(raw).some(
+      (key) => !['title', 'description', 'date', 'isTag', 'tagIds'].includes(key),
+    )
+  )
+    return
+  const defaults = current
+    ? { ...current, tagIds: current.tags?.map(({ id }) => id) ?? [] }
+    : { isTag: false, tagIds: [] }
+  const data = { ...defaults, ...raw }
+  if (
+    !('title' in data) ||
     typeof data.title !== 'string' ||
+    !('description' in data) ||
     typeof data.description !== 'string' ||
-    typeof data.date !== 'string'
-  ) {
-    return null
-  }
-
+    !('date' in data) ||
+    typeof data.date !== 'string' ||
+    typeof data.isTag !== 'boolean'
+  )
+    return
   const title = data.title.trim()
   const description = data.description.trim()
   const date = data.date
+  const parsed = new Date(`${date}T00:00:00Z`)
+  const tags: unknown = data.tagIds
+  if (
+    !title ||
+    [...title].length > 120 ||
+    !description ||
+    [...description].length > 1500 ||
+    !datePattern.test(date) ||
+    date < getTodayKey() ||
+    !Number.isFinite(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date ||
+    !Array.isArray(tags) ||
+    tags.length > 10 ||
+    new Set(tags).size !== tags.length ||
+    !tags.every(
+      (id: unknown): id is string =>
+        typeof id === 'string' &&
+        uuidPattern.test(id) &&
+        mockCatalog.tags.some(
+          (tag) => tag.id === id && (tag.scope === 'GLOBAL' || tag.eventId === current?.eventId),
+        ),
+    )
+  )
+    return
+  return { title, description, date, isTag: data.isTag, tagIds: tags }
+}
 
-  if (!title || title.length > 120 || !description || description.length > 1500) {
-    return null
-  }
-
-  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date) || date < getTodayKey()) {
-    return null
-  }
-
-  const parsedDate = new Date(`${date}T00:00:00Z`)
-
-  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
-    return null
-  }
-
-  return {
-    title,
-    description,
-    date,
+function syncEventTag(event: EventDetail) {
+  const previous = mockCatalog.tags.find(
+    (tag) => tag.id === mockAutomaticEventTags.get(event.eventId),
+  )
+  // Mock-only proposal until the automatic event-tag type is settled.
+  if (previous && event.isTag) previous.title = event.title
+  else if (previous) {
+    mockCatalog.tags.splice(mockCatalog.tags.indexOf(previous), 1)
+    mockAutomaticEventTags.delete(event.eventId)
+  } else if (event.isTag) {
+    const id = crypto.randomUUID()
+    mockAutomaticEventTags.set(event.eventId, id)
+    mockCatalog.tags.push({
+      id,
+      title: event.title,
+      type: 'INTEREST',
+      scope: 'EVENT',
+      eventId: event.eventId,
+      origin: 'SYSTEM',
+    })
   }
 }
 
-function validationError() {
-  return HttpResponse.json(
-    {
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Проверь название, описание и дату мероприятия',
-      },
+async function changeMembership(request: Request, id: string, joined: boolean) {
+  if (mockDemoRole(request) !== 'student') return forbidden()
+  const event = findActiveEvent(id)
+  if (!event) return notFound()
+  const members = eventMembers(id)
+  const student = mockProfiles.student.userId
+  if (joined && !members.has(student)) {
+    members.set(student, new Date().toISOString())
+  } else if (!joined) {
+    members.delete(student)
+  }
+  return new HttpResponse(null, { status: 204 })
+}
+
+async function saveEvent(request: Request, id?: string) {
+  const role = mockDemoRole(request)
+  if (role !== 'admin' && role !== 'teacher') return forbidden()
+  const organizer = mockProfiles[role]
+  const current = id ? findActiveEvent(id) : undefined
+  if (id && !current) return notFound()
+  if (current && current.organizer.userId !== organizer.userId) return forbidden()
+  const raw: unknown = await request.json().catch(() => null)
+  const key = !id && request.headers.get('Idempotency-Key')
+  const scopedKey = key ? `${organizer.userId}:${key}` : undefined
+  const body = JSON.stringify(raw)
+  const previous = scopedKey ? mockEventCreates.get(scopedKey) : undefined
+  if (previous)
+    return previous.body === body
+      ? HttpResponse.json(previous.event, { status: 201 })
+      : mockProfileError(409, 'CONFLICT', 'Ключ уже использован для другого запроса')
+  const input = eventInput(raw, current)
+  if (!input) return invalid()
+  const { tagIds, ...fields } = input
+  const event: EventDetail = {
+    ...current,
+    ...fields,
+    eventId: current?.eventId ?? crypto.randomUUID(),
+    updatedAt: new Date().toISOString(),
+    organizer: current?.organizer ?? {
+      userId: organizer.userId,
+      displayName: `${organizer.firstName} ${organizer.lastName}`,
+      avatarUrl: organizer.photos[0] ?? null,
     },
-    { status: 422 },
-  )
+    joined: false,
+    memberCount: current?.memberCount ?? 0,
+    tags: (tagIds ?? []).flatMap((tagId) =>
+      mockCatalog.tags.filter(({ id: termId }) => termId === tagId),
+    ),
+  }
+  if (current) mockEvents.items[mockEvents.items.indexOf(current)] = event
+  else mockEvents.items.push(event)
+  syncEventTag(event)
+  if (scopedKey) mockEventCreates.set(scopedKey, { body, event: structuredClone(event) })
+  return HttpResponse.json(event, { status: current ? 200 : 201 })
 }
 
 export const eventHandlers = [
-  http.get(`${baseUrl}/events`, async ({ request }) => {
-    await delay(mockConfig.delay)
-
-    if (mockConfig.failList) {
-      return HttpResponse.json(
-        {
-          error: {
-            code: 'SERVICE_UNAVAILABLE',
-            message: 'Сервис мероприятий временно недоступен',
-          },
-        },
-        { status: 503 },
-      )
+  http.get(endpoint, ({ request }) => {
+    const url = new URL(request.url)
+    const role = mockDemoRole(request) ?? 'student'
+    const viewer = mockProfiles[role].userId
+    const from = url.searchParams.get('dateFrom')
+    const to = url.searchParams.get('dateTo')
+    const relation = url.searchParams.get('relation')
+    const tags = url.searchParams.getAll('tagId')
+    if (
+      (from && !datePattern.test(from)) ||
+      (to && !datePattern.test(to)) ||
+      (from && to && from >= to) ||
+      (relation !== null && relation !== 'joined' && relation !== 'created')
+    ) {
+      return mockProfileError(400, 'BAD_REQUEST', 'Некорректный диапазон или фильтр')
     }
-
-    const params = new URL(request.url).searchParams
-
-    const dateFrom = params.get('dateFrom')
-    const dateTo = params.get('dateTo')
-    const relation = params.get('relation')
-
-    if (dateFrom && dateTo && dateFrom >= dateTo) {
-      return HttpResponse.json(
-        {
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Некорректный диапазон дат',
-          },
-        },
-        { status: 400 },
-      )
-    }
-
-    const today = getTodayKey()
-
     const items = mockEvents.items
-      .filter((event) => {
-        if (event.date < today) return false
-
-        if (dateFrom && event.date < dateFrom) {
-          return false
-        }
-
-        if (dateTo && event.date >= dateTo) {
-          return false
-        }
-
-        if (relation === 'joined' && !event.joined) {
-          return false
-        }
-
-        return true
-      })
-      .map((event) => ({
-        eventId: event.eventId,
-        title: event.title,
-        summary: event.description.slice(0, 250),
-        date: event.date,
-        organizer: event.organizer,
-        memberCount: event.memberCount,
-        joined: event.joined,
-
-        ...(event.tags ? { tags: event.tags } : {}),
-
-        ...(event.memberPreviews ? { memberPreviews: event.memberPreviews } : {}),
-      }))
+      .filter(
+        (event) =>
+          event.date >= getTodayKey() &&
+          (!from || event.date >= from) &&
+          (!to || event.date < to) &&
+          (relation !== 'joined' || eventMembers(event.eventId).has(viewer)) &&
+          (relation !== 'created' || event.organizer.userId === viewer) &&
+          (!tags.length || event.tags?.some(({ id }) => tags.includes(id))),
+      )
       .sort((a, b) => a.date.localeCompare(b.date) || a.eventId.localeCompare(b.eventId))
-
-    return HttpResponse.json({
-      items,
-      nextCursor: null,
-    } satisfies EventPage)
+      .map((event) => {
+        const { description, ...card } = view(event, viewer)
+        return { ...card, summary: description.slice(0, 250) }
+      })
+    return mockPage(items, url, viewer, ({ eventId }) => eventId)
   }),
-
-  http.get(`${baseUrl}/events/:eventId`, async ({ params }) => {
-    await delay(mockConfig.delay)
-
-    if (mockConfig.failDetail) {
-      return unavailable()
-    }
-
+  http.get(`${endpoint}/:eventId`, ({ request, params }) => {
     const event = findActiveEvent(String(params.eventId))
-
-    if (!event) {
-      return notFound()
-    }
-
-    return HttpResponse.json(event)
+    return event
+      ? HttpResponse.json(view(event, mockProfiles[mockDemoRole(request) ?? 'student'].userId))
+      : notFound()
   }),
-
-  http.put(`${baseUrl}/events/:eventId/members/me`, ({ params }) =>
-    changeMembership(String(params.eventId), true),
+  http.get(`${endpoint}/:eventId/members`, ({ request, params }) => {
+    const event = findActiveEvent(String(params.eventId))
+    if (!event) return notFound()
+    const own = mockProfiles.student
+    const people = [
+      own,
+      ...mockCandidates
+        .filter((candidate) => candidate.discoveryEnabled !== false)
+        .map(({ profile }) => profile),
+    ]
+    const items = people
+      .flatMap((person) => {
+        const joinedAt = eventMembers(event.eventId).get(person.userId)
+        return joinedAt
+          ? [
+              {
+                joinedAt,
+                user: {
+                  userId: person.userId,
+                  displayName: `${person.firstName} ${person.lastName}`,
+                  avatarUrl: person.photos[0] ?? null,
+                },
+              },
+            ]
+          : []
+      })
+      .sort(
+        (a, b) =>
+          a.joinedAt.localeCompare(b.joinedAt) || a.user.userId.localeCompare(b.user.userId),
+      )
+    return mockPage(items, new URL(request.url), event.eventId, ({ user }) => user.userId)
+  }),
+  http.put(`${endpoint}/:eventId/members/me`, ({ request, params }) =>
+    changeMembership(request, String(params.eventId), true),
   ),
-
-  http.delete(`${baseUrl}/events/:eventId/members/me`, ({ params }) =>
-    changeMembership(String(params.eventId), false),
+  http.delete(`${endpoint}/:eventId/members/me`, ({ request, params }) =>
+    changeMembership(request, String(params.eventId), false),
   ),
-
-  http.post(`${baseUrl}/events`, async ({ request }) => {
-    await delay(mockConfig.delay)
-
-    if (!isAdmin(request)) {
-      return forbidden()
-    }
-
-    if (mockConfig.failSave) {
-      return unavailable()
-    }
-
-    const input = validateEventInput(await request.json().catch(() => null))
-
-    if (!input) {
-      return validationError()
-    }
-
-    const admin = mockProfiles.admin
-
-    const event: EventDetail = {
-      eventId: crypto.randomUUID(),
-
-      title: input.title,
-
-      description: input.description,
-
-      date: input.date,
-
-      organizer: {
-        userId: admin.userId,
-
-        displayName: `${admin.firstName} ${admin.lastName}`,
-
-        avatarUrl: admin.photos[0] ?? null,
+  http.post(endpoint, ({ request }) => saveEvent(request)),
+  http.patch(`${endpoint}/:eventId`, ({ request, params }) =>
+    saveEvent(request, String(params.eventId)),
+  ),
+  http.delete(`${endpoint}/:eventId`, ({ request, params }) => {
+    const role = mockDemoRole(request)
+    if (role !== 'admin' && role !== 'teacher') return forbidden()
+    const event = findActiveEvent(String(params.eventId))
+    if (!event) return notFound()
+    if (event.organizer.userId !== mockProfiles[role].userId) return forbidden()
+    mockEvents.items.splice(mockEvents.items.indexOf(event), 1)
+    mockEventMembers.delete(event.eventId)
+    syncEventTag({ ...event, isTag: false })
+    return new HttpResponse(null, { status: 204 })
+  }),
+  http.post(`${endpoint}/:eventId/members/:studentId/chat`, ({ request, params }) => {
+    const role = mockDemoRole(request)
+    if (role !== 'admin' && role !== 'teacher') return forbidden()
+    const event = findActiveEvent(String(params.eventId))
+    if (!event) return notFound()
+    if (event.organizer.userId !== mockProfiles[role].userId) return forbidden()
+    const person = [mockProfiles.student, ...mockCandidates.map(({ profile }) => profile)].find(
+      ({ userId }) => userId === params.studentId,
+    )
+    if (!person || !eventMembers(event.eventId).has(person.userId)) return notFound()
+    const { chat, created } = createMockChat(
+      role,
+      {
+        userId: person.userId,
+        displayName: `${person.firstName} ${person.lastName}`,
+        avatarUrl: person.photos[0] ?? null,
       },
-
-      memberCount: 0,
-
-      memberPreviews: [],
-
-      joined: false,
-    }
-
-    mockEvents.items.push(event)
-
-    return HttpResponse.json(event, {
-      status: 201,
-    })
-  }),
-  http.patch(`${baseUrl}/events/:eventId`, async ({ request, params }) => {
-    await delay(mockConfig.delay)
-
-    if (!isAdmin(request)) {
-      return forbidden()
-    }
-
-    if (mockConfig.failSave) {
-      return unavailable()
-    }
-
-    const event = findActiveEvent(String(params.eventId))
-
-    if (!event) {
-      return notFound()
-    }
-
-    if (event.organizer.userId !== mockProfiles.admin.userId) {
-      return forbidden()
-    }
-
-    const input = validateEventInput(await request.json().catch(() => null), event)
-
-    if (!input) {
-      return validationError()
-    }
-
-    event.title = input.title
-    event.description = input.description
-    event.date = input.date
-
-    return HttpResponse.json(event)
+      { eventId: event.eventId },
+    )
+    return HttpResponse.json(chat, { status: created ? 201 : 200 })
   }),
 ]

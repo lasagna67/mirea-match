@@ -1,5 +1,9 @@
+import { env } from '@/shared/config/env'
+
 import { Moon, Sun } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
+
+import { useDemoSessionStore } from '@/entities/session'
 
 import type { Role } from '@/entities/session'
 import { cn } from '@/shared/lib/cn'
@@ -18,7 +22,6 @@ import { matchQueries } from '@/entities/match'
 
 import { chatQueries } from '@/entities/chat'
 
-import { env } from '@/shared/config/env'
 import { useThemeStore } from '@/shared/model/theme.store'
 import { Brand } from '@/shared/ui/brand'
 
@@ -52,15 +55,16 @@ export function Navigation({
   const { data: incomingLikes } = useQuery({
     ...matchQueries.incoming(),
 
-    enabled: env.enableMocks && role === 'student',
+    enabled: profileReady && role === 'student',
   })
 
   const hasIncomingLikes = Boolean(incomingLikes?.items.length)
 
+  const demo = useDemoSessionStore((state) => Boolean(state.role))
   const { data: chats } = useQuery({
     ...chatQueries.list(role),
 
-    enabled: env.enableMocks && (role === 'student' || role === 'teacher'),
+    enabled: profileReady && (!env.enableMocks || demo),
   })
 
   const unreadMessagesCount =

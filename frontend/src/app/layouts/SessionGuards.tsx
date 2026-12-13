@@ -53,7 +53,7 @@ export function GuestGuard() {
 
 export function SessionHome() {
   const account = useSessionStore((state) => state.account)
-  const home = account?.roles.includes('STUDENT') ? '/search' : '/events'
+  const home = account?.role === 'STUDENT' ? '/search' : '/events'
   return <Navigate to={account?.profileState === 'INCOMPLETE' ? '/onboarding' : home} replace />
 }
 
@@ -80,17 +80,13 @@ export function SessionOnboardingLayout() {
 }
 
 export function EventProfileGuard() {
-  const organizer = useSessionStore((state) =>
-    state.account?.roles.some((role) => role === 'TEACHER' || role === 'ADMIN'),
-  )
-  return organizer ? <Outlet /> : <SessionProfileGuard />
+  const role = useSessionStore((state) => state.account?.role)
+  return role === 'TEACHER' || role === 'ADMIN' ? <Outlet /> : <SessionProfileGuard />
 }
 
 export function RoleGuard({ roles }: { roles: readonly components['schemas']['Role'][] }) {
-  const allowed = useSessionStore((state) =>
-    state.account?.roles.some((role) => roles.includes(role)),
-  )
-  if (!allowed) {
+  const role = useSessionStore((state) => state.account?.role)
+  if (!role || !roles.includes(role)) {
     return (
       <section className="space-y-2 p-6">
         <h1 className="text-xl font-extrabold">Доступ запрещён</h1>

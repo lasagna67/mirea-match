@@ -6,21 +6,26 @@ export type LoginCredentials = operations['login']['requestBody']['content']['ap
 
 export const authApi = {
   async login(credentials: LoginCredentials, signal?: AbortSignal) {
-    type Response = paths['/auth/login']['post']['responses'][200]['content']['application/json']
-    return (await apiClient.post<Response>('/auth/login', credentials, { signal })).data
+    const path = '/auth/login'
+    type Response = paths[typeof path]['post']['responses'][200]['content']['application/json']
+    return (await apiClient.post<Response>(path, credentials, { signal })).data
   },
 
   async me(signal?: AbortSignal) {
-    type Response = paths['/me']['get']['responses'][200]['content']['application/json']
-    return (await apiClient.get<Response>('/me', { signal })).data
+    const path = '/me'
+    type Response = paths[typeof path]['get']['responses'][200]['content']['application/json']
+    return (await apiClient.get<Response>(path, { signal })).data
   },
 
   async refresh() {
-    type Response = paths['/auth/refresh']['post']['responses'][200]['content']['application/json']
-    return (await apiClient.post<Response>('/auth/refresh')).data
+    const path = '/auth/refresh'
+    type Response = paths[typeof path]['post']['responses'][200]['content']['application/json']
+    return (await apiClient.post<Response>(path)).data
   },
 
   async logout() {
-    await apiClient.post<void>('/auth/logout')
+    const path = '/auth/logout'
+    type Response = paths[typeof path]['post']['responses'][204]['content']
+    await apiClient.post<Response>(path)
   },
 }

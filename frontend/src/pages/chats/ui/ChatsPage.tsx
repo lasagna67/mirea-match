@@ -1,16 +1,16 @@
 import { MessageCircle } from 'lucide-react'
 import { Navigate } from 'react-router'
 
-import { useDemoSessionStore } from '@/entities/session'
+import { useChatSession } from '@/entities/chat'
 
 import { ChatList } from '@/widgets/chat-list'
 
 import { PageHeader } from '@/shared/ui/page-header'
 
 export function ChatsPage() {
-  const role = useDemoSessionStore((state) => state.role)
+  const { role } = useChatSession()
 
-  if (role !== 'student' && role !== 'teacher') {
+  if (!role) {
     return <Navigate to="/events" replace />
   }
 

@@ -7,8 +7,13 @@ export function getDefaultFilters(mode: SearchMode = 'FRIENDS'): SearchFilters {
     skills: [],
     gender: '',
     eventId: '',
+    goalIds: [],
+    institutes: [],
+    courses: [],
   }
 }
+
+const isUuid = (value: string) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
 
 function normalizeValues(values: string[]) {
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean))).sort()
@@ -22,7 +27,7 @@ export function readSearchParams(params: URLSearchParams): SearchFilters {
   const filters = getDefaultFilters(mode)
 
   if (mode === 'FRIENDS') {
-    filters.interests = normalizeValues(params.getAll('interest'))
+    filters.interests = normalizeValues(params.getAll('tagId')).filter(isUuid)
 
     const gender = params.get('gender')
 
@@ -32,13 +37,18 @@ export function readSearchParams(params: URLSearchParams): SearchFilters {
   }
 
   if (mode === 'TEAM') {
-    filters.skills = normalizeValues(params.getAll('skill'))
+    filters.skills = normalizeValues(params.getAll('tagId')).filter(isUuid)
   }
 
   if (mode === 'EVENTS') {
     filters.eventId = params.get('eventId') ?? ''
   }
 
+  filters.goalIds = normalizeValues(params.getAll('goalId')).filter(isUuid)
+  filters.institutes = normalizeValues(params.getAll('institute'))
+  filters.courses = normalizeValues(params.getAll('course')).filter((course) =>
+    /^[1-6]$/.test(course),
+  )
   return filters
 }
 
@@ -49,7 +59,7 @@ export function writeSearchParams(filters: SearchFilters): URLSearchParams {
 
   if (filters.mode === 'FRIENDS') {
     normalizeValues(filters.interests).forEach((interest) => {
-      params.append('interest', interest)
+      params.append('tagId', interest)
     })
 
     if (filters.gender) {
@@ -59,7 +69,7 @@ export function writeSearchParams(filters: SearchFilters): URLSearchParams {
 
   if (filters.mode === 'TEAM') {
     normalizeValues(filters.skills).forEach((skill) => {
-      params.append('skill', skill)
+      params.append('tagId', skill)
     })
   }
 
@@ -67,19 +77,27 @@ export function writeSearchParams(filters: SearchFilters): URLSearchParams {
     params.set('eventId', filters.eventId)
   }
 
+  for (const [key, values] of [
+    ['goalId', filters.goalIds],
+    ['institute', filters.institutes],
+    ['course', filters.courses],
+  ] as const) {
+    normalizeValues(values).forEach((value) => params.append(key, value))
+  }
   return params
 }
 
 export function getActiveFiltersCount(filters: SearchFilters) {
+  const shared = filters.goalIds.length + filters.institutes.length + filters.courses.length
   switch (filters.mode) {
     case 'FRIENDS':
-      return filters.interests.length + Number(Boolean(filters.gender))
+      return shared + filters.interests.length + Number(Boolean(filters.gender))
 
     case 'TEAM':
-      return filters.skills.length
+      return shared + filters.skills.length
 
     case 'EVENTS':
-      return Number(Boolean(filters.eventId))
+      return shared + Number(Boolean(filters.eventId))
   }
 }
 

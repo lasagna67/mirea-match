@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { ProfileHeader, profileQueries } from '@/entities/profile'
+import { ProfileHeader, profileQueries, useOwnProfile } from '@/entities/profile'
 
 import { useDemoSessionStore } from '@/entities/session'
 
@@ -38,6 +38,8 @@ function ProfileTags({ tags }: { tags: string[] }) {
 
 export function ProfilePage() {
   const role = useDemoSessionStore((state) => state.role)
+
+  const { data: ownProfile } = useOwnProfile(role)
 
   const { data: profile, isPending, isError, error, refetch } = useQuery(profileQueries.own(role))
 
@@ -117,7 +119,17 @@ export function ProfilePage() {
                   <div className="space-y-2 text-sm text-secondary">
                     <p>Telegram: {profile.telegram || 'Не указан'}</p>
 
-                    <p className="break-all">GitHub: {profile.github || 'Не указан'}</p>
+                    <p className="break-all">Портфолио: {profile.github || 'Не указано'}</p>
+                    {ownProfile?.resumeUrl && (
+                      <a
+                        className="text-primary underline"
+                        href={ownProfile.resumeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Открыть резюме
+                      </a>
+                    )}
                   </div>
                 </ProfileSection>
 

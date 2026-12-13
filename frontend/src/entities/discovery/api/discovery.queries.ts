@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions } from '@tanstack/react-query'
 
 import { discoveryApi } from './discovery.api'
 import { writeSearchParams } from '../model/search-params'
@@ -18,20 +18,12 @@ export const discoveryKeys = {
 
 export const discoveryQueries = {
   list: (filters: SearchFilters) =>
-    queryOptions({
+    infiniteQueryOptions({
       queryKey: discoveryKeys.list(filters),
 
-      queryFn: ({ signal }) => discoveryApi.getList(filters, signal),
-
+      queryFn: ({ signal, pageParam }) => discoveryApi.getList(filters, signal, pageParam),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
       enabled: filters.mode !== 'EVENTS' || Boolean(filters.eventId),
-    }),
-
-  detail: (userId: string) =>
-    queryOptions({
-      queryKey: discoveryKeys.detail(userId),
-
-      queryFn: ({ signal }) => discoveryApi.getById(userId, signal),
-
-      enabled: Boolean(userId),
     }),
 }

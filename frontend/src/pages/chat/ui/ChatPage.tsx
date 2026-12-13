@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Navigate, useNavigate, useParams } from 'react-router'
 
-import { chatQueries } from '@/entities/chat'
+import { chatQueries, useChatConnection, useChatSession } from '@/entities/chat'
 
-import { useDemoSessionStore } from '@/entities/session'
+import type { Role } from '@/entities/session'
 
 import { ChatList } from '@/widgets/chat-list'
 import { ChatThread } from '@/widgets/chat-thread'
@@ -16,7 +16,7 @@ import { PageHeader } from '@/shared/ui/page-header'
 import { ReportUserButton } from '@/features/report-user'
 
 type ChatContentProps = {
-  role: 'student' | 'teacher'
+  role: Role
   chatId: string
 }
 
@@ -112,13 +112,14 @@ function ChatContent({ role, chatId }: ChatContentProps) {
 export function ChatPage() {
   const { chatId = '' } = useParams()
 
-  const role = useDemoSessionStore((state) => state.role)
+  const { role } = useChatSession()
+  const { deleted } = useChatConnection()
 
-  if (role !== 'student' && role !== 'teacher') {
+  if (!role) {
     return <Navigate to="/events" replace />
   }
 
-  if (!chatId) {
+  if (!chatId || deleted.has(chatId)) {
     return <Navigate to="/chats" replace />
   }
 

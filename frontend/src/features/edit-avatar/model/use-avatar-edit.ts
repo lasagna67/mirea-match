@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
 import {
-  confirmAvatarUpload,
-  createAvatarUploadURL,
-  removeAvatar,
+  confirmProfileMedia,
+  createProfileMediaURL,
+  removeProfileMedia,
   uploadAvatar,
   useRefreshOwnAvatar,
+  getProfileSession,
 } from '@/entities/profile'
-import { realSessionRecovery, useSessionStore } from '@/entities/session'
+import type { ProfileMedia } from '@/entities/profile'
+import type { Role } from '@/entities/session'
 import { normalizeApiError } from '@/shared/api'
 
 const messages = {
@@ -21,8 +23,13 @@ const messages = {
 type Stage = keyof typeof messages
 type Action = { file: File } | { objectKey: string } | { remove: true } | { refresh: true }
 
-export function useAvatarEdit(userId: string, clearFile: () => void) {
-  const refresh = useRefreshOwnAvatar(userId)
+export function useAvatarEdit(
+  userId: string,
+  clearFile: () => void,
+  target: ProfileMedia = 'avatar',
+  demoRole?: Role,
+) {
+  const refresh = useRefreshOwnAvatar(userId, demoRole)
   const active = useRef<AbortController | null>(null)
   const pending = useRef<{ objectKey: string; session: AbortSignal } | null>(null)
   const [stage, setStage] = useState<Stage>()
@@ -42,8 +49,8 @@ export function useAvatarEdit(userId: string, clearFile: () => void) {
   }
 
   async function run(action: Action) {
-    const session = realSessionRecovery.current()
-    if (active.current || !session || useSessionStore.getState().account?.userId !== userId) {
+    const session = getProfileSession(userId, demoRole)
+    if (active.current || !session) {
       return
     }
 
@@ -60,7 +67,7 @@ export function useAvatarEdit(userId: string, clearFile: () => void) {
       if ('file' in action) {
         pending.current = null
         setStage(step)
-        const signed = await createAvatarUploadURL({ sizeBytes: action.file.size }, signal)
+        const signed = await createProfileMediaURL(target, action.file.size, signal, demoRole)
         signal.throwIfAborted()
         step = 'upload'
         setStage(step)
@@ -72,14 +79,14 @@ export function useAvatarEdit(userId: string, clearFile: () => void) {
       } else if ('remove' in action) {
         pending.current = null
         setStage(step)
-        await removeAvatar(signal)
+        await removeProfileMedia(target, signal, demoRole)
       }
 
       signal.throwIfAborted()
       if (objectKey !== undefined) {
         step = 'confirm'
         setStage(step)
-        await confirmAvatarUpload({ objectKey }, signal)
+        await confirmProfileMedia(target, objectKey, signal, demoRole)
       }
 
       signal.throwIfAborted()
@@ -87,8 +94,14 @@ export function useAvatarEdit(userId: string, clearFile: () => void) {
       clearFile()
       step = 'refresh'
       setStage(step)
-      await refresh(signal, 'remove' in action)
-      setNotice('remove' in action ? 'Фотография удалена.' : 'Профиль обновлён.')
+      await refresh(signal, 'remove' in action && (target === 'avatar' || target === 1))
+      setNotice(
+        'remove' in action
+          ? target === 'resume'
+            ? 'Резюме удалено.'
+            : 'Фотография удалена.'
+          : 'Профиль обновлён.',
+      )
     } catch (failure) {
       if (signal.aborted) {
         if (controller.signal.aborted && !session.signal.aborted) setNotice('Загрузка отменена.')
@@ -96,7 +109,13 @@ export function useAvatarEdit(userId: string, clearFile: () => void) {
       }
       const expired =
         step === 'upload' && failure instanceof Error && failure.message === 'AVATAR_URL_EXPIRED'
-      setError(expired ? 'Срок ссылки истёк. Загрузите фотографию снова.' : messages[step])
+      setError(
+        expired
+          ? 'Срок ссылки истёк. Загрузите фотографию снова.'
+          : target === 'resume'
+            ? 'Не удалось сохранить изменение резюме.'
+            : messages[step],
+      )
       if (step === 'refresh') setRetry('refresh')
       if (step === 'confirm' && objectKey !== undefined) {
         const { status } = normalizeApiError(failure)

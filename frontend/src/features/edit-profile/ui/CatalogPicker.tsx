@@ -2,7 +2,8 @@ import { Plus, Search, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { useCatalog, useCatalogTitles, useCreateCatalogTerm } from '@/entities/catalog'
-import type { CatalogKind, CatalogTerm } from '@/entities/catalog'
+import type { Role } from '@/entities/session'
+import type { CatalogKind, CatalogTerm, TagType } from '@/entities/catalog'
 import { normalizeApiError } from '@/shared/api'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
@@ -12,6 +13,10 @@ type Props = {
   kind: CatalogKind
   label: string
   limit: number
+  maxTotalReached?: boolean
+  type?: TagType
+  demoRole?: Role
+  canCreate: boolean
   ids: string[]
   initialIds: string[]
   error?: string
@@ -24,6 +29,10 @@ export function CatalogPicker({
   kind,
   label,
   limit,
+  maxTotalReached,
+  type,
+  demoRole,
+  canCreate,
   ids,
   initialIds,
   error,
@@ -33,15 +42,16 @@ export function CatalogPicker({
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<CatalogTerm[]>([])
-  const catalog = useCatalog(userId, kind, search)
-  const saved = useCatalogTitles(userId, kind, initialIds)
-  const create = useCreateCatalogTerm(userId, kind)
+  const target = kind === 'tags' ? { kind, type } : { kind }
+  const catalog = useCatalog(userId, target, search, demoRole)
+  const saved = useCatalogTitles(userId, kind, initialIds, demoRole)
+  const create = useCreateCatalogTerm(userId, target, demoRole)
   const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
   const titles = new Map(
     [...items, ...(saved.data ?? []), ...chosen].map((term) => [term.id, term.title]),
   )
   const title = input.trim()
-  const full = ids.length >= limit
+  const full = maxTotalReached || ids.length >= limit
   const tooLong = [...title].length > 80
 
   function select(term: CatalogTerm) {
@@ -121,15 +131,17 @@ export function CatalogPicker({
             </Button>
           }
         />
-        <Button
-          variant="secondary"
-          loading={create.isPending}
-          disabled={!title || tooLong || full}
-          onClick={() => void createTerm()}
-        >
-          <Plus size={18} aria-hidden="true" />
-          Создать и выбрать
-        </Button>
+        {canCreate && (
+          <Button
+            variant="secondary"
+            loading={create.isPending}
+            disabled={!title || tooLong || full}
+            onClick={() => void createTerm()}
+          >
+            <Plus size={18} aria-hidden="true" />
+            Создать и выбрать
+          </Button>
+        )}
       </div>
       {full && <p className="text-sm text-secondary">Достигнут лимит выбора</p>}
       {create.isError && (

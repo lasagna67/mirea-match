@@ -26,7 +26,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
   const { accountId, canManage } = useEventViewer(real)
   const relationParam = params.get('relation')
   const relation =
-    real && (relationParam === 'created' || relationParam === 'joined') ? relationParam : undefined
+    relationParam === 'created' || relationParam === 'joined' ? relationParam : undefined
 
   const view = params.get('view') === 'calendar' ? 'calendar' : 'list'
 
@@ -104,7 +104,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
             : 'Отметь мероприятие, чтобы найти людей, которые тоже собираются его посетить.'}
         </p>
 
-        {real && (
+        {
           <div className="space-y-2">
             <label className="block max-w-sm space-y-1 text-sm font-semibold">
               <span>Показывать мероприятия</span>
@@ -125,7 +125,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
             </label>
             <p className="text-xs text-muted">Фильтрация по тегам пока недоступна.</p>
           </div>
-        )}
+        }
 
         <div
           role="group"

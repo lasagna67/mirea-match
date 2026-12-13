@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react'
 
 import { AvatarEditor } from '@/features/edit-avatar'
 import { useCatalogTitles } from '@/entities/catalog'
-import type { CatalogKind } from '@/entities/catalog'
+import type { CatalogKind, TagType } from '@/entities/catalog'
 import { useOwnProfile } from '@/entities/profile'
 import { useSessionStore } from '@/entities/session'
 import { Avatar } from '@/shared/ui/avatar'
@@ -16,18 +16,26 @@ function ProfileTerms({
   kind,
   userId,
   ids,
+  type,
 }: {
   title: string
   kind: CatalogKind
   userId: string
   ids: string[]
+  type?: TagType
 }) {
   const terms = useCatalogTitles(userId, kind, ids)
+  const visibleIds =
+    type && terms.data
+      ? ids.filter((id) =>
+          terms.data?.some((term) => term.id === id && 'type' in term && term.type === type),
+        )
+      : ids
   const lookup = new Map(terms.data?.map(({ id, title }) => [id, title]))
   return (
     <section className="space-y-3 border-t border-border py-4">
       <h2 className="font-extrabold lg:text-section">{title}</h2>
-      {!ids.length && <p className="text-sm text-secondary">Пока ничего не добавлено</p>}
+      {!visibleIds.length && <p className="text-sm text-secondary">Пока ничего не добавлено</p>}
       {ids.length > 0 && terms.isPending && (
         <p role="status" className="text-sm">
           Загрузка названий…
@@ -45,7 +53,7 @@ function ProfileTerms({
       )}
       <div className="flex flex-wrap gap-2">
         {terms.data &&
-          ids.map((id) => <Badge key={id}>{lookup.get(id) ?? 'Значение недоступно'}</Badge>)}
+          visibleIds.map((id) => <Badge key={id}>{lookup.get(id) ?? 'Значение недоступно'}</Badge>)}
       </div>
     </section>
   )
@@ -88,7 +96,7 @@ export function OwnProfilePage() {
               <div className="min-w-0 space-y-1 wrap-anywhere">
                 {name && <h2 className="text-xl font-extrabold">{name}</h2>}
                 <p className="text-sm text-secondary">{account.email}</p>
-                <p className="text-sm text-secondary">{account.roles.join(', ')}</p>
+                <p className="text-sm text-secondary">{account.role}</p>
                 <p className="text-sm">
                   {(profile?.state ?? account.profileState) === 'COMPLETE'
                     ? 'Анкета заполнена'
@@ -125,9 +133,30 @@ export function OwnProfilePage() {
                 {profile.bio && (
                   <p className="text-sm wrap-anywhere whitespace-pre-wrap">{profile.bio}</p>
                 )}
+                {profile.telegram && (
+                  <p className="text-sm break-all">Telegram: {profile.telegram}</p>
+                )}
+                {profile.portfolioUrl && /^https?:\/\//.test(profile.portfolioUrl) && (
+                  <a
+                    className="text-sm text-primary underline"
+                    href={profile.portfolioUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Портфолио
+                  </a>
+                )}
                 <ProfileTerms
-                  title="Теги"
+                  title="Интересы"
                   kind="tags"
+                  type="INTEREST"
+                  userId={account.userId}
+                  ids={profile.tagIds ?? []}
+                />
+                <ProfileTerms
+                  title="Hard skills"
+                  kind="tags"
+                  type="SKILL"
                   userId={account.userId}
                   ids={profile.tagIds ?? []}
                 />

@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 
 import { authFailure, testAuthHandlers, testSession } from '@/app/mocks/handlers/auth'
 import { server } from '@/app/testing/server'
-import { setCsrfToken } from '@/shared/api'
+import { apiClient, setCsrfToken } from '@/shared/api'
 
 import { authApi } from './auth.api'
 
@@ -29,6 +29,18 @@ it('passes AbortSignal to me', async () => {
   controller.abort()
   await expect(authApi.me(controller.signal)).rejects.toMatchObject({ code: 'ERR_CANCELED' })
   expect(request).not.toHaveBeenCalled()
+})
+
+it('rejects login bodies outside the contract before creating a session', async () => {
+  server.use(...testAuthHandlers())
+  await expect(
+    apiClient.post('/auth/login', {
+      email: testSession.account.email,
+      password: 'test-only',
+      role: 'ADMIN',
+    }),
+  ).rejects.toMatchObject({ status: 400 })
+  await expect(authApi.me()).rejects.toMatchObject({ status: 401 })
 })
 
 it('leaves auth POSTs to browser Origin and omits authorization and CSRF', async () => {

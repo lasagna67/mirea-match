@@ -45,7 +45,7 @@ export async function handleReports(request, response, context) {
       })
       send(response, 201, receipt)
     }
-  } else if (adminRoute && !account.roles.includes('ADMIN')) {
+  } else if (adminRoute && account.role !== 'ADMIN') {
     failure(response, 403, 'FORBIDDEN')
   } else if (adminRoute && method === 'GET' && !adminRoute[1]) {
     const status = searchParams.get('status')

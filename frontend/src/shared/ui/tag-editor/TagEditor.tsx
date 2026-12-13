@@ -9,9 +9,17 @@ type TagEditorProps = {
   value: string[]
   onChange: (value: string[]) => void
   allowCustom?: boolean
+  labels?: ReadonlyMap<string, string>
 }
 
-export function TagEditor({ title, options, value, onChange, allowCustom = true }: TagEditorProps) {
+export function TagEditor({
+  title,
+  options,
+  value,
+  onChange,
+  allowCustom = true,
+  labels,
+}: TagEditorProps) {
   const [custom, setCustom] = useState('')
 
   const tags = Array.from(new Set([...options, ...value]))
@@ -57,7 +65,7 @@ export function TagEditor({ title, options, value, onChange, allowCustom = true 
                   : 'border-input-border bg-background text-secondary',
               )}
             >
-              {tag}
+              {labels?.get(tag) ?? tag}
 
               {selected && <Check size={14} />}
             </button>

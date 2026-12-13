@@ -51,9 +51,7 @@ function accept(info: SessionInfo, expected: AbortController) {
   const previous = getState().account
   if (
     previous &&
-    (previous.userId !== info.account.userId ||
-      previous.roles.length !== info.account.roles.length ||
-      previous.roles.some((role) => !info.account.roles.includes(role)))
+    (previous.userId !== info.account.userId || previous.role !== info.account.role)
   ) {
     clearAccount()
   }

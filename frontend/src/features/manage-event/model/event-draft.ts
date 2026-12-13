@@ -1,7 +1,7 @@
 import { getTodayKey } from '@/entities/event'
 import type { EventCreate, EventDetail, EventPatch } from '@/entities/event'
 
-export type EventDraft = Pick<EventCreate, 'title' | 'description' | 'date'>
+export type EventDraft = Pick<EventCreate, 'title' | 'description' | 'date' | 'isTag' | 'tagIds'>
 
 export function validateEventDraft(draft: Partial<EventDraft>) {
   const errors: Partial<Record<keyof EventDraft, string>> = {}
@@ -39,6 +39,11 @@ export function getEventPatch(draft: EventDraft, original: EventDetail): EventPa
       patch[field] = draft[field]
     }
   }
+  if (draft.isTag !== original.isTag) patch.isTag = draft.isTag
+  const previous = original.tags?.map(({ id }) => id) ?? []
+  const next = draft.tagIds ?? []
+  if (next.length !== previous.length || next.some((id, index) => id !== previous[index]))
+    patch.tagIds = next
   return patch
 }
 

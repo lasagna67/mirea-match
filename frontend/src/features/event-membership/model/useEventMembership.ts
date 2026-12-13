@@ -23,14 +23,8 @@ export function useEventMembership(eventId: string, accountId?: string) {
         queryClient.invalidateQueries({ queryKey: detail }),
         queryClient.invalidateQueries({ queryKey: eventKeys.members(eventId, accountId) }),
         queryClient.invalidateQueries({ queryKey: eventKeys.lists(accountId) }),
-        ...(!accountId
-          ? [
-              queryClient.invalidateQueries({
-                queryKey: discoveryKeys.lists(),
-                refetchType: 'none',
-              }),
-            ]
-          : []),
+        queryClient.invalidateQueries({ queryKey: eventKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: discoveryKeys.lists(), refetchType: 'none' }),
       ])
     },
   })

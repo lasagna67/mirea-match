@@ -1,4 +1,6 @@
 import { apiClient } from '@/shared/api'
+import type { Role } from '@/entities/session'
+import { profileRequest } from './own-profile.api'
 
 import type { components, operations } from '@/shared/api'
 
@@ -54,4 +56,45 @@ export function getPresignedExpiry(value: string) {
   if (!parts || !Number.isFinite(ttl) || ttl <= 0) return undefined
   const [, year, month, day, hour, minute, second] = parts
   return Date.parse(`${year}-${month}-${day}T${hour}:${minute}:${second}Z`) + ttl * 1000
+}
+
+export type ProfileMedia = 'avatar' | 'resume' | number
+
+export async function createProfileMediaURL(
+  target: ProfileMedia,
+  sizeBytes: number,
+  signal?: AbortSignal,
+  demoRole?: Role,
+) {
+  const config = profileRequest(signal, demoRole)
+  if (typeof target === 'number') {
+    const input: components['schemas']['PhotoUploadURLRequest'] = { sizeBytes, position: target }
+    return (await apiClient.post<AvatarUploadURL>('/me/profile/photos/upload-url', input, config))
+      .data
+  }
+  const input: components['schemas']['ResumeUploadURLRequest'] = { sizeBytes }
+  return (await apiClient.post<AvatarUploadURL>(`/me/profile/${target}/upload-url`, input, config))
+    .data
+}
+
+function mediaPath(target: ProfileMedia) {
+  return typeof target === 'number' ? `/me/profile/photos/${target}` : `/me/profile/${target}`
+}
+
+export async function confirmProfileMedia(
+  target: ProfileMedia,
+  objectKey: string,
+  signal?: AbortSignal,
+  demoRole?: Role,
+) {
+  const input: AvatarUploadConfirmation = { objectKey }
+  await apiClient.put<void>(mediaPath(target), input, profileRequest(signal, demoRole))
+}
+
+export async function removeProfileMedia(
+  target: ProfileMedia,
+  signal?: AbortSignal,
+  demoRole?: Role,
+) {
+  await apiClient.delete<void>(mediaPath(target), profileRequest(signal, demoRole))
 }

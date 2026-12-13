@@ -1,4 +1,4 @@
-import type { ReportStatus } from './types'
+import type { ReportReasonCode, ReportStatus } from './types'
 
 export const reportDescriptionLimit = 1000
 
@@ -11,7 +11,7 @@ export const reportReasons = [
     label: 'Неприемлемый контент',
   },
   { code: 'other', label: 'Другое' },
-] as const
+] as const satisfies readonly { code: ReportReasonCode; label: string }[]
 
 export const reportStatusLabels: Record<ReportStatus, string> = {
   OPEN: 'Новая',
@@ -34,9 +34,7 @@ export function getReportReasonLabel(code: string) {
   return reportReasons.find((reason) => reason.code === code)?.label ?? code
 }
 
-export type ReportReason = (typeof reportReasons)[number]['code']
-
-export function isReportReason(value: string): value is ReportReason {
+export function isReportReason(value: string): value is ReportReasonCode {
   return reportReasons.some(({ code }) => code === value)
 }
 

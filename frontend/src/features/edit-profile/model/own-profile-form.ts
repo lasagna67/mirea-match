@@ -2,65 +2,59 @@ import type { OwnProfile, ProfilePatch, ProfileReplace } from '@/entities/profil
 
 export const profileBioLimit = 1000
 
-export const textFields = [
-  { name: 'firstName', label: 'Имя', max: 80, required: true },
-  { name: 'lastName', label: 'Фамилия', max: 80, required: true },
-  { name: 'institute', label: 'Институт', max: 120, required: true },
-  { name: 'academicGroup', label: 'Учебная группа', max: 32, required: true },
-  { name: 'bio', label: 'О себе', max: profileBioLimit, required: false },
+export const universityFields = [
+  { name: 'firstName', label: 'Имя' },
+  { name: 'lastName', label: 'Фамилия' },
+  { name: 'institute', label: 'Институт' },
+  { name: 'academicGroup', label: 'Учебная группа' },
+  { name: 'course', label: 'Курс' },
 ] as const
 
-const courseField = { name: 'course', label: 'Курс' } as const
-const requiredFields = [...textFields.filter(({ required }) => required), courseField]
-
-export function getRequiredProfileFields(errors: ProfileFormErrors) {
-  return requiredFields.map(({ name, label }) => ({ id: name, label, completed: !errors[name] }))
+type FormValues = Pick<ProfileReplace, 'tagIds' | 'goalIds'> & {
+  bio: string
+  gender: ProfileReplace['gender'] | ''
+  telegram: string
+  portfolioUrl: string
 }
-
-type TextField = (typeof textFields)[number]['name']
-type FormValues = Record<TextField | 'course', string> & Pick<ProfileReplace, 'tagIds' | 'goalIds'>
 export type ProfileFormErrors = Partial<Record<keyof FormValues, string>>
 
 export function toForm(profile: OwnProfile | null): FormValues {
   return {
-    firstName: profile?.firstName ?? '',
-    lastName: profile?.lastName ?? '',
-    institute: profile?.institute ?? '',
-    academicGroup: profile?.academicGroup ?? '',
     bio: profile?.bio ?? '',
-    course: profile?.course?.toString() ?? '',
+    gender: profile?.gender ?? '',
+    telegram: profile?.telegram ?? '',
+    portfolioUrl: profile?.portfolioUrl ?? '',
     tagIds: profile?.tagIds ?? [],
     goalIds: profile?.goalIds ?? [],
   }
 }
 
-export function toReplace(values: FormValues): ProfileReplace {
+export function toReplace(values: FormValues): ProfileReplace | undefined {
+  if (!values.gender) return
   return {
-    firstName: values.firstName.trim(),
-    lastName: values.lastName.trim(),
-    institute: values.institute.trim(),
-    academicGroup: values.academicGroup.trim(),
-    bio: values.bio,
-    course: Number(values.course),
+    gender: values.gender,
+    bio: values.bio.trim(),
+    telegram: values.telegram.trim() || null,
+    portfolioUrl: values.portfolioUrl.trim() || null,
     tagIds: values.tagIds,
     goalIds: values.goalIds,
   }
 }
 
-export function toPatch(values: FormValues, profile: OwnProfile | null): ProfilePatch {
-  const next = toReplace(values)
+export function toPatch(values: FormValues, profile: OwnProfile): ProfilePatch {
   const previous = toForm(profile)
   const patch: ProfilePatch = {}
-  for (const { name } of textFields) {
-    if (values[name] !== previous[name] && next[name] !== previous[name]) patch[name] = next[name]
+  if (values.bio.trim() !== previous.bio.trim()) patch.bio = values.bio.trim()
+  if (values.gender && values.gender !== previous.gender) patch.gender = values.gender
+  for (const name of ['telegram', 'portfolioUrl'] as const) {
+    if (values[name].trim() !== previous[name].trim()) patch[name] = values[name].trim() || null
   }
-  if (next.course !== profile?.course) patch.course = next.course
   for (const name of ['tagIds', 'goalIds'] as const) {
     if (
-      next[name].length !== previous[name].length ||
-      next[name].some((id, index) => id !== previous[name][index])
+      values[name].length !== previous[name].length ||
+      values[name].some((id, index) => id !== previous[name][index])
     ) {
-      patch[name] = next[name]
+      patch[name] = values[name]
     }
   }
   return patch
@@ -68,20 +62,20 @@ export function toPatch(values: FormValues, profile: OwnProfile | null): Profile
 
 export function validateProfile(values: FormValues): ProfileFormErrors {
   const errors: ProfileFormErrors = {}
-  const input = toReplace(values)
-  for (const { name, max, required } of textFields) {
-    const length = [...(input[name] ?? '')].length
-    if (required && !length) errors[name] = 'Заполните поле.'
-    else if (length > max) errors[name] = `Максимум ${max} символов.`
-  }
-  if (!Number.isInteger(input.course) || input.course < 1 || input.course > 6) {
-    errors.course = 'Укажите курс от 1 до 6.'
+  if ([...values.bio.trim()].length > profileBioLimit) errors.bio = 'Максимум 1000 символов.'
+  if ([...values.telegram.trim()].length > 128) errors.telegram = 'Максимум 128 символов.'
+  const portfolio = values.portfolioUrl.trim()
+  if (
+    portfolio &&
+    (!/^https?:\/\//.test(portfolio) || !URL.canParse(portfolio) || portfolio.length > 2048)
+  ) {
+    errors.portfolioUrl = 'Укажите ссылку HTTP или HTTPS.'
   }
   for (const [name, max] of [
     ['tagIds', 10],
     ['goalIds', 3],
   ] as const) {
-    const ids = input[name]
+    const ids = values[name]
     if (ids.length > max) errors[name] = `Выберите не более ${max} значений.`
     else if (
       new Set(ids.map((id) => id.toLowerCase())).size !== ids.length ||

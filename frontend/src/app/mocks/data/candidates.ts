@@ -1,11 +1,13 @@
 import type { Candidate, Gender } from '@/entities/discovery'
 
-import { mockEvents } from './events'
+import { eventMembers, mockEvents } from './events'
 
 type MockCandidate = {
   profile: Candidate
   gender: Gender
   eventIds: string[]
+  complete?: boolean
+  discoveryEnabled?: boolean
 }
 
 const eventIds = mockEvents.items.map((event) => event.eventId)
@@ -13,7 +15,7 @@ const eventIds = mockEvents.items.map((event) => event.eventId)
 export const mockCandidates: MockCandidate[] = [
   {
     profile: {
-      userId: 'demo-alexander',
+      userId: '267c3894-75c8-5bb3-bda8-3b6f4d519f1b',
       firstName: 'Александр',
       lastName: 'Иванов',
       institute: 'ИИТ',
@@ -32,7 +34,7 @@ export const mockCandidates: MockCandidate[] = [
   },
   {
     profile: {
-      userId: 'demo-anna',
+      userId: 'c3c60240-64a8-56df-bedd-f255e8d95141',
       firstName: 'Анна',
       lastName: 'Петрова',
       institute: 'ИИТ',
@@ -51,7 +53,7 @@ export const mockCandidates: MockCandidate[] = [
   },
   {
     profile: {
-      userId: 'demo-dmitry',
+      userId: 'e4425621-b0dd-52c5-a6af-cebe3d814be3',
       firstName: 'Дмитрий',
       lastName: 'Волков',
       institute: 'ИИ',
@@ -70,7 +72,7 @@ export const mockCandidates: MockCandidate[] = [
   },
   {
     profile: {
-      userId: 'demo-maria',
+      userId: '4cad705e-9abf-57f2-adc5-01b7d97d0a9e',
       firstName: 'Мария',
       lastName: 'Соколова',
       institute: 'ИИТ',
@@ -88,3 +90,10 @@ export const mockCandidates: MockCandidate[] = [
     eventIds,
   },
 ]
+
+const joinedAt = '2027-01-01T00:00:00Z'
+for (const candidate of mockCandidates) {
+  for (const eventId of candidate.eventIds)
+    eventMembers(eventId).set(candidate.profile.userId, joinedAt)
+}
+eventMembers(eventIds[1]).set('d48b72dd-f191-4d2a-abb8-13213955e996', joinedAt)

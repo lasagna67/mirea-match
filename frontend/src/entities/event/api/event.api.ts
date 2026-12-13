@@ -1,8 +1,12 @@
+import { useDemoSessionStore } from '@/entities/session'
+
 import { apiClient } from '@/shared/api'
 
 import type { operations } from '@/shared/api'
 
 import type { EventListParams, EventMemberParams } from '../model/types'
+
+const demoHeaders = () => ({ 'X-Demo-Role': useDemoSessionStore.getState().role ?? undefined })
 
 export const eventApi = {
   async getList(params: EventListParams = {}, signal?: AbortSignal) {
@@ -10,6 +14,7 @@ export const eventApi = {
       operations['listEvents']['responses'][200]['content']['application/json']
     >('/events', {
       params,
+      headers: demoHeaders(),
       signal,
     })
 
@@ -23,6 +28,7 @@ export const eventApi = {
     const { data } = await apiClient.get<
       operations['getEvent']['responses'][200]['content']['application/json']
     >(`/events/${encodeURIComponent(eventId)}`, {
+      headers: demoHeaders(),
       signal,
     })
 
@@ -36,7 +42,7 @@ export const eventApi = {
   ) {
     const { data } = await apiClient.get<
       operations['listEventMembers']['responses'][200]['content']['application/json']
-    >(`/events/${encodeURIComponent(eventId)}/members`, { params, signal })
+    >(`/events/${encodeURIComponent(eventId)}/members`, { params, signal, headers: demoHeaders() })
 
     return data
   },
@@ -46,6 +52,7 @@ export const eventApi = {
     signal?: AbortSignal,
   ): Promise<void> {
     await apiClient.put<void>(`/events/${encodeURIComponent(eventId)}/members/me`, undefined, {
+      headers: demoHeaders(),
       signal,
     })
   },
@@ -54,7 +61,10 @@ export const eventApi = {
     eventId: operations['leaveEvent']['parameters']['path']['eventId'],
     signal?: AbortSignal,
   ): Promise<void> {
-    await apiClient.delete<void>(`/events/${encodeURIComponent(eventId)}/members/me`, { signal })
+    await apiClient.delete<void>(`/events/${encodeURIComponent(eventId)}/members/me`, {
+      signal,
+      headers: demoHeaders(),
+    })
   },
 
   async create(
@@ -87,5 +97,22 @@ export const eventApi = {
     })
 
     return data
+  },
+  async remove(eventId: string, signal?: AbortSignal) {
+    await apiClient.delete<void>(`/events/${encodeURIComponent(eventId)}`, {
+      signal,
+      headers: demoHeaders(),
+    })
+  },
+  async openMemberChat(eventId: string, studentId: string, signal?: AbortSignal) {
+    type Response =
+      operations['createEventMemberChat']['responses'][200]['content']['application/json']
+    return (
+      await apiClient.post<Response>(
+        `/events/${encodeURIComponent(eventId)}/members/${encodeURIComponent(studentId)}/chat`,
+        undefined,
+        { signal, headers: demoHeaders() },
+      )
+    ).data
   },
 }

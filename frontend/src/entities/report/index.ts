@@ -12,6 +12,7 @@ export {
 
 export type {
   ReportStatus,
+  ReportReasonCode,
   CreateReport,
   ReportReceipt,
   AdminReport,

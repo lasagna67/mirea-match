@@ -3,15 +3,19 @@ import { profileHandlers } from './profile'
 import { discoveryHandlers } from './discovery'
 import { matchHandlers } from './matches'
 import { chatHandlers } from './chats'
+import { chatSocketHandler } from './chat-socket'
 import { settingsHandlers } from './settings'
 import { reportHandlers } from './reports'
+import { catalogHandlers } from './catalog'
 
 export const handlers = [
   ...eventHandlers,
   ...profileHandlers,
+  ...catalogHandlers,
   ...discoveryHandlers,
   ...matchHandlers,
   ...chatHandlers,
+  chatSocketHandler,
   ...settingsHandlers,
   ...reportHandlers,
 ]

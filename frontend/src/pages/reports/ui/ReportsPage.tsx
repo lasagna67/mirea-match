@@ -67,12 +67,12 @@ export function ReportsPage({ real = false }: { real?: boolean }) {
 
   if (!real) {
     return role === 'admin' ? (
-      <ReportsDashboard accountId="demo-admin" demoRole={role} />
+      <ReportsDashboard accountId="d48b72dd-f191-4d2a-abb8-13213955e998" demoRole={role} />
     ) : (
       <Navigate to="/events" replace />
     )
   }
-  if (!account?.roles.includes('ADMIN') || loggingOut) return null
+  if (account?.role !== 'ADMIN' || loggingOut) return null
   return <ReportsDashboard key={account.userId} accountId={account.userId} demoRole={null} />
 }
 
@@ -95,7 +95,7 @@ function ReportsDashboard({ accountId, demoRole }: { accountId: string; demoRole
   function sessionIsCurrent(signal?: AbortSignal) {
     if (demoRole) return useDemoSessionStore.getState().role === demoRole
     const account = useSessionStore.getState().account
-    return !signal?.aborted && account?.userId === accountId && account.roles.includes('ADMIN')
+    return !signal?.aborted && account?.userId === accountId && account.role === 'ADMIN'
   }
 
   const updateStatus = useMutation({

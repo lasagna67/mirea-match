@@ -8,6 +8,7 @@ function createPrivacy(): ProfilePrivacy {
   return {
     discoveryEnabled: true,
     showAcademicGroup: true,
+    profileAccess: 'LINKS',
   }
 }
 

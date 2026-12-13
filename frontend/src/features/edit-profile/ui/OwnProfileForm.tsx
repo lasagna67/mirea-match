@@ -1,16 +1,18 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { useSaveOwnProfile } from '@/entities/profile'
+import { getProfileCompletion, getProfileSession, useSaveOwnProfile } from '@/entities/profile'
 import type { OwnProfile } from '@/entities/profile'
-import { realSessionRecovery, syncSessionAccount, useSessionStore } from '@/entities/session'
+import { syncSessionAccount, useSessionStore } from '@/entities/session'
+import type { Role } from '@/entities/session'
+import { useCatalogTitles } from '@/entities/catalog'
+import { ProfileMediaEditor } from '@/features/edit-avatar'
 import { normalizeApiError } from '@/shared/api'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import {
-  getRequiredProfileFields,
   profileBioLimit,
-  textFields,
+  universityFields,
   toForm,
   toPatch,
   toReplace,
@@ -25,33 +27,47 @@ export function OwnProfileForm({
   userId,
   onboarding,
   onSaved,
+  demoRole,
 }: {
   profile: OwnProfile
   userId: string
   onboarding: boolean
   onSaved: () => void
+  demoRole?: Role
 }) {
+  const genderId = useId()
   const [baseline, setBaseline] = useState(profile)
   const [values, setValues] = useState(() => toForm(profile))
   const [errors, setErrors] = useState<ProfileFormErrors>({})
   const [feedback, setFeedback] = useState('')
   const [syncNeeded, setSyncNeeded] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [creating, setCreating] = useState({ tags: false, goals: false })
+  const [creating, setCreating] = useState({ INTEREST: false, SKILL: false, goals: false })
   const locked = useRef(false)
   const validation = validateProfile(values)
-  const mutation = useSaveOwnProfile(userId)
+  const mutation = useSaveOwnProfile(userId, demoRole)
   const loggingOut = useSessionStore((state) => state.loggingOut)
-  const disabled = busy || loggingOut || creating.tags || creating.goals
+  const accountRole = useSessionStore((state) => state.account?.role)
+  const canCreate = demoRole ? demoRole === 'admin' : accountRole === 'ADMIN'
+  const selected = useCatalogTitles(userId, 'tags', values.tagIds, demoRole)
+  const tags = (selected.data ?? []).filter((term) => 'type' in term)
+  const { fields: progress, isComplete: complete } = getProfileCompletion({
+    photos: profile.photos ?? [],
+    bio: validation.bio ? '' : values.bio,
+    gender: values.gender,
+    tags,
+  })
+  const disabled = busy || loggingOut || Object.values(creating).some(Boolean)
+  const needsComplete = onboarding || (demoRole === 'student' && baseline.state === 'COMPLETE')
 
   async function verify(signal: AbortSignal) {
     try {
       const account = await syncSessionAccount(signal)
       setSyncNeeded(false)
-      if (account.profileState === 'COMPLETE') onSaved()
+      if (!onboarding || account.profileState === 'COMPLETE') onSaved()
       else
         setFeedback(
-          'Анкета сохранена. Сервер считает её незаполненной. Проверьте имя, фамилию, институт, курс и учебную группу.',
+          'Анкета сохранена. Сервер считает её незаполненной. Проверьте фото, описание, пол, интересы и навыки.',
         )
     } catch {
       if (signal.aborted) return
@@ -61,7 +77,7 @@ export function OwnProfileForm({
   }
 
   async function retryCheck() {
-    const session = realSessionRecovery.current()
+    const session = getProfileSession(userId, demoRole)
     if (!session || locked.current) return
     locked.current = true
     setBusy(true)
@@ -75,7 +91,7 @@ export function OwnProfileForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || locked.current || syncNeeded) return
+    if (disabled || locked.current || syncNeeded || (needsComplete && !complete)) return
     setFeedback('')
     setErrors(validation)
     const firstInvalid = Object.keys(validation)[0]
@@ -85,11 +101,11 @@ export function OwnProfileForm({
       return
     }
 
-    const replace = baseline.state === 'INCOMPLETE' && !baseline.firstName && !baseline.lastName
+    const replace =
+      baseline.state === 'INCOMPLETE' && !baseline.gender ? toReplace(values) : undefined
     const patch = toPatch(values, baseline)
     if (!replace && !Object.keys(patch).length) {
-      if (onboarding)
-        setFeedback('Сервер считает анкету незаполненной. Проверьте обязательные поля.')
+      if (onboarding && !demoRole) await retryCheck()
       else onSaved()
       return
     }
@@ -99,12 +115,15 @@ export function OwnProfileForm({
     try {
       const result = await mutation.mutateAsync(
         replace
-          ? { replace: { ...toReplace(values), interestedEventIds: baseline.interestedEventIds } }
+          ? { replace: { ...replace, interestedEventIds: baseline.interestedEventIds } }
           : { patch },
       )
       setBaseline(result.profile)
       setValues(toForm(result.profile))
-      await verify(result.signal)
+      if (demoRole) {
+        if (!onboarding || result.profile.state === 'COMPLETE') onSaved()
+        else setFeedback('Проверьте обязательные поля анкеты.')
+      } else await verify(result.signal)
     } catch (error) {
       const failure = normalizeApiError(error)
       setErrors(
@@ -121,13 +140,13 @@ export function OwnProfileForm({
     }
   }
 
-  const managed = baseline.universityManagedFields ?? []
-
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
-      {onboarding && <ProfileProgress fields={getRequiredProfileFields(validation)} />}
+      {onboarding && <ProfileProgress fields={progress} />}
       <fieldset disabled={busy || loggingOut || syncNeeded} className="min-w-0">
-        <div className={onboarding ? 'grid items-start gap-5 lg:grid-cols-2' : 'space-y-5'}>
+        <div
+          className={onboarding || demoRole ? 'grid items-start gap-5 lg:grid-cols-2' : 'space-y-5'}
+        >
           <section
             className="min-w-0 space-y-5 rounded-card border border-border bg-background p-4 md:p-5"
             aria-labelledby="own-profile-personal"
@@ -136,33 +155,39 @@ export function OwnProfileForm({
               Основная информация
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              {textFields
-                .filter(({ name }) => name !== 'bio')
-                .map(({ name, label, required }) => (
-                  <Input
-                    key={name}
-                    name={name}
-                    label={label}
-                    required={required}
-                    error={errors[name]}
-                    value={values[name]}
-                    readOnly={managed.some((field) => field === name)}
-                    onChange={(event) => setValues({ ...values, [name]: event.target.value })}
-                  />
-                ))}
-              <Input
-                name="course"
-                label="Курс"
-                type="number"
-                min={1}
-                max={6}
-                required
-                error={errors.course}
-                value={values.course}
-                readOnly={managed.includes('course')}
-                onChange={(event) => setValues({ ...values, course: event.target.value })}
-              />
+              {universityFields.map(({ name, label }) => (
+                <Input
+                  key={name}
+                  name={name}
+                  label={label}
+                  value={profile[name]?.toString() ?? ''}
+                  readOnly
+                />
+              ))}
+              <div className="flex flex-col gap-1.5 text-sm font-semibold">
+                <label htmlFor={genderId}>Пол</label>
+                <select
+                  id={genderId}
+                  name="gender"
+                  value={values.gender}
+                  className="min-w-0 rounded-button border border-input-border bg-background p-3 text-field font-normal"
+                  onChange={(event) => {
+                    const gender = event.target.value
+                    if (gender === '' || gender === 'MALE' || gender === 'FEMALE')
+                      setValues({ ...values, gender })
+                  }}
+                >
+                  <option value="">Не выбран</option>
+                  <option value="MALE">Мужской</option>
+                  <option value="FEMALE">Женский</option>
+                </select>
+              </div>
             </div>
+            <ProfileMediaEditor
+              profile={profile}
+              demoRole={demoRole}
+              legacyAvatar={!onboarding && !demoRole}
+            />
             <div className="flex flex-col gap-1.5 text-sm font-semibold">
               <label htmlFor="own-profile-bio">О себе</label>
               <textarea
@@ -185,6 +210,20 @@ export function OwnProfileForm({
                 </span>
               )}
             </div>
+            <Input
+              name="telegram"
+              label="Telegram"
+              value={values.telegram}
+              error={errors.telegram}
+              onChange={(event) => setValues({ ...values, telegram: event.target.value })}
+            />
+            <Input
+              name="portfolioUrl"
+              label="Портфолио"
+              value={values.portfolioUrl}
+              error={errors.portfolioUrl}
+              onChange={(event) => setValues({ ...values, portfolioUrl: event.target.value })}
+            />
           </section>
           <section
             className="min-w-0 space-y-4 rounded-card border border-border bg-background p-4 md:p-5"
@@ -194,20 +233,47 @@ export function OwnProfileForm({
               Теги и цели
             </h2>
             <div className={onboarding ? 'grid gap-5' : 'grid gap-5 sm:grid-cols-2'}>
-              <CatalogPicker
-                userId={userId}
-                kind="tags"
-                label="Теги"
-                limit={10}
-                ids={values.tagIds}
-                initialIds={baseline.tagIds ?? []}
-                error={errors.tagIds}
-                onChange={(tagIds) => setValues((draft) => ({ ...draft, tagIds }))}
-                onCreating={(tags) => setCreating((pending) => ({ ...pending, tags }))}
-              />
+              {(
+                [
+                  { type: 'INTEREST', label: 'Интересы' },
+                  { type: 'SKILL', label: 'Hard skills' },
+                ] as const
+              ).map(({ type, label }) => {
+                const ids = tags.flatMap((tag) => (tag.type === type ? [tag.id] : []))
+                return (
+                  <CatalogPicker
+                    key={type}
+                    userId={userId}
+                    kind="tags"
+                    type={type}
+                    label={label}
+                    limit={10}
+                    maxTotalReached={values.tagIds.length >= 10}
+                    ids={ids}
+                    initialIds={ids}
+                    error={errors.tagIds}
+                    canCreate={canCreate}
+                    demoRole={demoRole}
+                    onChange={(next) =>
+                      setValues((draft) => ({
+                        ...draft,
+                        tagIds: [
+                          ...draft.tagIds.filter((id) => !ids.includes(id)),
+                          ...next.filter((id) => !draft.tagIds.includes(id) || ids.includes(id)),
+                        ],
+                      }))
+                    }
+                    onCreating={(pending) =>
+                      setCreating((current) => ({ ...current, [type]: pending }))
+                    }
+                  />
+                )
+              })}
               <CatalogPicker
                 userId={userId}
                 kind="goals"
+                canCreate={canCreate}
+                demoRole={demoRole}
                 label="Цели"
                 limit={3}
                 ids={values.goalIds}
@@ -234,10 +300,14 @@ export function OwnProfileForm({
           type="submit"
           size={onboarding ? 'lg' : 'md'}
           loading={busy}
-          disabled={disabled}
+          disabled={disabled || (needsComplete && !complete)}
           className={onboarding ? 'w-full sm:w-auto' : undefined}
         >
-          {onboarding ? 'Завершить заполнение' : 'Сохранить анкету'}
+          {onboarding
+            ? 'Завершить заполнение'
+            : demoRole
+              ? 'Сохранить изменения'
+              : 'Сохранить анкету'}
         </Button>
       )}
     </form>

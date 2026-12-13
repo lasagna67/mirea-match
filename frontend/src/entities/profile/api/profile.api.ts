@@ -1,44 +1,50 @@
+import { getCatalogTitles } from '@/entities/catalog'
 import type { Role } from '@/entities/session'
 
-import { apiClient, requireDemoApi } from '@/shared/api'
+import { requireDemoApi } from '@/shared/api'
 
-import type { operations } from '@/shared/api'
+import type { Profile } from '../model/types'
+import { ownProfileApi } from './own-profile.api'
+import type { ProfilePatch, ProfilePrivacyPatch } from './own-profile.api'
 
-import type { Profile, ProfileDraft } from '../model/types'
-
-// Demo profile editing uses labels, photos and social links from the demo fixture.
+// Keep view data for demo consumers whose API migrations are still pending.
 export const profileApi = {
   async getOwn(role: Role, signal?: AbortSignal): Promise<Profile> {
     requireDemoApi('GET', '/me/profile')
-
-    const { data } = await apiClient.get<Profile>('/me/profile', {
-      headers: { 'X-Demo-Role': role },
-      signal,
-    })
-
-    return data
+    const profile = await ownProfileApi.getOwn(signal, role)
+    const [tags, goals] = await Promise.all([
+      getCatalogTitles('tags', profile.tagIds ?? [], signal, role),
+      getCatalogTitles('goals', profile.goalIds ?? [], signal, role),
+    ])
+    return {
+      role,
+      userId: profile.userId,
+      email: `${role}@example.com`,
+      state: profile.state,
+      privacy: profile.privacy,
+      firstName: profile.firstName ?? '',
+      lastName: profile.lastName ?? '',
+      institute: profile.institute ?? '',
+      course: profile.course ?? null,
+      academicGroup: profile.academicGroup ?? null,
+      photos: profile.photos.map(({ url }) => url),
+      bio: profile.bio ?? '',
+      telegram: profile.telegram ?? '',
+      github: profile.portfolioUrl ?? '',
+      interests: tags.flatMap((tag) =>
+        'type' in tag && tag.type === 'INTEREST' ? [tag.title] : [],
+      ),
+      skills: tags.flatMap((tag) => ('type' in tag && tag.type === 'SKILL' ? [tag.title] : [])),
+      goals: goals.map(({ title }) => title),
+    }
   },
 
-  async updateOwn(role: Role, draft: ProfileDraft): Promise<Profile> {
+  updateOwn(role: Role, patch: ProfilePatch) {
     requireDemoApi('PATCH', '/me/profile')
-
-    const { data } = await apiClient.patch<Profile>('/me/profile', draft, {
-      headers: { 'X-Demo-Role': role },
-    })
-
-    return data
+    return ownProfileApi.updateOwn(patch, undefined, role)
   },
 
-  async updatePrivacy(
-    role: string,
-    input: operations['updateProfilePrivacy']['requestBody']['content']['application/json'],
-  ) {
-    const { data } = await apiClient.patch<
-      operations['updateProfilePrivacy']['responses'][200]['content']['application/json']
-    >('/me/profile/privacy', input, {
-      headers: { 'X-Demo-Role': role },
-    })
-
-    return data
+  updatePrivacy(role: Role, input: ProfilePrivacyPatch) {
+    return ownProfileApi.updatePrivacy(input, undefined, role)
   },
 }

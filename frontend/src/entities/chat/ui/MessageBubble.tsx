@@ -1,4 +1,4 @@
-import { Check, Reply } from 'lucide-react'
+import { Check, CheckCheck, Reply } from 'lucide-react'
 
 import { cn } from '@/shared/lib/cn'
 
@@ -7,6 +7,7 @@ import type { ChatMessage } from '../model/types'
 type MessageBubbleProps = {
   message: ChatMessage
   isMine: boolean
+  read?: boolean
 
   replyTo?: ChatMessage
   replyAuthor?: string
@@ -17,6 +18,7 @@ type MessageBubbleProps = {
 export function MessageBubble({
   message,
   isMine,
+  read,
   replyTo,
   replyAuthor,
   onReply,
@@ -82,7 +84,12 @@ export function MessageBubble({
         >
           <time dateTime={message.sentAt}>{time}</time>
 
-          {isMine && <Check size={13} aria-label="Отправлено" />}
+          {isMine &&
+            (read ? (
+              <CheckCheck size={13} aria-label="Прочитано" />
+            ) : (
+              <Check size={13} aria-label="Отправлено" />
+            ))}
         </div>
       </div>
 

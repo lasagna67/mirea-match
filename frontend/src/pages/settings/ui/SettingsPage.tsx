@@ -10,7 +10,7 @@ import type { Profile, ProfilePrivacyPatch } from '@/entities/profile'
 
 import { notificationApi, notificationKeys, notificationQueries } from '@/entities/notification'
 
-import type { NotificationSettings } from '@/entities/notification'
+import type { NotificationCategoryCode, NotificationSettings } from '@/entities/notification'
 
 import { useDemoSessionStore } from '@/entities/session'
 
@@ -66,7 +66,10 @@ export function SettingsPage() {
 
   // Privacy mutation
   const updatePrivacy = useMutation({
-    mutationFn: (input: ProfilePrivacyPatch) => profileApi.updatePrivacy(role ?? '', input),
+    mutationFn: (input: ProfilePrivacyPatch) =>
+      role
+        ? profileApi.updatePrivacy(role, input)
+        : Promise.reject(new Error('Нет активной сессии')),
 
     retry: false,
 
@@ -88,8 +91,13 @@ export function SettingsPage() {
 
   // Notification mutation
   const updateNotification = useMutation({
-    mutationFn: ({ categoryCode, enabled }: { categoryCode: string; enabled: boolean }) =>
-      notificationApi.setEnabled(role ?? '', categoryCode, { enabled }),
+    mutationFn: ({
+      categoryCode,
+      enabled,
+    }: {
+      categoryCode: NotificationCategoryCode
+      enabled: boolean
+    }) => notificationApi.setEnabled(role ?? '', categoryCode, { enabled }),
 
     retry: false,
 
@@ -179,7 +187,7 @@ export function SettingsPage() {
         </Card>
 
         {/* Privacy */}
-        {role === 'student' && (
+        {role && (
           <Card className="space-y-3">
             <h2 className="font-extrabold text-foreground">Приватность</h2>
 
@@ -212,6 +220,22 @@ export function SettingsPage() {
                     })
                   }
                 />
+                <label className="flex flex-col gap-1.5 text-sm font-bold">
+                  Доступ к анкете
+                  <select
+                    value={privacy.profileAccess}
+                    disabled={updatePrivacy.isPending}
+                    className="rounded-button border border-input-border bg-background p-3 text-field font-normal"
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (value === 'LINKS' || value === 'MATCHES_ONLY')
+                        updatePrivacy.mutate({ profileAccess: value })
+                    }}
+                  >
+                    <option value="LINKS">По ссылке</option>
+                    <option value="MATCHES_ONLY">Только мэтчи</option>
+                  </select>
+                </label>
               </>
             ) : (
               <p className="text-sm text-muted">Настройки приватности недоступны.</p>

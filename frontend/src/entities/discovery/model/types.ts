@@ -8,6 +8,9 @@ export type SearchFilters = {
   skills: string[]
   gender: Gender | ''
   eventId: string
+  goalIds: string[]
+  institutes: string[]
+  courses: string[]
 }
 
 export type Candidate = {

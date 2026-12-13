@@ -57,10 +57,6 @@ export const settingsHandlers = [
 
     if (!role) return unauthorized()
 
-    if (role !== 'student') {
-      return settingsError(403, 'FORBIDDEN', 'Настройки анкеты недоступны')
-    }
-
     if (mockConfig.failSave) {
       return unavailable()
     }
@@ -71,30 +67,27 @@ export const settingsHandlers = [
       return validationError()
     }
 
-    const body = raw as Record<string, unknown>
-
-    const keys = Object.keys(body)
-
+    const keys = Object.keys(raw)
     if (
-      keys.length === 0 ||
-      keys.some(
-        (key) =>
-          !['discoveryEnabled', 'showAcademicGroup'].includes(key) ||
-          typeof body[key] !== 'boolean',
-      )
-    ) {
+      !keys.length ||
+      keys.some((key) => !['discoveryEnabled', 'showAcademicGroup', 'profileAccess'].includes(key))
+    )
       return validationError()
+    const privacy = { ...mockPrivacy[role] }
+    if ('discoveryEnabled' in raw) {
+      if (typeof raw.discoveryEnabled !== 'boolean') return validationError()
+      privacy.discoveryEnabled = raw.discoveryEnabled
     }
-
-    const privacy = mockPrivacy[role]
-
-    if (typeof body.discoveryEnabled === 'boolean') {
-      privacy.discoveryEnabled = body.discoveryEnabled
+    if ('showAcademicGroup' in raw) {
+      if (typeof raw.showAcademicGroup !== 'boolean') return validationError()
+      privacy.showAcademicGroup = raw.showAcademicGroup
     }
-
-    if (typeof body.showAcademicGroup === 'boolean') {
-      privacy.showAcademicGroup = body.showAcademicGroup
+    if ('profileAccess' in raw) {
+      if (raw.profileAccess !== 'LINKS' && raw.profileAccess !== 'MATCHES_ONLY')
+        return validationError()
+      privacy.profileAccess = raw.profileAccess
     }
+    mockPrivacy[role] = privacy
 
     return HttpResponse.json(privacy)
   }),

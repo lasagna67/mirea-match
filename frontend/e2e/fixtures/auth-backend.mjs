@@ -10,14 +10,28 @@ const profiles = new Map()
 const uploads = new Map()
 const eventUsers = new Map()
 const storageOrigin = 'http://127.0.0.1:4175'
+const mediaProfiles = new Map()
 const catalog = {
-  tags: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92', title: 'Go', scope: 'GLOBAL' }],
+  tags: [
+    { id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92', title: 'Go', scope: 'GLOBAL', type: 'SKILL' },
+    { id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc91', title: 'IT', scope: 'GLOBAL', type: 'INTEREST' },
+  ],
   goals: [{ id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93', title: 'Найти команду', scope: 'GLOBAL' }],
+}
+
+function profileState(profile) {
+  return profile.gender &&
+    profile.bio?.trim() &&
+    profile.photos?.length &&
+    catalog.tags.some((tag) => tag.type === 'INTEREST' && profile.tagIds?.includes(tag.id)) &&
+    catalog.tags.some((tag) => tag.type === 'SKILL' && profile.tagIds?.includes(tag.id))
+    ? 'COMPLETE'
+    : 'INCOMPLETE'
 }
 const account = {
   userId: 'd48b72dd-f191-4d2a-abb8-13213955e996',
   email: 'browser-auth@example.test',
-  roles: ['STUDENT'],
+  role: 'STUDENT',
   profileState: 'COMPLETE',
 }
 
@@ -84,7 +98,7 @@ createServer(async (request, response) => {
       response.writeHead(204, cors).end()
     } else if (method === 'GET' && item?.body) {
       response
-        .writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' })
+        .writeHead(200, { 'Content-Type': item.mime ?? 'image/png', 'Cache-Control': 'no-store' })
         .end(item.body)
     } else if (
       method === 'PUT' &&
@@ -139,7 +153,7 @@ createServer(async (request, response) => {
           ...account,
           email: body.email,
           userId: randomUUID(),
-          roles: [eventRole.toUpperCase()],
+          role: eventRole.toUpperCase(),
         }
         eventUsers.set(body.email, user)
         profiles.set(user.userId, {
@@ -211,16 +225,36 @@ createServer(async (request, response) => {
       searchParams,
       account: accessSession.info.account,
       profiles,
+      tags: catalog.tags,
       parseBody,
       send,
       failure,
     }
     if (await handleEvents(request, response, context)) return
     if (await handleReports(request, response, context)) return
+    if (
+      method === 'GET' &&
+      ['/api/v1/discovery', '/api/v1/matches', '/api/v1/me/incoming-likes'].includes(pathname)
+    ) {
+      send(response, 200, { items: [], nextCursor: null })
+      return
+    }
     const stored = profiles.get(userId)
+    const media = mediaProfiles.get(userId) ?? { photos: [], resumeUrl: null }
     const empty = {
       userId,
       state: 'INCOMPLETE',
+      firstName: 'Анна',
+      lastName: 'Петрова',
+      institute: 'ИИТ',
+      academicGroup: 'ИКБО-10-25',
+      course: 2,
+      universityManagedFields: ['firstName', 'lastName', 'institute', 'academicGroup', 'course'],
+      gender: null,
+      telegram: null,
+      portfolioUrl: null,
+      photos: [],
+      resumeUrl: null,
       avatarUrl: null,
       privacy: {
         discoveryEnabled: true,
@@ -228,45 +262,108 @@ createServer(async (request, response) => {
         profileAccess: 'MATCHES_ONLY',
       },
     }
-    if (pathname === '/api/v1/me/profile/avatar/upload-url' && method === 'POST') {
-      const { sizeBytes } = await parseBody(request)
-      if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 10485760) {
+    const photoPath = /^\/api\/v1\/me\/profile\/photos\/(\d+)$/.exec(pathname)
+    const avatarPath = pathname === '/api/v1/me/profile/avatar'
+    const resumePath = pathname === '/api/v1/me/profile/resume'
+    if (
+      method === 'POST' &&
+      [
+        '/api/v1/me/profile/avatar/upload-url',
+        '/api/v1/me/profile/photos/upload-url',
+        '/api/v1/me/profile/resume/upload-url',
+      ].includes(pathname)
+    ) {
+      const body = await parseBody(request)
+      const { sizeBytes } = body
+      const slot = pathname.includes('/resume/')
+        ? 'resume'
+        : pathname.includes('/avatar/')
+          ? 1
+          : body.position
+      if (
+        !Number.isInteger(sizeBytes) ||
+        sizeBytes < 1 ||
+        sizeBytes > 10485760 ||
+        (slot !== 'resume' && (![1, 2, 3].includes(slot) || slot > media.photos.length + 1))
+      ) {
         failure(response, 422, 'VALIDATION_ERROR')
         return
       }
       const signature = randomUUID()
-      const objectKey = `avatars/user-${userId}/${randomUUID()}`
-      uploads.set(objectKey, { size: sizeBytes, signature })
+      const objectKey = `${pathname.includes('/avatar/') ? 'avatars' : 'profile'}/user-${userId}/${randomUUID()}`
+      uploads.set(objectKey, {
+        size: sizeBytes,
+        signature,
+        userId,
+        slot,
+        mime: slot === 'resume' ? 'application/pdf' : 'image/png',
+      })
       send(response, 200, {
         objectKey,
         uploadUrl: `${storageOrigin}/profile-media/${objectKey}?signature=${signature}`,
       })
-    } else if (pathname === '/api/v1/me/profile/avatar' && method === 'PUT') {
-      const { objectKey } = await parseBody(request)
-      if (
-        !stored ||
-        !objectKey.startsWith(`avatars/user-${userId}/`) ||
-        !uploads.get(objectKey)?.body
-      ) {
-        failure(response, 404, 'NOT_FOUND')
+    } else if (
+      (avatarPath || photoPath || resumePath) &&
+      (method === 'PUT' || method === 'DELETE')
+    ) {
+      const slot = resumePath ? 'resume' : avatarPath ? 1 : Number(photoPath[1])
+      if (slot !== 'resume' && ![1, 2, 3].includes(slot)) {
+        failure(response, 422, 'VALIDATION_ERROR')
         return
       }
-      stored.avatarUrl = `${storageOrigin}/profile-media/${objectKey}`
-      send(response, 204)
-    } else if (pathname === '/api/v1/me/profile/avatar' && method === 'DELETE' && stored) {
-      stored.avatarUrl = null
+      if (method === 'PUT') {
+        const { objectKey } = await parseBody(request)
+        const upload = uploads.get(objectKey)
+        if (!upload?.body || upload.userId !== userId || upload.slot !== slot) {
+          failure(response, 404, 'NOT_FOUND')
+          return
+        }
+        if (slot !== 'resume' && slot > media.photos.length + 1) {
+          failure(response, 422, 'VALIDATION_ERROR')
+          return
+        }
+        const fileUrl = `${storageOrigin}/profile-media/${objectKey}`
+        if (slot === 'resume') media.resumeUrl = fileUrl
+        else media.photos[slot - 1] = { id: randomUUID(), position: slot, url: fileUrl }
+      } else if (slot === 'resume') media.resumeUrl = null
+      else
+        media.photos = media.photos
+          .filter((photo) => photo.position !== slot)
+          .map((photo, index) => ({ ...photo, position: index + 1 }))
+      mediaProfiles.set(userId, media)
+      if (stored) {
+        stored.avatarUrl = media.photos[0]?.url ?? null
+        // Event/report fixture personas are pre-completed. Onboarding personas track the profile state.
+        if (accessSession.info.account.email.startsWith('onboarding-')) {
+          stored.state = profileState({ ...stored, ...media })
+        }
+      }
       send(response, 204)
     } else if (pathname === '/api/v1/me/profile' && method === 'GET') {
-      send(response, 200, stored ?? empty)
+      send(response, 200, {
+        ...empty,
+        ...stored,
+        ...media,
+        avatarUrl: media.photos[0]?.url ?? stored?.avatarUrl ?? null,
+      })
     } else if (pathname === '/api/v1/me/profile' && (method === 'PUT' || method === 'PATCH')) {
       if (!stored && method === 'PATCH') {
         failure(response, 404, 'NOT_FOUND')
         return
       }
-      const next = { ...empty, ...stored, ...(await parseBody(request)) }
-      if (next.firstName && next.lastName && next.institute && next.course && next.academicGroup) {
-        next.state = 'COMPLETE'
+      const body = await parseBody(request)
+      if (Object.keys(body).some((key) => empty.universityManagedFields.includes(key))) {
+        failure(response, 403, 'FORBIDDEN')
+        return
       }
+      const next = {
+        ...empty,
+        ...stored,
+        ...(method === 'PUT' ? { bio: '', telegram: null, portfolioUrl: null } : {}),
+        ...body,
+        ...media,
+      }
+      next.state = profileState(next)
       profiles.set(userId, next)
       send(response, stored ? 200 : 201, next)
     } else if (pathname === '/api/v1/me/profile/privacy' && method === 'PATCH' && stored) {
@@ -282,16 +379,36 @@ createServer(async (request, response) => {
         const q = searchParams.get('q')?.toLowerCase() ?? ''
         const cursor = Number(searchParams.get('cursor') ?? 0)
         const limit = Number(searchParams.get('limit') ?? 20)
-        const filtered = items.filter(({ title }) => title.toLowerCase().includes(q))
+        const type = searchParams.get('type')
+        const filtered = items.filter(
+          (term) => (!type || term.type === type) && term.title.toLowerCase().includes(q),
+        )
         const next = cursor + limit
         send(response, 200, {
           items: filtered.slice(cursor, next),
           nextCursor: next < filtered.length ? String(next) : null,
         })
       } else if (method === 'POST') {
-        const { title, scope } = await parseBody(request)
-        const previous = items.find((item) => item.title.toLowerCase() === title.toLowerCase())
-        const item = previous ?? { id: randomUUID(), title, scope, origin: 'USER' }
+        if (accessSession.info.account.role !== 'ADMIN') {
+          failure(response, 403, 'FORBIDDEN')
+          return
+        }
+        const { title, scope, type } = await parseBody(request)
+        const tags = pathname.endsWith('/tags')
+        if (tags && !['INTEREST', 'SKILL'].includes(type)) {
+          failure(response, 422, 'VALIDATION_ERROR')
+          return
+        }
+        const previous = items.find(
+          (item) => item.title.toLowerCase() === title.toLowerCase() && item.type === type,
+        )
+        const item = previous ?? {
+          id: randomUUID(),
+          title,
+          scope,
+          origin: 'SYSTEM',
+          ...(tags ? { type } : {}),
+        }
         if (!previous) items.push(item)
         send(response, previous ? 200 : 201, item)
       } else failure(response, 404, 'NOT_FOUND')

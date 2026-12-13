@@ -1,35 +1,39 @@
-import { apiClient, requireDemoApi } from '@/shared/api'
-
+import { useDemoSessionStore } from '@/entities/session'
+import { apiClient } from '@/shared/api'
 import type { operations } from '@/shared/api'
 
 import { writeSearchParams } from '../model/search-params'
+import type { DiscoveryPage, SearchFilters } from '../model/types'
 
-import type { Candidate, DiscoveryPage, SearchFilters } from '../model/types'
-
-// Demo search filters by labels and gender and renders a demo candidate projection.
 export const discoveryApi = {
-  async getList(filters: SearchFilters, signal?: AbortSignal): Promise<DiscoveryPage> {
-    requireDemoApi('GET', '/discovery')
-
-    const { data } = await apiClient.get<DiscoveryPage>('/discovery', {
-      params: writeSearchParams(filters),
-      signal,
-    })
-
-    return data
-  },
-
-  async getById(
-    userId: operations['getPublicProfile']['parameters']['path']['userId'],
+  async getList(
+    filters: SearchFilters,
     signal?: AbortSignal,
-  ): Promise<Candidate> {
-    const path = `/profiles/${encodeURIComponent(userId)}`
-    requireDemoApi('GET', path)
-
-    const { data } = await apiClient.get<Candidate>(path, {
+    cursor?: string,
+  ): Promise<DiscoveryPage> {
+    const params = writeSearchParams(filters)
+    if (cursor) params.set('cursor', cursor)
+    const { data } = await apiClient.get<
+      operations['listDiscoveryCandidates']['responses'][200]['content']['application/json']
+    >('/discovery', {
+      params,
       signal,
+      headers: { 'X-Demo-Role': useDemoSessionStore.getState().role ?? undefined },
     })
-
-    return data
+    return {
+      nextCursor: data.nextCursor,
+      items: data.items.map((profile) => ({
+        userId: profile.userId,
+        firstName: profile.firstName ?? profile.displayName,
+        lastName: profile.lastName ?? '',
+        institute: profile.institute ?? '',
+        course: profile.course ?? null,
+        bio: profile.bio ?? '',
+        photos: profile.avatarUrl ? [profile.avatarUrl] : [],
+        interests: profile.tags.filter((tag) => tag.type === 'INTEREST').map(({ title }) => title),
+        skills: profile.tags.filter((tag) => tag.type === 'SKILL').map(({ title }) => title),
+        goals: profile.goals.map(({ title }) => title),
+      })),
+    }
   },
 }

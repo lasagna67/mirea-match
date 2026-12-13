@@ -4,10 +4,14 @@ import type { FormEvent } from 'react'
 
 import { Link } from 'react-router'
 
+import { useCatalog } from '@/entities/catalog'
+import type { Role } from '@/entities/session'
+import { Switch } from '@/shared/ui/switch'
+
 import { EventCover, getTodayKey } from '@/entities/event'
 
 import type { EventDetail } from '@/entities/event'
-import { realSessionRecovery, useSessionStore } from '@/entities/session'
+import { getProfileSession } from '@/entities/profile'
 import { normalizeApiError } from '@/shared/api'
 
 import { getCreateAttempt, getEventPatch, validateEventDraft } from '../model/event-draft'
@@ -20,7 +24,7 @@ import { Card } from '@/shared/ui/card'
 import { useSaveEvent } from '../model/useSaveEvent'
 
 type EventFormProps = {
-  role?: string
+  role?: Role
   accountId?: string
   event?: EventDetail
 
@@ -34,6 +38,8 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
     title: event?.title ?? '',
     description: event?.description ?? '',
     date: event?.date ?? getTodayKey(),
+    isTag: event?.isTag ?? false,
+    tagIds: event?.tags?.map(({ id }) => id) ?? [],
   })
 
   const [submitted, setSubmitted] = useState(false)
@@ -42,7 +48,10 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
   const submitting = useRef(false)
   const save = useSaveEvent(role, accountId)
 
+  const tags = useCatalog(accountId ?? role ?? 'event', { kind: 'tags' }, '', role)
+
   const payload = {
+    ...draft,
     title: draft.title.trim(),
     description: draft.description.trim(),
     date: draft.date,
@@ -52,7 +61,7 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
   const validation = validateEventDraft(patch ?? payload)
   const error = save.error ? normalizeApiError(save.error) : undefined
 
-  function changeField(field: keyof EventDraft, value: string) {
+  function changeField(field: 'title' | 'description' | 'date', value: string) {
     if (save.isError) save.reset()
     setDraft((previous) => ({ ...previous, [field]: value }))
   }
@@ -70,8 +79,9 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
     setSubmitted(true)
     if (Object.keys(validation).length) return
 
-    const signal = accountId ? realSessionRecovery.current()?.signal : undefined
-    if (accountId && (!signal || useSessionStore.getState().account?.userId !== accountId)) return
+    const session = getProfileSession(accountId ?? '', role)
+    if (!session) return
+    const { signal } = session
 
     submitting.current = true
     try {
@@ -156,7 +166,61 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
           <p className="text-right text-xs text-muted">{[...draft.description].length}/1500</p>
         </div>
 
-        {accountId && <p className="text-xs text-muted">Теги мероприятий пока недоступны.</p>}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-bold">Создать тег мероприятия</span>
+            <Switch
+              label="Создать тег мероприятия"
+              checked={draft.isTag}
+              disabled={save.isPending}
+              onChange={(isTag) => setDraft((current) => ({ ...current, isTag }))}
+            />
+          </div>
+          <fieldset className="space-y-2" disabled={save.isPending}>
+            <legend className="text-sm font-bold">Связанные теги</legend>
+            <div className="flex flex-wrap gap-2">
+              {[
+                ...new Map(
+                  [
+                    ...(event?.tags ?? []),
+                    ...(tags.data?.pages.flatMap((page) => page.items) ?? []),
+                  ].map((tag) => [tag.id, tag]),
+                ).values(),
+              ].map((tag) => {
+                const selected = draft.tagIds?.includes(tag.id) ?? false
+                return (
+                  <Button
+                    key={tag.id}
+                    size="sm"
+                    variant={selected ? 'secondary' : 'ghost'}
+                    aria-pressed={selected}
+                    disabled={!selected && (draft.tagIds?.length ?? 0) >= 10}
+                    onClick={() =>
+                      setDraft((current) => ({
+                        ...current,
+                        tagIds: selected
+                          ? current.tagIds?.filter((id) => id !== tag.id)
+                          : [...(current.tagIds ?? []), tag.id],
+                      }))
+                    }
+                  >
+                    {tag.title}
+                  </Button>
+                )
+              })}
+            </div>
+            {tags.hasNextPage && (
+              <Button size="sm" onClick={() => void tags.fetchNextPage()}>
+                Ещё теги
+              </Button>
+            )}
+            {tags.isError && (
+              <Button size="sm" onClick={() => void tags.refetch()}>
+                Повторить загрузку тегов
+              </Button>
+            )}
+          </fieldset>
+        </div>
 
         {error && (
           <p role="alert" className="rounded-button bg-error-background p-3 text-sm text-error">

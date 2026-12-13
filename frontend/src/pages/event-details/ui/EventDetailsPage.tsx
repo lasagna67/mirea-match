@@ -1,10 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 
 import { CalendarDays, UsersRound } from 'lucide-react'
 
 import { useLocation, useNavigate, useParams } from 'react-router'
 
-import { EventCover, eventQueries, formatEventDate, useEventViewer } from '@/entities/event'
+import {
+  eventApi,
+  eventKeys,
+  EventCover,
+  eventQueries,
+  formatEventDate,
+  useEventViewer,
+} from '@/entities/event'
+
+import { getProfileSession } from '@/entities/profile'
+import { discoveryKeys } from '@/entities/discovery'
 
 import { normalizeApiError } from '@/shared/api'
 
@@ -31,6 +41,17 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
   const location = useLocation()
 
   const { accountId, demoRole, canManage, canJoin } = useEventViewer(real)
+
+  const cache = useQueryClient()
+  const removal = useMutation({
+    mutationFn: () =>
+      eventApi.remove(eventId, getProfileSession(accountId ?? '', demoRole)?.signal),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: eventKeys.all })
+      void cache.invalidateQueries({ queryKey: discoveryKeys.lists() })
+      goBack()
+    },
+  })
 
   const event = useQuery(eventQueries.detail(eventId, accountId))
 
@@ -165,6 +186,26 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
                 </div>
               </Card>
 
+              {canEdit && (
+                <Card className="space-y-3">
+                  <Button
+                    variant="danger"
+                    loading={removal.isPending}
+                    onClick={() => {
+                      if (!removal.isPending && window.confirm('Удалить мероприятие?'))
+                        removal.mutate()
+                    }}
+                  >
+                    Удалить мероприятие
+                  </Button>
+                  {removal.error && (
+                    <p role="alert" className="text-sm text-error">
+                      {removal.error.message}
+                    </p>
+                  )}
+                </Card>
+              )}
+
               {canJoin && (
                 <EventMembership
                   key={event.data.eventId}
@@ -181,26 +222,12 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
                   Участников: {event.data.memberCount}
                 </div>
 
-                {accountId && <EventMembers eventId={event.data.eventId} accountId={accountId} />}
-
-                {!real &&
-                  event.data.memberPreviews?.map((member) => (
-                    <div key={member.userId} className="flex items-center gap-3">
-                      <Avatar
-                        name={member.displayName}
-                        src={member.avatarUrl ?? undefined}
-                        size="md"
-                      />
-
-                      <span className="text-sm font-bold text-foreground">
-                        {member.displayName}
-                      </span>
-                    </div>
-                  ))}
-
-                {!real && event.data.memberCount === 0 && (
-                  <p className="text-xs text-muted">Пока никто не отметил участие.</p>
-                )}
+                <EventMembers
+                  eventId={event.data.eventId}
+                  accountId={accountId}
+                  demoRole={demoRole}
+                  canOpenChat={canEdit}
+                />
               </Card>
             </aside>
           </div>

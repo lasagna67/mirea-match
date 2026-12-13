@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { discoveryKeys } from '@/entities/discovery'
 
+import type { InfiniteData } from '@tanstack/react-query'
+
 import type { DiscoveryPage } from '@/entities/discovery'
 
 import { matchApi, matchKeys } from '@/entities/match'
@@ -38,7 +40,7 @@ export function useSwipeMutation() {
       ])
 
       // Удаляем кандидата из поиска.
-      queryClient.setQueriesData<DiscoveryPage>(
+      queryClient.setQueriesData<InfiniteData<DiscoveryPage>>(
         {
           queryKey: discoveryKeys.lists(),
         },
@@ -48,7 +50,10 @@ export function useSwipeMutation() {
           return {
             ...previous,
 
-            items: previous.items.filter((candidate) => candidate.userId !== result.targetUserId),
+            pages: previous.pages.map((page) => ({
+              ...page,
+              items: page.items.filter((candidate) => candidate.userId !== result.targetUserId),
+            })),
           }
         },
       )
