@@ -37,7 +37,7 @@ migrate-up migrate-down migrate-status: export PGPASSWORD = $($(SERVICE_UPPER)_D
 	pull infra-up up down logs ps \
 	up-service build-service stop-service restart-service logs-service \
 	check-service check-app-service check-password \
-	migrate-up migrate-down migrate-status migrate-create migrate-all \
+	migrate-up migrate-down migrate-status migrate-create migrate-all usersloadsim \
 	proto-gen proto-lint proto-format proto-build proto-deps \
 	deps tidy sync fmt fmt-check vet test build \
 	check-go check-proto check
@@ -67,6 +67,7 @@ help:
 	@echo "  make migrate-status SERVICE=auth"
 	@echo "  make migrate-create SERVICE=auth NAME=create_users"
 	@echo "  make migrate-all"
+	@echo "  make usersloadsim"
 	@echo ""
 	@echo "Protocol Buffers:"
 	@echo "  make proto-gen"
@@ -171,6 +172,11 @@ migrate-all:
 	for service in $(SERVICES); do \
 		$(MAKE) migrate-up SERVICE=$$service; \
 	done
+
+usersloadsim: export AUTH_DB_PASSWORD := $(AUTH_DB_PASSWORD)
+usersloadsim: export PROFILE_DB_PASSWORD := $(PROFILE_DB_PASSWORD)
+usersloadsim:
+	@python3 infrastructure/usersloadsim/load.py
 
 # Protocol Buffers
 

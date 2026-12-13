@@ -49,6 +49,7 @@ Auth хранит аккаунты в PostgreSQL, а сессии в Redis. Comp
 | `make migrate-down SERVICE=auth` | Откатывает последнюю применённую миграцию одной базы. |
 | `make migrate-status SERVICE=auth` | Показывает состояние миграций одной базы. |
 | `make migrate-all` | Применяет ожидающие миграции всех семи баз. |
+| `make usersloadsim` | Загружает тестовые аккаунты и анкеты в Auth и Profile. |
 | `make proto-gen` | Генерирует Go-код и gRPC-обвязку в `api/proto`. |
 | `make proto-lint` | Проверяет правила Protobuf. |
 | `make proto-format` | Форматирует `.proto` на месте. |
@@ -58,3 +59,9 @@ Auth хранит аккаунты в PostgreSQL, а сессии в Redis. Comp
 Для интеграционных тестов Auth задайте `AUTH_TEST_POSTGRES_DSN` и `AUTH_TEST_REDIS_URL` для временных PostgreSQL и Redis. Перед тестами примените миграции Auth к тестовой базе.
 
 Для миграций доступны `auth`, `match`, `chat`, `profile`, `event`, `notification` и `moderation`. Goose хранит историю миграций в каждой базе.
+
+## Тестовые аккаунты
+
+На тестовом стенде после обычных миграций выполните `make usersloadsim` из `backend`. Команда использует Python 3.9+ и Docker Compose. Она создаёт 100 заполненных анкет для Discovery и пять аккаунтов `sim-clean-01@example.test` — `sim-clean-05@example.test` для прохождения онбординга. У этих пяти аккаунтов заполнены только университетские поля.
+
+Случайные пароли генерируются при первом запуске и сохраняются в `backend/.usersloadsim-credentials.json` с правами `0600`. Этот файл исключён из Git. Сохраните его для доступа к аккаунтам и передавайте тестерам только их логины и пароли. Повторный запуск сохраняет уже загруженные анкеты и пароли. У тестовых миграций своя история Goose, и `make migrate-all` их не запускает.
