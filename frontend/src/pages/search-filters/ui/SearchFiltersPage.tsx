@@ -25,11 +25,13 @@ import { TagEditor } from '@/shared/ui/tag-editor'
 
 function CatalogFilter({
   label,
+  kind = 'goals',
   type,
   value,
   onChange,
 }: {
   label: string
+  kind?: 'tags' | 'goals'
   type?: 'INTEREST' | 'SKILL'
   value: string[]
   onChange: (ids: string[]) => void
@@ -38,7 +40,7 @@ function CatalogFilter({
   const accountId = useSessionStore((state) => state.account?.userId)
   const user = accountId ?? role ?? 'search'
   const [q, setQ] = useState('')
-  const target = type ? { kind: 'tags' as const, type } : { kind: 'goals' as const }
+  const target = kind === 'tags' ? { kind, type } : { kind }
   const catalog = useCatalog(user, target, q, role ?? undefined)
   const selected = useCatalogTitles(user, target.kind, value, role ?? undefined)
   const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
@@ -115,31 +117,14 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-          {draft.mode === 'FRIENDS' && (
-            <Card>
-              <CatalogFilter
-                label="Интересы"
-                type="INTEREST"
-                value={draft.interests}
-                onChange={(value) => update('interests', value)}
-              />
-            </Card>
-          )}
-
-          {draft.mode === 'TEAM' && (
-            <Card className="space-y-4">
-              <CatalogFilter
-                label="Hard skills"
-                type="SKILL"
-                value={draft.skills}
-                onChange={(value) => update('skills', value)}
-              />
-
-              <p className="text-xs leading-relaxed text-muted">
-                Будут показаны студенты, обладающие хотя бы одним из выбранных навыков.
-              </p>
-            </Card>
-          )}
+          <Card>
+            <CatalogFilter
+              kind="tags"
+              label="Теги"
+              value={draft.mode === 'TEAM' ? draft.skills : draft.interests}
+              onChange={(value) => update(draft.mode === 'TEAM' ? 'skills' : 'interests', value)}
+            />
+          </Card>
 
           <Card className="space-y-3">
             <CatalogFilter

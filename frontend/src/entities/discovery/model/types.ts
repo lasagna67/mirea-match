@@ -22,6 +22,7 @@ export type Candidate = {
   photos: string[]
   interests: string[]
   skills: string[]
+  tags?: string[]
   goals: string[]
 }
 

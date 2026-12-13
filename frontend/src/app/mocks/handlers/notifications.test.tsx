@@ -33,10 +33,10 @@ const headers = { 'X-Demo-Role': 'student' }
 const generated = (userId: string) =>
   listMockNotifications(userId).filter((item) => !item.notificationId.startsWith('cbd8e3dc-'))
 
-it('generates a like for its recipient, a match for both users and cancellation only for the peer', async () => {
+it('generates a like for its recipient and a match for both users without duplicates', async () => {
   const peer = [...mockIncomingLikes][0]
   const swipe = () => apiClient.put(`/me/swipes/${peer}`, { decision: 'LIKE' }, { headers })
-  const { data: result } = await swipe()
+  await swipe()
   await swipe()
   expect(
     generated(peer)
@@ -45,11 +45,6 @@ it('generates a like for its recipient, a match for both users and cancellation 
   ).toEqual(['new_like', 'new_match'])
   expect(generated(student).map((item) => item.categoryCode)).toEqual(['new_match'])
   expect(generated(teacher)).toHaveLength(0)
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await apiClient.patch(`/matches/${result.match.matchId}`, { status: 'CANCELED' }, { headers })
-  }
-  expect(generated(peer).filter((item) => item.categoryCode === 'match_cancelled')).toHaveLength(1)
-  expect(generated(student).some((item) => item.categoryCode === 'match_cancelled')).toBe(false)
   expect((await notificationApi.getList({}, undefined, 'student')).unreadCount).toBe(2)
 })
 

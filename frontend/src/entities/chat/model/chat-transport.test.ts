@@ -153,7 +153,6 @@ it('closes on account changes, rejects old sends, and ignores queued frames from
     syncCursor: 'initial',
   })
   socket.receive({ type: 'message.new', payload: message })
-  socket.receive({ type: 'chat.deleted', payload: { chatId } })
   expect(cache.getQueryData<MessagePage>(chatKeys.messages(chatId))?.items).toEqual([])
   expect(transport.getSnapshot().deleted.has(chatId)).toBe(false)
 })

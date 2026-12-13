@@ -66,6 +66,14 @@ func (h *AuthServer) ChangePassword(ctx context.Context, req *authv1.ChangePassw
 	return &authv1.ChangePasswordResponse{}, nil
 }
 
+func (h *AuthServer) ListStudentIds(ctx context.Context, req *authv1.ListStudentIdsRequest) (*authv1.ListStudentIdsResponse, error) {
+	ids, hasMore, err := h.auth.ListStudentIDs(ctx, req.GetViewerId(), req.GetAfterId(), req.GetCandidateId(), int(req.GetLimit()))
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &authv1.ListStudentIdsResponse{UserIds: ids, HasMore: hasMore}, nil
+}
+
 func protoUser(user service.User) *authv1.User {
 	return &authv1.User{
 		Id:        user.ID,
@@ -123,6 +131,8 @@ func rpcError(err error) error {
 	switch {
 	case errors.Is(err, service.ErrInvalidInput):
 		return status.Error(codes.InvalidArgument, service.ErrInvalidInput.Error())
+	case errors.Is(err, service.ErrInvalidStudentPage):
+		return status.Error(codes.InvalidArgument, service.ErrInvalidStudentPage.Error())
 	case errors.Is(err, service.ErrEmailTaken):
 		return status.Error(codes.AlreadyExists, service.ErrEmailTaken.Error())
 	case errors.Is(err, service.ErrUnauthenticated):

@@ -18,7 +18,7 @@ const (
 
 // GenerateAvatarUploadURL creates an object key and signs a PUT for that key.
 func (s *ProfileService) GenerateAvatarUploadURL(ctx context.Context, userID string, fileSize, maxSize int64) (string, string, error) {
-	return s.generateMediaUploadURL(ctx, avatarDirectory, userID, fileSize, maxSize)
+	return s.signPhotoUpload(ctx, userID, 1, fileSize, maxSize)
 }
 
 func (s *ProfileService) GenerateAvatarDownloadURL(ctx context.Context, userID, objectKey string) (string, error) {
@@ -64,21 +64,15 @@ func (s *ProfileService) generateMediaURL(ctx context.Context, directory, userID
 	return sign(s.minio, ctx, key)
 }
 
-func (s *ProfileService) confirmMediaUpload(ctx context.Context, directory, userID, key string, save func(context.Context, string, *string) error) (string, error) {
-	if err := s.checkMediaKey(directory, userID, key); err != nil {
-		return "", err
-	}
+func (s *ProfileService) verifyResumeObject(ctx context.Context, key string) error {
 	exists, err := s.minio.Exists(ctx, key)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !exists {
-		return "", profileerrors.ErrMediaObjectNotFound
+		return profileerrors.ErrMediaObjectNotFound
 	}
-	if err := save(ctx, userID, &key); err != nil {
-		return "", err
-	}
-	return key, nil
+	return nil
 }
 
 func (s *ProfileService) checkMediaKey(directory, userID, key string) error {
@@ -97,11 +91,12 @@ func (s *ProfileService) checkMediaKey(directory, userID, key string) error {
 
 func (s *ProfileService) ownProfileWithMedia(ctx context.Context, profile dto.Profile) (dto.OwnProfile, error) {
 	result := ownProfile(profile)
-	avatarURL, err := s.avatarURL(ctx, profile.UserID, profile.AvatarLink)
+	photos, avatarURL, err := s.photoURLs(ctx, profile)
 	if err != nil {
 		return dto.OwnProfile{}, err
 	}
 	result.AvatarURL = avatarURL
+	result.Photos = photos
 	result.ResumeURL, err = s.resumeURL(ctx, profile.UserID, profile.ResumeLink)
 	if err != nil {
 		return dto.OwnProfile{}, err

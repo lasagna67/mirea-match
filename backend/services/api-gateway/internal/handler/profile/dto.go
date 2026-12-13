@@ -16,9 +16,11 @@ type OwnProfile struct {
 	GoalIDs                 []string `json:"goalIds,omitempty"`
 	InterestedEventIDs      []string `json:"interestedEventIds,omitempty"`
 	AvatarURL               *string  `json:"avatarUrl"`
+	Photos                  []Photo  `json:"photos"`
+	ResumeURL               *string  `json:"resumeUrl"`
 	State                   string   `json:"state"`
 	Privacy                 Privacy  `json:"privacy"`
-	UniversityManagedFields []string `json:"universityManagedFields,omitempty"`
+	UniversityManagedFields []string `json:"universityManagedFields"`
 }
 
 type Privacy struct {
@@ -31,6 +33,8 @@ type PublicProfile struct {
 	UserID             string        `json:"userId"`
 	DisplayName        string        `json:"displayName"`
 	AvatarURL          *string       `json:"avatarUrl"`
+	ResumeURL          *string       `json:"resumeUrl,omitempty"`
+	Photos             []Photo       `json:"photos"`
 	UniversityVerified *bool         `json:"universityVerified,omitempty"`
 	Institute          string        `json:"institute,omitempty"`
 	Course             int           `json:"course,omitempty"`
@@ -40,6 +44,13 @@ type PublicProfile struct {
 	PortfolioURL       *string       `json:"portfolioUrl,omitempty"`
 	Tags               []CatalogTerm `json:"tags"`
 	Goals              []CatalogTerm `json:"goals"`
+	InterestedEventIDs []string      `json:"interestedEventIds,omitempty"`
+}
+
+type Photo struct {
+	ID       string `json:"id"`
+	URL      string `json:"url"`
+	Position int    `json:"position"`
 }
 
 type CatalogTerm = httpdto.CatalogTerm

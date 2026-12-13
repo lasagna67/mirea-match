@@ -17,12 +17,6 @@ function createNotificationSettings(): NotificationSettings {
     items: [
       { categoryCode: 'new_like', title: 'Новые лайки', enabled: true, defaultEnabled: true },
       {
-        categoryCode: 'match_cancelled',
-        title: 'Отмена мэтча',
-        enabled: true,
-        defaultEnabled: true,
-      },
-      {
         categoryCode: 'new_match',
         title: 'Новые мэтчи',
         enabled: true,

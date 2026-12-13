@@ -100,6 +100,12 @@ func (h *Handler) UploadAvatar(ctx context.Context, req *pb.UploadAvatarRequest)
 	if err := requireCaller(req.GetUserId()); err != nil {
 		return nil, err
 	}
+	if req.Position != nil {
+		if err := h.service.UploadPhoto(ctx, req.GetUserId(), int(req.GetPosition()), req.GetObjectKey()); err != nil {
+			return nil, rpcError(err)
+		}
+		return &pb.UploadAvatarResponse{ObjectKey: req.GetObjectKey()}, nil
+	}
 	key, err := h.service.UploadAvatar(ctx, req.GetUserId(), req.GetObjectKey())
 	if err != nil {
 		return nil, rpcError(err)
@@ -110,6 +116,12 @@ func (h *Handler) UploadAvatar(ctx context.Context, req *pb.UploadAvatarRequest)
 func (h *Handler) RemoveAvatar(ctx context.Context, req *pb.RemoveAvatarRequest) (*pb.RemoveAvatarResponse, error) {
 	if err := requireCaller(req.GetUserId()); err != nil {
 		return nil, err
+	}
+	if req.Position != nil {
+		if err := h.service.RemovePhoto(ctx, req.GetUserId(), int(req.GetPosition())); err != nil {
+			return nil, rpcError(err)
+		}
+		return &pb.RemoveAvatarResponse{}, nil
 	}
 	if err := h.service.RemoveAvatar(ctx, req.GetUserId()); err != nil {
 		return nil, rpcError(err)
@@ -203,6 +215,10 @@ func rpcError(err error) error {
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidCatalogInput.Error())
 	case errors.Is(err, profileerrors.ErrInvalidPrivacyChanges):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidPrivacyChanges.Error())
+	case errors.Is(err, profileerrors.ErrUnknownProfileTag):
+		return invalidProfileField("tagIds", profileerrors.ErrUnknownProfileTag)
+	case errors.Is(err, profileerrors.ErrUnknownProfileGoal):
+		return invalidProfileField("goalIds", profileerrors.ErrUnknownProfileGoal)
 	case errors.Is(err, profileerrors.ErrInvalidTelegram), errors.Is(err, profileerrors.ErrInvalidPortfolioURL):
 		violations := &errdetails.BadRequest{}
 		if errors.Is(err, profileerrors.ErrInvalidTelegram) {
@@ -219,6 +235,19 @@ func rpcError(err error) error {
 		return withDetails.Err()
 	case errors.Is(err, profileerrors.ErrInvalidAvatarLink):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidAvatarLink.Error())
+	case errors.Is(err, profileerrors.ErrInvalidProfilePhoto):
+		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidProfilePhoto.Error())
+	case errors.Is(err, profileerrors.ErrPhotoPositionUnavailable), errors.Is(err, profileerrors.ErrPhotoObjectChanged):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, profileerrors.ErrInvalidPhotoSize), errors.Is(err, profileerrors.ErrInvalidPhotoFormat):
+		invalid := status.New(codes.InvalidArgument, "invalid photo")
+		details, detailErr := invalid.WithDetails(&errdetails.BadRequest{
+			FieldViolations: []*errdetails.BadRequest_FieldViolation{{Field: "objectKey", Description: err.Error()}},
+		})
+		if detailErr != nil {
+			return invalid.Err()
+		}
+		return details.Err()
 	case errors.Is(err, profileerrors.ErrInvalidResumeLink):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidResumeLink.Error())
 	case errors.Is(err, profileerrors.ErrInvalidMediaObjectKey):
@@ -234,4 +263,15 @@ func rpcError(err error) error {
 	default:
 		return status.Error(codes.Internal, "profile operation failed")
 	}
+}
+
+func invalidProfileField(field string, err error) error {
+	base := status.New(codes.InvalidArgument, err.Error())
+	withDetails, detailErr := base.WithDetails(&errdetails.BadRequest{
+		FieldViolations: []*errdetails.BadRequest_FieldViolation{{Field: field}},
+	})
+	if detailErr != nil {
+		return base.Err()
+	}
+	return withDetails.Err()
 }

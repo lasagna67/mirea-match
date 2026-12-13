@@ -94,7 +94,10 @@ test('two Mock sessions exchange messages, replies, typing and read receipts wit
   await expect(student.getByText('Подойдёт 15:00.')).toHaveCount(0)
 })
 
-test('canceling a match closes its chat in another tab', async ({ page, context }) => {
+test('opens the profile and existing chat of a match without exposing removed cancellation controls', async ({
+  page,
+  context,
+}) => {
   const receiver = await context.newPage()
   await login(page, 'student')
   await login(receiver, 'student')
@@ -107,10 +110,14 @@ test('canceling a match closes its chat in another tab', async ({ page, context 
   await expect(chat).toBeVisible()
   const chatPath = await chat.getAttribute('href')
   if (!chatPath) throw new Error('Missing chat URL')
+  await expect(page.getByRole('button', { name: 'Отменить мэтч' })).toHaveCount(0)
   await receiver.goto(chatPath)
   await expect(receiver.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
-  page.once('dialog', (dialog) => dialog.accept())
-  await match.locator('../..').getByRole('button', { name: 'Отменить мэтч' }).click()
-  await expect(receiver).toHaveURL(/\/chats$/)
-  await expect(receiver.getByRole('link', { name: /Александр Иванов/ })).toHaveCount(0)
+  await match.click()
+  await expect(page.getByRole('heading', { name: 'Александр Иванов' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Контакты' })).toBeVisible()
+  await page.goBack()
+  await expect(match).toBeVisible()
+  await expect(receiver).toHaveURL(new RegExp(`${chatPath}$`))
+  await expect(receiver.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
 })

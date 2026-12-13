@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import { getProfileCompletion, validateProfileContacts } from '@/entities/profile'
+import type { OwnProfile } from '@/entities/profile'
 import type { Role } from '@/entities/session'
 import type { components } from '@/shared/api'
 
@@ -12,8 +13,6 @@ import { mockProfiles } from '../data/profiles'
 import { mockPrivacy } from '../data/settings'
 import { mockDemoRole, mockProfileError } from './catalog'
 import { profileMediaHandlers } from './profile-media'
-
-type OwnProfile = components['schemas']['OwnProfile']
 
 const endpoint = '/api/v1/me/profile'
 const universityFields: OwnProfile['universityManagedFields'] = [

@@ -28,6 +28,7 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   await expect(firstName).toHaveAttribute('readonly', '')
   await expect(page.getByLabel('Учебная группа')).toHaveValue('ИКБО-10-25')
   await page.getByLabel('О себе').fill('Ищу команду.')
+  await expect(page.getByLabel('Пол', { exact: true })).toHaveCount(0)
   await page.getByLabel('Telegram').fill('@anna_dev')
   await page.getByLabel('Портфолио').fill('https://github.com/anna')
   const photos = page.getByRole('region', { name: 'Фотографии', exact: true })

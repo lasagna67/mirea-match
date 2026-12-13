@@ -293,6 +293,7 @@ it('preserves form values after write errors and retries /me without resending t
   expect(screen.getByLabelText('Имя')).toHaveAttribute('readonly')
   expect(screen.getByLabelText('Имя')).toHaveValue('Анна')
   await user.type(screen.getByLabelText('О себе'), 'Ищу команду.')
+  expect(screen.queryByLabelText('Пол')).toBeNull()
   await user.click(await screen.findByRole('button', { name: testInterest.title }))
   await user.click(await screen.findByRole('button', { name: testTag.title }))
   await user.click(await screen.findByRole('button', { name: testGoal.title }))

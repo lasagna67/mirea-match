@@ -22,7 +22,7 @@ export type ChatEvent =
   | Command<'message.ack', WireMessage>
   | Frame<'message.read', Read>
   | Frame<'typing.start' | 'typing.stop', Typing>
-  | Frame<'chat.created' | 'chat.deleted', ChatRef>
+  | Frame<'chat.created', ChatRef>
   | (Frame<'error', { error: { code: string; message: string; requestId: string } }> & {
       request_id?: string
     })
@@ -219,8 +219,7 @@ export function decodeChatEvent(raw: unknown): ChatEvent | undefined {
       },
     }
   }
-  if ((type === 'chat.created' || type === 'chat.deleted') && fields(payload, 'chatId'))
-    return { type, payload: { chatId } }
+  if (type === 'chat.created' && fields(payload, 'chatId')) return { type, payload: { chatId } }
 }
 
 export function fromChatWire({ client_message_id, ...message }: WireMessage): ChatMessage {

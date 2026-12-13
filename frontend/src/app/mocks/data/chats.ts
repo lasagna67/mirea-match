@@ -114,34 +114,6 @@ export function createMockChat(
   return { chat, created: true }
 }
 
-export function detachMockMatchChat(chatId: string) {
-  const chat = findMockChat(chatId)
-  const owner = mockChatOwners.get(chatId)
-  if (chat?.eventId && owner) {
-    chat.matchId = null
-    saveMockChat(chat, owner)
-    return
-  }
-  mockChats.delete(chatId)
-  mockChatOwners.delete(chatId)
-  mockMessages.delete(chatId)
-  for (const key of mockReadCursors.keys())
-    if (key.startsWith(`${chatId}/`)) mockReadCursors.delete(key)
-  if (browserStorage()) {
-    localStorage.setItem(chatKey(chatId), 'deleted')
-    localStorage.removeItem(`mirea-mock-chat:messages:${chatId}`)
-    if (chat && owner) {
-      localStorage.removeItem(`mirea-mock-chat:read:${chatId}/${mockProfiles[owner].userId}`)
-      localStorage.removeItem(`mirea-mock-chat:read:${chatId}/${chat.participant.userId}`)
-    }
-  }
-  if (chat && owner)
-    publishMockChat({
-      event: { type: 'chat.deleted', payload: { chatId } },
-      users: [mockProfiles[owner].userId, chat.participant.userId],
-    })
-}
-
 const prefix = 'mirea-mock-chat:dialog:'
 const chatKey = (id: string) => prefix + id
 
@@ -177,7 +149,6 @@ function saveMockChat(chat: Chat, owner: Role) {
 }
 
 export function findMockChat(chatId: string): Chat | undefined {
-  if (browserStorage() && localStorage.getItem(chatKey(chatId)) === 'deleted') return
   const stored = readMockStorage(chatKey(chatId))
   if (
     !stored ||

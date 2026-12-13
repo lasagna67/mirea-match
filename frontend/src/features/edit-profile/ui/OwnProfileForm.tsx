@@ -99,14 +99,8 @@ export function OwnProfileForm({
       return
     }
 
-    // The empty profile projection omits these fields. PUT can create the profile.
     const replace =
-      baseline.state === 'INCOMPLETE' &&
-      baseline.bio === undefined &&
-      baseline.tagIds === undefined &&
-      baseline.goalIds === undefined
-        ? toReplace(values)
-        : undefined
+      baseline.state === 'INCOMPLETE' && !baseline.tagIds?.length ? toReplace(values) : undefined
     const patch = toPatch(values, baseline)
     if (!replace && !Object.keys(patch).length) {
       if (onboarding && !demoRole) await retryCheck()

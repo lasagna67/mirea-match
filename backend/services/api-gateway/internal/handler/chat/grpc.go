@@ -27,7 +27,8 @@ type publicProfiles interface {
 }
 
 func NewGRPCHandler(client chatv1.ChatServiceClient, profiles publicProfiles) Handler {
-	return Handler{Backend: grpcBackend{client: client, profiles: profiles}, streamClient: client}
+	backend := grpcBackend{client: client, profiles: profiles}
+	return Handler{Backend: backend, OpenEventChat: backend.openEventChat, streamClient: client}
 }
 
 func chatContext(ctx context.Context, userID string) (context.Context, context.CancelFunc) {
@@ -46,9 +47,8 @@ func chatUserContext(ctx context.Context, userID string) context.Context {
 func (b grpcBackend) ListChats(ctx context.Context, userID string, query ListQuery) (Page, error) {
 	rpcCtx, cancel := chatContext(ctx, userID)
 	defer cancel()
-	// Chat does not support name search yet.
 	response, err := b.client.ListChats(rpcCtx, &chatv1.ListChatsRequest{
-		Cursor: query.Pagination.Cursor, Limit: int32(query.Pagination.Limit),
+		Cursor: query.Pagination.Cursor, Limit: int32(query.Pagination.Limit), Q: query.Search,
 	})
 	if err != nil {
 		return Page{}, err
@@ -58,9 +58,16 @@ func (b grpcBackend) ListChats(ctx context.Context, userID string, query ListQue
 	}
 	page := Page{Items: make([]Chat, 0, len(response.GetItems())), NextCursor: response.NextCursor}
 	for _, item := range response.GetItems() {
-		chat, err := b.chatDetails(ctx, userID, item)
+		chat, err := dialogFromGRPC(userID, item)
 		if err != nil {
 			return Page{}, err
+		}
+		if peer := item.GetParticipant(); peer != nil {
+			if !strings.EqualFold(peer.GetUserId(), chat.Participant.UserID) || strings.TrimSpace(peer.GetDisplayName()) == "" {
+				return Page{}, status.Error(codes.Internal, "Chat returned invalid participant data")
+			}
+			chat.Participant.DisplayName = peer.GetDisplayName()
+			chat.Participant.AvatarURL = peer.AvatarUrl
 		}
 		page.Items = append(page.Items, chat)
 	}
@@ -77,8 +84,25 @@ func (b grpcBackend) GetChat(ctx context.Context, userID, chatID string) (Chat, 
 	return b.chatDetails(ctx, userID, response.GetChat())
 }
 
-// chatDetails enriches a two-person dialog using the viewer's public Profile access.
-func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv1.ChatDetails) (Chat, error) {
+// openEventChat is called after Event has authorized the organizer and membership.
+func (b grpcBackend) openEventChat(ctx context.Context, authorID, eventID, studentID string) (Chat, bool, error) {
+	rpcCtx, cancel := chatContext(ctx, authorID)
+	defer cancel()
+	response, err := b.client.CreateChat(rpcCtx, &chatv1.CreateChatRequest{
+		FirstUserId: authorID, SecondUserId: studentID, EventId: &eventID,
+	})
+	if err != nil {
+		return Chat{}, false, err
+	}
+	item := response.GetChat()
+	if item == nil || response.GetChatId() != item.GetChatId() {
+		return Chat{}, false, status.Error(codes.Unavailable, "Chat returned invalid creation details")
+	}
+	result, err := b.chatDetails(ctx, authorID, item)
+	return result, response.GetCreated(), err
+}
+
+func dialogFromGRPC(userID string, item *chatv1.ChatDetails) (Chat, error) {
 	members := item.GetMemberIds()
 	if !httpinput.IsUUID(item.GetChatId()) || item.GetCreatedAt() == nil || !item.GetCreatedAt().IsValid() || len(members) != 2 {
 		return Chat{}, status.Error(codes.Internal, "Chat returned invalid dialog details")
@@ -94,7 +118,11 @@ func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv
 		return Chat{}, status.Error(codes.Internal, "Chat returned invalid dialog members")
 	}
 
-	result := Chat{ChatID: item.GetChatId(), CreatedAt: item.GetCreatedAt().AsTime(), MatchID: item.MatchId}
+	result := Chat{
+		Participant: httpdto.UserPreview{UserID: peerID, DisplayName: "Пользователь"},
+		ChatID:      item.GetChatId(), CreatedAt: item.GetCreatedAt().AsTime(), MatchID: item.MatchId, EventID: item.GetEventId(),
+		UnreadCount: item.GetUnreadCount(), PeerLastReadMessageID: item.PeerLastReadMessageId,
+	}
 	if last := item.GetLastMessage(); last != nil {
 		if last.GetCreatedAt() == nil || !last.GetCreatedAt().IsValid() {
 			return Chat{}, status.Error(codes.Internal, "Chat returned an invalid preview timestamp")
@@ -108,6 +136,16 @@ func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv
 			Text: preview, SentAt: last.GetCreatedAt().AsTime(),
 		}
 	}
+	return result, nil
+}
+
+// Single-dialog RPCs return only member IDs.
+func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv1.ChatDetails) (Chat, error) {
+	result, err := dialogFromGRPC(userID, item)
+	if err != nil {
+		return Chat{}, err
+	}
+	peerID := result.Participant.UserID
 	person, err := b.profiles.GetPublicProfile(ctx, userID, peerID)
 	switch status.Code(err) {
 	case codes.OK:
@@ -119,7 +157,7 @@ func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv
 			AvatarURL: person.AvatarURL, UniversityVerified: person.UniversityVerified,
 		}
 	case codes.NotFound, codes.PermissionDenied:
-		result.Participant = httpdto.UserPreview{UserID: peerID, DisplayName: "Пользователь"}
+		return result, nil
 	default:
 		return Chat{}, status.Error(codes.Unavailable, "Participant profile is unavailable")
 	}

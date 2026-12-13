@@ -9,6 +9,8 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Role string
@@ -24,9 +26,10 @@ const (
 )
 
 var (
-	ErrInvalidInput    = errors.New("invalid email, password or role")
-	ErrEmailTaken      = errors.New("email is already registered")
-	ErrUnauthenticated = errors.New("invalid credentials or session")
+	ErrInvalidInput       = errors.New("invalid email, password or role")
+	ErrEmailTaken         = errors.New("email is already registered")
+	ErrUnauthenticated    = errors.New("invalid credentials or session")
+	ErrInvalidStudentPage = errors.New("invalid student page")
 )
 
 type User struct {
@@ -74,6 +77,7 @@ type UserStore interface {
 	FindCredentials(ctx context.Context, email string) (Credentials, error)
 	FindCredentialsByID(ctx context.Context, userID string) (Credentials, error)
 	UpdatePassword(ctx context.Context, userID, oldHash, newHash string) error
+	ListStudentIDs(ctx context.Context, viewerID, afterID, candidateID string, limit int) ([]string, error)
 }
 
 type SessionStore interface {
@@ -91,6 +95,26 @@ type Auth struct {
 
 func NewAuth(users UserStore, sessions SessionStore) *Auth {
 	return &Auth{users: users, sessions: sessions}
+}
+
+func (a *Auth) ListStudentIDs(ctx context.Context, viewerID, afterID, candidateID string, limit int) ([]string, bool, error) {
+	if !validUserID(viewerID) || (afterID != "" && !validUserID(afterID)) ||
+		(candidateID != "" && !validUserID(candidateID)) || limit < 1 || limit > 100 {
+		return nil, false, ErrInvalidStudentPage
+	}
+	ids, err := a.users.ListStudentIDs(ctx, viewerID, afterID, candidateID, limit+1)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(ids) > limit {
+		return ids[:limit], true, nil
+	}
+	return ids, false, nil
+}
+
+func validUserID(value string) bool {
+	var id pgtype.UUID
+	return id.Scan(value) == nil && strings.EqualFold(value, id.String())
 }
 
 func (a *Auth) Register(ctx context.Context, email, password string, role Role) (User, error) {

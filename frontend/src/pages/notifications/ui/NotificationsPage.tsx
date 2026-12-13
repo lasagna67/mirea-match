@@ -14,7 +14,6 @@ const categories: Record<NotificationCategoryCode, string> = {
   new_message: 'Новое сообщение',
   new_event: 'Новое мероприятие',
   new_like: 'Новый лайк',
-  match_cancelled: 'Мэтч отменён',
 }
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })

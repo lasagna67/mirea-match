@@ -19,11 +19,12 @@ func (h Handler) applySwipe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if h.Backend == nil {
+	backend := h.swipeBackend()
+	if backend == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	item, err := h.Backend.ApplySwipe(r.Context(), middleware.UserID(r.Context()), target, decision)
+	item, err := backend.ApplySwipe(r.Context(), middleware.UserID(r.Context()), target, decision)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity, http.StatusTooManyRequests)

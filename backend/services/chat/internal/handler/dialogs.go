@@ -23,11 +23,12 @@ func (h *Chat) CreateChat(ctx context.Context, req *pb.CreateChatRequest) (*pb.C
 		FirstUserID:  first,
 		SecondUserID: req.GetSecondUserId(),
 		Type:         dto.ChatTypeDirect,
+		EventID:      req.EventId,
 	})
 	if err != nil {
 		return nil, dialogError(err)
 	}
-	return &pb.CreateChatResponse{ChatId: chat.ID, Created: created}, nil
+	return &pb.CreateChatResponse{ChatId: chat.ID, Created: created, Chat: chatDetails(chat)}, nil
 }
 
 func (h *Chat) GetChat(ctx context.Context, req *pb.GetChatRequest) (*pb.GetChatResponse, error) {
@@ -42,12 +43,24 @@ func (h *Chat) GetChat(ctx context.Context, req *pb.GetChatRequest) (*pb.GetChat
 	return &pb.GetChatResponse{Chat: chatDetails(chat)}, nil
 }
 
+func (h *Chat) GetMatchChat(ctx context.Context, req *pb.GetMatchChatRequest) (*pb.GetMatchChatResponse, error) {
+	userID, err := h.dialogViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := h.dialogs.FindMatchChat(ctx, userID, req.GetMatchId())
+	if err != nil {
+		return nil, dialogError(err)
+	}
+	return &pb.GetMatchChatResponse{ChatId: id}, nil
+}
+
 func (h *Chat) ListChats(ctx context.Context, req *pb.ListChatsRequest) (*pb.ListChatsResponse, error) {
 	userID, err := h.dialogViewer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	chats, next, err := h.dialogs.ListChats(ctx, userID, req.GetCursor(), int(req.GetLimit()))
+	chats, next, err := h.dialogs.ListChats(ctx, userID, req.GetCursor(), int(req.GetLimit()), req.GetQ())
 	if err != nil {
 		return nil, dialogError(err)
 	}
@@ -94,7 +107,11 @@ func (h *Chat) dialogViewer(ctx context.Context) (string, error) {
 func chatDetails(chat dto.ChatDetails) *pb.ChatDetails {
 	result := &pb.ChatDetails{
 		ChatId: chat.ID, Type: string(chat.Type), MemberIds: chat.MemberIDs,
-		CreatedAt: timestamppb.New(chat.CreatedAt), MatchId: chat.MatchID,
+		CreatedAt: timestamppb.New(chat.CreatedAt), MatchId: chat.MatchID, EventId: chat.EventID,
+		UnreadCount: chat.UnreadCount, PeerLastReadMessageId: chat.PeerLastReadMessageID,
+	}
+	if peer := chat.Participant; peer != nil {
+		result.Participant = &pb.ChatParticipant{UserId: peer.UserID, DisplayName: peer.DisplayName, AvatarUrl: peer.AvatarURL}
 	}
 	if last := chat.LastMessage; last != nil {
 		result.LastMessage = &pb.ChatMessagePreview{

@@ -32,9 +32,10 @@ export const discoveryHandlers = [
     }
     const tagIds = query.getAll('tagId')
     const goalIds = query.getAll('goalId')
-    const tagType = mode === 'FRIENDS' ? 'INTEREST' : mode === 'TEAM' ? 'SKILL' : null
     if (
-      tagIds.some((id) => !mockCatalog.tags.some((tag) => tag.id === id && tag.type === tagType)) ||
+      tagIds.some(
+        (id) => !mockCatalog.tags.some((tag) => tag.id === id && tag.scope === 'GLOBAL'),
+      ) ||
       goalIds.some((id) => !mockCatalog.goals.some((goal) => goal.id === id)) ||
       ['tagId', 'goalId', 'course', 'institute'].some((key) => {
         const values = query.getAll(key)
@@ -53,11 +54,13 @@ export const discoveryHandlers = [
           candidate.profile.userId !== own.userId,
       )
       .map(({ profile }) => {
-        const tags = mockCatalog.tags.filter(
-          (tag) =>
-            tag.scope === 'GLOBAL' &&
-            (tag.type === 'INTEREST' ? profile.interests : profile.skills).includes(tag.title),
-        )
+        const tags = mockCatalog.tags
+          .filter(
+            (tag) =>
+              tag.scope === 'GLOBAL' &&
+              (tag.type === 'INTEREST' ? profile.interests : profile.skills).includes(tag.title),
+          )
+          .map(({ id, title, scope, eventId, origin }) => ({ id, title, scope, eventId, origin }))
         return {
           userId: profile.userId,
           displayName: `${profile.firstName} ${profile.lastName}`,
@@ -83,10 +86,9 @@ export const discoveryHandlers = [
           (mode !== 'EVENTS' || eventMembers(eventId).has(profile.userId)),
       )
     function rank(profile: (typeof ranked)[number]) {
-      if (mode === 'FRIENDS')
-        return profile.tags.filter((tag) => tag.type === 'INTEREST' && ownIds.has(tag.id)).length
+      if (mode === 'FRIENDS') return profile.tags.filter((tag) => ownIds.has(tag.id)).length
       if (mode === 'EVENTS')
-        return Number(profile.goals.some(({ title }) => title === 'Найти компанию на мероприятие'))
+        return profile.goals.filter(({ id }) => own.goalIds?.includes(id)).length
       return 0
     }
     ranked.sort((a, b) => rank(b) - rank(a) || a.userId.localeCompare(b.userId))

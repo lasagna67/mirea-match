@@ -9,6 +9,7 @@ option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1;ch
 service ChatService {
   rpc ListChats(ListChatsRequest) returns (ListChatsResponse);
   rpc GetChat(GetChatRequest) returns (GetChatResponse);
+  rpc GetMatchChat(GetMatchChatRequest) returns (GetMatchChatResponse);
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
 
   // Gateway opens one stream per WebSocket session and supplies the authenticated
@@ -21,6 +22,7 @@ service ChatService {
 message ListChatsRequest {
   string cursor = 1;
   int32 limit = 2;
+  string q = 3;
 }
 
 message ListChatsResponse {
@@ -34,6 +36,14 @@ message GetChatRequest {
 
 message GetChatResponse {
   ChatDetails chat = 1;
+}
+
+message GetMatchChatRequest {
+  string match_id = 1;
+}
+
+message GetMatchChatResponse {
+  optional string chat_id = 1;
 }
 
 message ListChatMessagesRequest {
@@ -56,6 +66,17 @@ message ChatDetails {
   repeated string member_ids = 4;
   ChatMessagePreview last_message = 5;
   optional string match_id = 6;
+  optional string event_id = 7;
+  int64 unread_count = 8;
+  optional string peer_last_read_message_id = 9;
+  // Populated by ListChats for visible profiles.
+  ChatParticipant participant = 10;
+}
+
+message ChatParticipant {
+  string user_id = 1;
+  string display_name = 2;
+  optional string avatar_url = 3;
 }
 
 message ChatMessagePreview {
@@ -87,7 +108,13 @@ message ConnectResponse {
     TypingNotification typing_start = 5;
     TypingNotification typing_stop = 6;
     EventError error = 7;
+    ChatLifecycleNotification chat_created = 8;
+    ChatLifecycleNotification chat_deleted = 9;
   }
+}
+
+message ChatLifecycleNotification {
+  string chat_id = 1;
 }
 
 // All chat, message and user IDs are UUID strings.
@@ -146,9 +173,12 @@ message ErrorField {
 message CreateChatRequest {
   string first_user_id = 1;
   string second_user_id = 2;
+  // The trusted caller has verified the organizer and the event membership.
+  optional string event_id = 3;
 }
 
 message CreateChatResponse {
   string chat_id = 1;
   bool created = 2;
+  ChatDetails chat = 3;
 }

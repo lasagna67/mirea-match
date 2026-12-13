@@ -7,9 +7,12 @@
 package matchv1
 
 import (
+	v1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 )
 
@@ -20,19 +23,855 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ListDiscoveryCandidatesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
+	Mode          string                 `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	EventId       string                 `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Cursor        string                 `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Limit         int32                  `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	Institutes    []string               `protobuf:"bytes,6,rep,name=institutes,proto3" json:"institutes,omitempty"`
+	Courses       []int32                `protobuf:"varint,7,rep,packed,name=courses,proto3" json:"courses,omitempty"`
+	TagIds        []string               `protobuf:"bytes,8,rep,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	GoalIds       []string               `protobuf:"bytes,9,rep,name=goal_ids,json=goalIds,proto3" json:"goal_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDiscoveryCandidatesRequest) Reset() {
+	*x = ListDiscoveryCandidatesRequest{}
+	mi := &file_match_v1_match_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDiscoveryCandidatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDiscoveryCandidatesRequest) ProtoMessage() {}
+
+func (x *ListDiscoveryCandidatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDiscoveryCandidatesRequest.ProtoReflect.Descriptor instead.
+func (*ListDiscoveryCandidatesRequest) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetViewerId() string {
+	if x != nil {
+		return x.ViewerId
+	}
+	return ""
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetInstitutes() []string {
+	if x != nil {
+		return x.Institutes
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetCourses() []int32 {
+	if x != nil {
+		return x.Courses
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetTagIds() []string {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetGoalIds() []string {
+	if x != nil {
+		return x.GoalIds
+	}
+	return nil
+}
+
+type ListDiscoveryCandidatesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*v1.PublicProfile    `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextCursor    *string                `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDiscoveryCandidatesResponse) Reset() {
+	*x = ListDiscoveryCandidatesResponse{}
+	mi := &file_match_v1_match_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDiscoveryCandidatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDiscoveryCandidatesResponse) ProtoMessage() {}
+
+func (x *ListDiscoveryCandidatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDiscoveryCandidatesResponse.ProtoReflect.Descriptor instead.
+func (*ListDiscoveryCandidatesResponse) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListDiscoveryCandidatesResponse) GetItems() []*v1.PublicProfile {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
+type ApplySwipeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
+	TargetUserId  string                 `protobuf:"bytes,2,opt,name=target_user_id,json=targetUserId,proto3" json:"target_user_id,omitempty"`
+	Decision      string                 `protobuf:"bytes,3,opt,name=decision,proto3" json:"decision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplySwipeRequest) Reset() {
+	*x = ApplySwipeRequest{}
+	mi := &file_match_v1_match_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplySwipeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplySwipeRequest) ProtoMessage() {}
+
+func (x *ApplySwipeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplySwipeRequest.ProtoReflect.Descriptor instead.
+func (*ApplySwipeRequest) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ApplySwipeRequest) GetViewerId() string {
+	if x != nil {
+		return x.ViewerId
+	}
+	return ""
+}
+
+func (x *ApplySwipeRequest) GetTargetUserId() string {
+	if x != nil {
+		return x.TargetUserId
+	}
+	return ""
+}
+
+func (x *ApplySwipeRequest) GetDecision() string {
+	if x != nil {
+		return x.Decision
+	}
+	return ""
+}
+
+type ApplySwipeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Match         *Match                 `protobuf:"bytes,1,opt,name=match,proto3" json:"match,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplySwipeResponse) Reset() {
+	*x = ApplySwipeResponse{}
+	mi := &file_match_v1_match_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplySwipeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplySwipeResponse) ProtoMessage() {}
+
+func (x *ApplySwipeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplySwipeResponse.ProtoReflect.Descriptor instead.
+func (*ApplySwipeResponse) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ApplySwipeResponse) GetMatch() *Match {
+	if x != nil {
+		return x.Match
+	}
+	return nil
+}
+
+type ListIncomingLikesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
+	Cursor        string                 `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIncomingLikesRequest) Reset() {
+	*x = ListIncomingLikesRequest{}
+	mi := &file_match_v1_match_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIncomingLikesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIncomingLikesRequest) ProtoMessage() {}
+
+func (x *ListIncomingLikesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIncomingLikesRequest.ProtoReflect.Descriptor instead.
+func (*ListIncomingLikesRequest) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListIncomingLikesRequest) GetViewerId() string {
+	if x != nil {
+		return x.ViewerId
+	}
+	return ""
+}
+
+func (x *ListIncomingLikesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListIncomingLikesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListIncomingLikesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*IncomingLike        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextCursor    *string                `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListIncomingLikesResponse) Reset() {
+	*x = ListIncomingLikesResponse{}
+	mi := &file_match_v1_match_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListIncomingLikesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListIncomingLikesResponse) ProtoMessage() {}
+
+func (x *ListIncomingLikesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListIncomingLikesResponse.ProtoReflect.Descriptor instead.
+func (*ListIncomingLikesResponse) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListIncomingLikesResponse) GetItems() []*IncomingLike {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListIncomingLikesResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
+type IncomingLike struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sender        *v1.BatchPublicProfile `protobuf:"bytes,1,opt,name=sender,proto3" json:"sender,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IncomingLike) Reset() {
+	*x = IncomingLike{}
+	mi := &file_match_v1_match_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IncomingLike) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IncomingLike) ProtoMessage() {}
+
+func (x *IncomingLike) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IncomingLike.ProtoReflect.Descriptor instead.
+func (*IncomingLike) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *IncomingLike) GetSender() *v1.BatchPublicProfile {
+	if x != nil {
+		return x.Sender
+	}
+	return nil
+}
+
+func (x *IncomingLike) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListConfirmedMatchesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
+	Cursor        string                 `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConfirmedMatchesRequest) Reset() {
+	*x = ListConfirmedMatchesRequest{}
+	mi := &file_match_v1_match_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConfirmedMatchesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConfirmedMatchesRequest) ProtoMessage() {}
+
+func (x *ListConfirmedMatchesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConfirmedMatchesRequest.ProtoReflect.Descriptor instead.
+func (*ListConfirmedMatchesRequest) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListConfirmedMatchesRequest) GetViewerId() string {
+	if x != nil {
+		return x.ViewerId
+	}
+	return ""
+}
+
+func (x *ListConfirmedMatchesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListConfirmedMatchesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListConfirmedMatchesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*Match               `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextCursor    *string                `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConfirmedMatchesResponse) Reset() {
+	*x = ListConfirmedMatchesResponse{}
+	mi := &file_match_v1_match_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConfirmedMatchesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConfirmedMatchesResponse) ProtoMessage() {}
+
+func (x *ListConfirmedMatchesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConfirmedMatchesResponse.ProtoReflect.Descriptor instead.
+func (*ListConfirmedMatchesResponse) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListConfirmedMatchesResponse) GetItems() []*Match {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListConfirmedMatchesResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
+type GetMatchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
+	MatchId       string                 `protobuf:"bytes,2,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMatchRequest) Reset() {
+	*x = GetMatchRequest{}
+	mi := &file_match_v1_match_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMatchRequest) ProtoMessage() {}
+
+func (x *GetMatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMatchRequest.ProtoReflect.Descriptor instead.
+func (*GetMatchRequest) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetMatchRequest) GetViewerId() string {
+	if x != nil {
+		return x.ViewerId
+	}
+	return ""
+}
+
+func (x *GetMatchRequest) GetMatchId() string {
+	if x != nil {
+		return x.MatchId
+	}
+	return ""
+}
+
+type GetMatchResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Match         *Match                 `protobuf:"bytes,1,opt,name=match,proto3" json:"match,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMatchResponse) Reset() {
+	*x = GetMatchResponse{}
+	mi := &file_match_v1_match_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMatchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMatchResponse) ProtoMessage() {}
+
+func (x *GetMatchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMatchResponse.ProtoReflect.Descriptor instead.
+func (*GetMatchResponse) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetMatchResponse) GetMatch() *Match {
+	if x != nil {
+		return x.Match
+	}
+	return nil
+}
+
+type Match struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MatchId       string                 `protobuf:"bytes,1,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
+	Participant   *v1.BatchPublicProfile `protobuf:"bytes,2,opt,name=participant,proto3" json:"participant,omitempty"`
+	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	ChatStatus    string                 `protobuf:"bytes,4,opt,name=chat_status,json=chatStatus,proto3" json:"chat_status,omitempty"`
+	ChatId        *string                `protobuf:"bytes,5,opt,name=chat_id,json=chatId,proto3,oneof" json:"chat_id,omitempty"`
+	MatchedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=matched_at,json=matchedAt,proto3" json:"matched_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Match) Reset() {
+	*x = Match{}
+	mi := &file_match_v1_match_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Match) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Match) ProtoMessage() {}
+
+func (x *Match) ProtoReflect() protoreflect.Message {
+	mi := &file_match_v1_match_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Match.ProtoReflect.Descriptor instead.
+func (*Match) Descriptor() ([]byte, []int) {
+	return file_match_v1_match_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Match) GetMatchId() string {
+	if x != nil {
+		return x.MatchId
+	}
+	return ""
+}
+
+func (x *Match) GetParticipant() *v1.BatchPublicProfile {
+	if x != nil {
+		return x.Participant
+	}
+	return nil
+}
+
+func (x *Match) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *Match) GetChatStatus() string {
+	if x != nil {
+		return x.ChatStatus
+	}
+	return ""
+}
+
+func (x *Match) GetChatId() string {
+	if x != nil && x.ChatId != nil {
+		return *x.ChatId
+	}
+	return ""
+}
+
+func (x *Match) GetMatchedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MatchedAt
+	}
+	return nil
+}
+
 var File_match_v1_match_proto protoreflect.FileDescriptor
 
 const file_match_v1_match_proto_rawDesc = "" +
 	"\n" +
-	"\x14match/v1/match.proto\x12\bmatch.v1BCZAgithub.com/lasagna67/mirea-match/backend/api/gen/match/v1;matchv1b\x06proto3"
+	"\x14match/v1/match.proto\x12\bmatch.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18profile/v1/profile.proto\"\x88\x02\n" +
+	"\x1eListDiscoveryCandidatesRequest\x12\x1b\n" +
+	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x12\n" +
+	"\x04mode\x18\x02 \x01(\tR\x04mode\x12\x19\n" +
+	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x16\n" +
+	"\x06cursor\x18\x04 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limit\x12\x1e\n" +
+	"\n" +
+	"institutes\x18\x06 \x03(\tR\n" +
+	"institutes\x12\x18\n" +
+	"\acourses\x18\a \x03(\x05R\acourses\x12\x17\n" +
+	"\atag_ids\x18\b \x03(\tR\x06tagIds\x12\x19\n" +
+	"\bgoal_ids\x18\t \x03(\tR\agoalIds\"\x88\x01\n" +
+	"\x1fListDiscoveryCandidatesResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.profile.v1.PublicProfileR\x05items\x12$\n" +
+	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"r\n" +
+	"\x11ApplySwipeRequest\x12\x1b\n" +
+	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12$\n" +
+	"\x0etarget_user_id\x18\x02 \x01(\tR\ftargetUserId\x12\x1a\n" +
+	"\bdecision\x18\x03 \x01(\tR\bdecision\";\n" +
+	"\x12ApplySwipeResponse\x12%\n" +
+	"\x05match\x18\x01 \x01(\v2\x0f.match.v1.MatchR\x05match\"e\n" +
+	"\x18ListIncomingLikesRequest\x12\x1b\n" +
+	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x7f\n" +
+	"\x19ListIncomingLikesResponse\x12,\n" +
+	"\x05items\x18\x01 \x03(\v2\x16.match.v1.IncomingLikeR\x05items\x12$\n" +
+	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"\x81\x01\n" +
+	"\fIncomingLike\x126\n" +
+	"\x06sender\x18\x01 \x01(\v2\x1e.profile.v1.BatchPublicProfileR\x06sender\x129\n" +
+	"\n" +
+	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"h\n" +
+	"\x1bListConfirmedMatchesRequest\x12\x1b\n" +
+	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"{\n" +
+	"\x1cListConfirmedMatchesResponse\x12%\n" +
+	"\x05items\x18\x01 \x03(\v2\x0f.match.v1.MatchR\x05items\x12$\n" +
+	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"I\n" +
+	"\x0fGetMatchRequest\x12\x1b\n" +
+	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x19\n" +
+	"\bmatch_id\x18\x02 \x01(\tR\amatchId\"9\n" +
+	"\x10GetMatchResponse\x12%\n" +
+	"\x05match\x18\x01 \x01(\v2\x0f.match.v1.MatchR\x05match\"\x82\x02\n" +
+	"\x05Match\x12\x19\n" +
+	"\bmatch_id\x18\x01 \x01(\tR\amatchId\x12@\n" +
+	"\vparticipant\x18\x02 \x01(\v2\x1e.profile.v1.BatchPublicProfileR\vparticipant\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1f\n" +
+	"\vchat_status\x18\x04 \x01(\tR\n" +
+	"chatStatus\x12\x1c\n" +
+	"\achat_id\x18\x05 \x01(\tH\x00R\x06chatId\x88\x01\x01\x129\n" +
+	"\n" +
+	"matched_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tmatchedAtB\n" +
+	"\n" +
+	"\b_chat_id2\xcf\x03\n" +
+	"\fMatchService\x12n\n" +
+	"\x17ListDiscoveryCandidates\x12(.match.v1.ListDiscoveryCandidatesRequest\x1a).match.v1.ListDiscoveryCandidatesResponse\x12G\n" +
+	"\n" +
+	"ApplySwipe\x12\x1b.match.v1.ApplySwipeRequest\x1a\x1c.match.v1.ApplySwipeResponse\x12\\\n" +
+	"\x11ListIncomingLikes\x12\".match.v1.ListIncomingLikesRequest\x1a#.match.v1.ListIncomingLikesResponse\x12e\n" +
+	"\x14ListConfirmedMatches\x12%.match.v1.ListConfirmedMatchesRequest\x1a&.match.v1.ListConfirmedMatchesResponse\x12A\n" +
+	"\bGetMatch\x12\x19.match.v1.GetMatchRequest\x1a\x1a.match.v1.GetMatchResponseBCZAgithub.com/lasagna67/mirea-match/backend/api/gen/match/v1;matchv1b\x06proto3"
 
-var file_match_v1_match_proto_goTypes = []any{}
+var (
+	file_match_v1_match_proto_rawDescOnce sync.Once
+	file_match_v1_match_proto_rawDescData []byte
+)
+
+func file_match_v1_match_proto_rawDescGZIP() []byte {
+	file_match_v1_match_proto_rawDescOnce.Do(func() {
+		file_match_v1_match_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_match_v1_match_proto_rawDesc), len(file_match_v1_match_proto_rawDesc)))
+	})
+	return file_match_v1_match_proto_rawDescData
+}
+
+var file_match_v1_match_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_match_v1_match_proto_goTypes = []any{
+	(*ListDiscoveryCandidatesRequest)(nil),  // 0: match.v1.ListDiscoveryCandidatesRequest
+	(*ListDiscoveryCandidatesResponse)(nil), // 1: match.v1.ListDiscoveryCandidatesResponse
+	(*ApplySwipeRequest)(nil),               // 2: match.v1.ApplySwipeRequest
+	(*ApplySwipeResponse)(nil),              // 3: match.v1.ApplySwipeResponse
+	(*ListIncomingLikesRequest)(nil),        // 4: match.v1.ListIncomingLikesRequest
+	(*ListIncomingLikesResponse)(nil),       // 5: match.v1.ListIncomingLikesResponse
+	(*IncomingLike)(nil),                    // 6: match.v1.IncomingLike
+	(*ListConfirmedMatchesRequest)(nil),     // 7: match.v1.ListConfirmedMatchesRequest
+	(*ListConfirmedMatchesResponse)(nil),    // 8: match.v1.ListConfirmedMatchesResponse
+	(*GetMatchRequest)(nil),                 // 9: match.v1.GetMatchRequest
+	(*GetMatchResponse)(nil),                // 10: match.v1.GetMatchResponse
+	(*Match)(nil),                           // 11: match.v1.Match
+	(*v1.PublicProfile)(nil),                // 12: profile.v1.PublicProfile
+	(*v1.BatchPublicProfile)(nil),           // 13: profile.v1.BatchPublicProfile
+	(*timestamppb.Timestamp)(nil),           // 14: google.protobuf.Timestamp
+}
 var file_match_v1_match_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	12, // 0: match.v1.ListDiscoveryCandidatesResponse.items:type_name -> profile.v1.PublicProfile
+	11, // 1: match.v1.ApplySwipeResponse.match:type_name -> match.v1.Match
+	6,  // 2: match.v1.ListIncomingLikesResponse.items:type_name -> match.v1.IncomingLike
+	13, // 3: match.v1.IncomingLike.sender:type_name -> profile.v1.BatchPublicProfile
+	14, // 4: match.v1.IncomingLike.created_at:type_name -> google.protobuf.Timestamp
+	11, // 5: match.v1.ListConfirmedMatchesResponse.items:type_name -> match.v1.Match
+	11, // 6: match.v1.GetMatchResponse.match:type_name -> match.v1.Match
+	13, // 7: match.v1.Match.participant:type_name -> profile.v1.BatchPublicProfile
+	14, // 8: match.v1.Match.matched_at:type_name -> google.protobuf.Timestamp
+	0,  // 9: match.v1.MatchService.ListDiscoveryCandidates:input_type -> match.v1.ListDiscoveryCandidatesRequest
+	2,  // 10: match.v1.MatchService.ApplySwipe:input_type -> match.v1.ApplySwipeRequest
+	4,  // 11: match.v1.MatchService.ListIncomingLikes:input_type -> match.v1.ListIncomingLikesRequest
+	7,  // 12: match.v1.MatchService.ListConfirmedMatches:input_type -> match.v1.ListConfirmedMatchesRequest
+	9,  // 13: match.v1.MatchService.GetMatch:input_type -> match.v1.GetMatchRequest
+	1,  // 14: match.v1.MatchService.ListDiscoveryCandidates:output_type -> match.v1.ListDiscoveryCandidatesResponse
+	3,  // 15: match.v1.MatchService.ApplySwipe:output_type -> match.v1.ApplySwipeResponse
+	5,  // 16: match.v1.MatchService.ListIncomingLikes:output_type -> match.v1.ListIncomingLikesResponse
+	8,  // 17: match.v1.MatchService.ListConfirmedMatches:output_type -> match.v1.ListConfirmedMatchesResponse
+	10, // 18: match.v1.MatchService.GetMatch:output_type -> match.v1.GetMatchResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_match_v1_match_proto_init() }
@@ -40,18 +879,23 @@ func file_match_v1_match_proto_init() {
 	if File_match_v1_match_proto != nil {
 		return
 	}
+	file_match_v1_match_proto_msgTypes[1].OneofWrappers = []any{}
+	file_match_v1_match_proto_msgTypes[5].OneofWrappers = []any{}
+	file_match_v1_match_proto_msgTypes[8].OneofWrappers = []any{}
+	file_match_v1_match_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_match_v1_match_proto_rawDesc), len(file_match_v1_match_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   0,
+			NumMessages:   12,
 			NumExtensions: 0,
-			NumServices:   0,
+			NumServices:   1,
 		},
 		GoTypes:           file_match_v1_match_proto_goTypes,
 		DependencyIndexes: file_match_v1_match_proto_depIdxs,
+		MessageInfos:      file_match_v1_match_proto_msgTypes,
 	}.Build()
 	File_match_v1_match_proto = out.File
 	file_match_v1_match_proto_goTypes = nil

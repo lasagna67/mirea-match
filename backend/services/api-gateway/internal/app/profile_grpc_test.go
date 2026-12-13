@@ -57,7 +57,8 @@ func TestOwnProfileOverGRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	if result.UserID != eventActorID || result.State != "INCOMPLETE" ||
-		!result.Privacy.DiscoveryEnabled || result.Privacy.ProfileAccess != "MATCHES_ONLY" {
+		!result.Privacy.DiscoveryEnabled || result.Privacy.ProfileAccess != "MATCHES_ONLY" ||
+		result.UniversityManagedFields == nil || len(result.UniversityManagedFields) != 0 {
 		t.Fatalf("unexpected profile: %s", resp.Body)
 	}
 	call := <-upstream.calls
@@ -85,6 +86,16 @@ func TestOwnProfileOverGRPC(t *testing.T) {
 			if res.Code != tt.want {
 				t.Fatalf("got %d, want %d: %s", res.Code, tt.want, res.Body)
 			}
+			if tt.method == http.MethodPut {
+				var own profile.OwnProfile
+				if err := json.Unmarshal(res.Body.Bytes(), &own); err != nil {
+					t.Fatal(err)
+				}
+				fields := own.UniversityManagedFields
+				if len(fields) != 2 || fields[0] != "firstName" || fields[1] != "course" {
+					t.Fatalf("unexpected university-managed fields: %s", res.Body)
+				}
+			}
 			if tt.path != "" {
 				var privacy profile.Privacy
 				if err := json.Unmarshal(res.Body.Bytes(), &privacy); err != nil {
@@ -97,6 +108,8 @@ func TestOwnProfileOverGRPC(t *testing.T) {
 		})
 	}
 }
+
+const publicResumeURL = "https://storage.example.org/resume?signature=test"
 
 func TestPublicProfileOverGRPC(t *testing.T) {
 	routes := newProfileRoutesOverGRPC(t, publicProfileGRPCServer{})
@@ -129,7 +142,8 @@ func TestPublicProfileOverGRPC(t *testing.T) {
 				t.Fatal(err)
 			}
 			if result.UserID != tt.id || result.DisplayName != "Анна" || result.AcademicGroup != "" ||
-				result.Goals == nil || len(result.Goals) != 0 || len(result.Tags) != 1 || result.Tags[0].Title != "Go" {
+				result.Goals == nil || len(result.Goals) != 0 || len(result.Tags) != 1 || result.Tags[0].Title != "Go" ||
+				result.ResumeURL == nil || *result.ResumeURL != publicResumeURL {
 				t.Fatalf("unexpected public profile: %s", resp.Body)
 			}
 		})
@@ -148,7 +162,8 @@ func (publicProfileGRPCServer) GetPublicProfile(_ context.Context, req *profilev
 	case testEventID:
 		return &profilev1.GetPublicProfileResponse{Profile: &profilev1.PublicProfile{
 			UserId: req.GetProfileUserId(), DisplayName: "Анна",
-			Tags: []*profilev1.CatalogTerm{{Id: catalogTermID, Title: "Go", Scope: "GLOBAL"}},
+			Tags:      []*profilev1.CatalogTerm{{Id: catalogTermID, Title: "Go", Scope: "GLOBAL"}},
+			ResumeUrl: new(publicResumeURL),
 		}}, nil
 	case "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92":
 		return nil, status.Error(codes.NotFound, "profile not found")
@@ -190,7 +205,10 @@ func (s *testOwnProfileServer) ReplaceOwnProfile(_ context.Context, req *profile
 	}
 	return &profilev1.ReplaceOwnProfileResponse{
 		Created: changes.Telegram == nil,
-		Profile: &profilev1.OwnProfile{UserId: req.GetUserId(), State: "COMPLETE", Privacy: &profilev1.Privacy{}},
+		Profile: &profilev1.OwnProfile{
+			UserId: req.GetUserId(), State: "COMPLETE", Privacy: &profilev1.Privacy{},
+			UniversityManagedFields: []string{"firstName", "course"},
+		},
 	}, nil
 }
 

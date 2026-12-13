@@ -111,6 +111,7 @@ func toOwnProfile(profile dto.OwnProfile) *pb.OwnProfile {
 		GoalIds:                 profile.GoalIDs,
 		InterestedEventIds:      profile.InterestedEventIDs,
 		AvatarUrl:               profile.AvatarURL,
+		Photos:                  toPhotos(profile.Photos),
 		ResumeUrl:               profile.ResumeURL,
 		State:                   profile.State,
 		Privacy:                 toPrivacy(profile.Privacy),
@@ -131,6 +132,7 @@ func toPublicProfile(profile dto.PublicProfile) *pb.PublicProfile {
 		UserId:             profile.UserID,
 		DisplayName:        profile.DisplayName,
 		AvatarUrl:          profile.AvatarURL,
+		Photos:             toPhotos(profile.Photos),
 		ResumeUrl:          profile.ResumeURL,
 		UniversityVerified: profile.UniversityVerified,
 		Institute:          profile.Institute,
@@ -141,7 +143,16 @@ func toPublicProfile(profile dto.PublicProfile) *pb.PublicProfile {
 		PortfolioUrl:       profile.PortfolioURL,
 		Tags:               toCatalogTerms(profile.Tags),
 		Goals:              toCatalogTerms(profile.Goals),
+		InterestedEventIds: profile.InterestedEventIDs,
 	}
+}
+
+func toPhotos(photos []dto.PhotoView) []*pb.ProfilePhoto {
+	out := make([]*pb.ProfilePhoto, len(photos))
+	for i, photo := range photos {
+		out[i] = &pb.ProfilePhoto{Id: photo.ID, Position: int32(photo.Position), Url: photo.URL}
+	}
+	return out
 }
 
 func toCatalogTerms(terms []dto.CatalogTerm) []*pb.CatalogTerm {

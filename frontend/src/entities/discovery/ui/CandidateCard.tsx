@@ -11,7 +11,8 @@ type CandidateCardProps = {
 export function CandidateCard({ candidate, mode }: CandidateCardProps) {
   const fullName = `${candidate.firstName} ${candidate.lastName}`
 
-  const tags = mode === 'TEAM' ? candidate.skills : candidate.interests
+  const typed = mode === 'TEAM' ? candidate.skills : candidate.interests
+  const tags = [...new Set([...typed, ...(candidate.tags ?? [])])]
 
   return (
     <article className="overflow-hidden rounded-card border border-border bg-background shadow-sm">

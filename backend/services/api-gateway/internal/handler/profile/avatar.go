@@ -2,7 +2,6 @@ package profile
 
 import (
 	"net/http"
-	"net/url"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
@@ -11,62 +10,33 @@ import (
 const maxAvatarSize = 10 * 1024 * 1024
 
 func (h Handler) createAvatarUploadURL(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		SizeBytes int64 `json:"sizeBytes"`
-	}
-	fields, ok := readJSONFields(w, r, &request)
+	size, ok := readMediaSize(w, r, maxAvatarSize)
 	if !ok {
-		return
-	}
-	delete(fields, "sizeBytes")
-	if len(fields) != 0 {
-		httpresponse.BadRequest(w, r, "Запрос содержит неизвестное поле.")
-		return
-	}
-	if request.SizeBytes < 1 || request.SizeBytes > maxAvatarSize {
-		httpresponse.ValidationError(w, r, "sizeBytes")
 		return
 	}
 	if h.Avatar == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	result, err := h.Avatar.CreateAvatarUploadURL(r.Context(), middleware.UserID(r.Context()), request.SizeBytes)
+	result, err := h.Avatar.CreateAvatarUploadURL(r.Context(), middleware.UserID(r.Context()), size)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusUnprocessableEntity)
 		return
 	}
-	uploadURL, err := url.Parse(result.UploadURL)
-	if err != nil || uploadURL.Hostname() == "" || (uploadURL.Scheme != "http" && uploadURL.Scheme != "https") || result.ObjectKey == "" {
-		httpresponse.Unavailable(w, r)
-		return
-	}
-	httpresponse.JSON(w, http.StatusOK, result)
+	writeMediaUploadURL(w, r, result)
 }
 
 func (h Handler) confirmAvatarUpload(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		ObjectKey string `json:"objectKey"`
-	}
-	fields, ok := readJSONFields(w, r, &request)
+	key, ok := readMediaObjectKey(w, r)
 	if !ok {
-		return
-	}
-	delete(fields, "objectKey")
-	if len(fields) != 0 {
-		httpresponse.BadRequest(w, r, "Запрос содержит неизвестное поле.")
-		return
-	}
-	if request.ObjectKey == "" {
-		httpresponse.ValidationError(w, r, "objectKey")
 		return
 	}
 	if h.Avatar == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	if err := h.Avatar.ConfirmAvatarUpload(r.Context(), middleware.UserID(r.Context()), request.ObjectKey); err != nil {
+	if err := h.Avatar.ConfirmAvatarUpload(r.Context(), middleware.UserID(r.Context()), key); err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
 			http.StatusNotFound, http.StatusUnprocessableEntity)
 		return

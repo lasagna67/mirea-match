@@ -151,6 +151,13 @@ test('switches to team search, filters by skill and swipes past a candidate', as
 
 test('joins an event from the list, finds company, then leaves the event', async ({ page }) => {
   await page.goto('/login')
+  await expect(page.getByLabel('Демоаккаунт')).toBeVisible()
+  await page.evaluate(async (fixtureUrl) => {
+    const { mockProfiles }: { mockProfiles: { student: { goals: string[] } } } = await import(
+      fixtureUrl
+    )
+    mockProfiles.student.goals = ['Найти компанию на мероприятие']
+  }, '/src/app/mocks/data/profiles.ts')
   await login(page)
   await page.getByRole('link', { name: 'События' }).click()
   await page.getByRole('link', { name: /Хакатон МИРЭА/ }).click()
@@ -347,9 +354,7 @@ test('uploads three photos, promotes the next avatar and attaches a resume', asy
   await expect(resume.getByRole('link', { name: 'Резюме', exact: true })).toHaveCount(0)
 })
 
-test('canceling an active match revokes contacts and removes it from the list', async ({
-  page,
-}) => {
+test('accepting an incoming like creates a match and reveals contacts', async ({ page }) => {
   await page.goto('/login')
   await login(page)
   await page.getByRole('link', { name: 'Мэтчи' }).click()
@@ -369,17 +374,6 @@ test('canceling an active match revokes contacts and removes it from the list', 
   await match.click()
   await expect(page.getByRole('heading', { name: 'Контакты' })).toBeVisible()
   await page.getByRole('link', { name: 'Мэтчи' }).click()
-  page.once('dialog', (dialog) => dialog.accept())
-  const canceled = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PATCH' && /\/matches\/[^/]+$/.test(response.url()),
-  )
-  await match.locator('../..').getByRole('button', { name: 'Отменить мэтч' }).click()
-  const response = await canceled
-  expect(response.request().postDataJSON()).toEqual({ status: 'CANCELED' })
-  expect(response.status()).toBe(200)
-  await expect(match).toHaveCount(0)
-  await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Анна Петрова' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Контакты' })).toHaveCount(0)
+  await expect(match).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Отменить мэтч' })).toHaveCount(0)
 })

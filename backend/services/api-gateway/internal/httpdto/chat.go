@@ -15,8 +15,8 @@ type Chat struct {
 	Participant           UserPreview         `json:"participant"`
 	CreatedAt             time.Time           `json:"createdAt"`
 	LastMessage           *LastMessagePreview `json:"lastMessage"`
-	UnreadCount           *int                `json:"unreadCount,omitempty"`
-	PeerLastReadMessageID *string             `json:"peerLastReadMessageId,omitempty"`
+	UnreadCount           int64               `json:"unreadCount"`
+	PeerLastReadMessageID *string             `json:"peerLastReadMessageId"`
 	ReadOnly              *bool               `json:"readOnly,omitempty"`
 }
 
@@ -38,7 +38,7 @@ func (c Chat) ForResponse() (Chat, bool) {
 	if c.EventID != "" && !httpinput.IsUUID(c.EventID) {
 		return Chat{}, false
 	}
-	if c.UnreadCount != nil && *c.UnreadCount < 0 ||
+	if c.UnreadCount < 0 ||
 		c.PeerLastReadMessageID != nil && !httpinput.IsUUID(*c.PeerLastReadMessageID) {
 		return Chat{}, false
 	}

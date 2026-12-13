@@ -2,4 +2,87 @@ syntax = "proto3";
 
 package match.v1;
 
+import "google/protobuf/timestamp.proto";
+import "profile/v1/profile.proto";
+
 option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/match/v1;matchv1";
+
+service MatchService {
+  rpc ListDiscoveryCandidates(ListDiscoveryCandidatesRequest) returns (ListDiscoveryCandidatesResponse);
+  rpc ApplySwipe(ApplySwipeRequest) returns (ApplySwipeResponse);
+  rpc ListIncomingLikes(ListIncomingLikesRequest) returns (ListIncomingLikesResponse);
+  rpc ListConfirmedMatches(ListConfirmedMatchesRequest) returns (ListConfirmedMatchesResponse);
+  rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
+}
+
+message ListDiscoveryCandidatesRequest {
+  string viewer_id = 1;
+  string mode = 2;
+  string event_id = 3;
+  string cursor = 4;
+  int32 limit = 5;
+  repeated string institutes = 6;
+  repeated int32 courses = 7;
+  repeated string tag_ids = 8;
+  repeated string goal_ids = 9;
+}
+
+message ListDiscoveryCandidatesResponse {
+  repeated profile.v1.PublicProfile items = 1;
+  optional string next_cursor = 2;
+}
+
+message ApplySwipeRequest {
+  string viewer_id = 1;
+  string target_user_id = 2;
+  string decision = 3;
+}
+
+message ApplySwipeResponse {
+  Match match = 1;
+}
+
+message ListIncomingLikesRequest {
+  string viewer_id = 1;
+  string cursor = 2;
+  int32 limit = 3;
+}
+
+message ListIncomingLikesResponse {
+  repeated IncomingLike items = 1;
+  optional string next_cursor = 2;
+}
+
+message IncomingLike {
+  profile.v1.BatchPublicProfile sender = 1;
+  google.protobuf.Timestamp created_at = 2;
+}
+
+message ListConfirmedMatchesRequest {
+  string viewer_id = 1;
+  string cursor = 2;
+  int32 limit = 3;
+}
+
+message ListConfirmedMatchesResponse {
+  repeated Match items = 1;
+  optional string next_cursor = 2;
+}
+
+message GetMatchRequest {
+  string viewer_id = 1;
+  string match_id = 2;
+}
+
+message GetMatchResponse {
+  Match match = 1;
+}
+
+message Match {
+  string match_id = 1;
+  profile.v1.BatchPublicProfile participant = 2;
+  string status = 3;
+  string chat_status = 4;
+  optional string chat_id = 5;
+  google.protobuf.Timestamp matched_at = 6;
+}

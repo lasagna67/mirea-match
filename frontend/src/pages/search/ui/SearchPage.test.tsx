@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import { mockProfiles } from '@/app/mocks/data/profiles'
 import { mockNotifications } from '@/app/mocks/data/notifications'
 import { notificationKeys } from '@/entities/notification'
 import { mockCatalog } from '@/app/mocks/data/catalog'
@@ -60,6 +61,7 @@ it('applies friends filters, sends interest via the keyboard and opens a mutual 
 })
 
 it('selects an event to search for company', async () => {
+  mockProfiles.student.goals = ['Найти компанию на мероприятие']
   const discovery = vi.fn()
   server.use(
     http.get('/api/v1/discovery', ({ request }) => {
