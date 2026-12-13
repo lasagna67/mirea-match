@@ -30,6 +30,9 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	if err != nil {
 		return nil, err
 	}
+	if db == nil {
+		return nil, errors.New("set MATCH_POSTGRES_HOST or MATCH_POSTGRES_DSN")
+	}
 	profileConn, err := grpc.NewClient(cfg.ProfileGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		if db != nil {

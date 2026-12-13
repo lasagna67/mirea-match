@@ -306,7 +306,7 @@ func (s authStoreStub) FindCredentialsByID(_ context.Context, id string) (Creden
 	return s.findCredentialsByID(id)
 }
 
-func (s authStoreStub) ListStudentIDs(context.Context, string, string, int) ([]string, error) {
+func (s authStoreStub) ListStudentIDs(context.Context, string, string, string, int) ([]string, error) {
 	return nil, nil
 }
 

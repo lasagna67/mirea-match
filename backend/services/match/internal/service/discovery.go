@@ -10,6 +10,7 @@ import (
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
+	"github.com/lasagna67/mirea-match/backend/services/match/internal/repo"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -18,8 +19,8 @@ import (
 var (
 	ErrInvalidDiscoveryMode      = errors.New("invalid discovery mode or missing event ID")
 	ErrEventDiscoveryUnavailable = errors.New("event discovery is unavailable")
-	ErrInvalidDiscoveryPage      = errors.New("invalid discovery cursor or limit")
-	ErrDiscoveryForbidden        = errors.New("a complete profile is required for discovery")
+	ErrInvalidPage               = errors.New("invalid cursor or limit")
+	ErrCompleteProfileRequired   = errors.New("a complete profile is required")
 )
 
 type StudentSource interface {
@@ -31,16 +32,23 @@ type ProfileClient interface {
 	GetPublicProfile(context.Context, *profilev1.GetPublicProfileRequest, ...grpc.CallOption) (*profilev1.GetPublicProfileResponse, error)
 }
 
-type Discovery struct {
+type SwipeStore interface {
+	Apply(context.Context, string, string, string) (bool, error)
+	ListIncoming(context.Context, string, *time.Time, string, int) ([]repo.IncomingLike, error)
+	ExcludedCandidates(context.Context, string, []string) ([]string, error)
+}
+
+type Match struct {
 	students StudentSource
 	profiles ProfileClient
+	swipes   SwipeStore
 }
 
-func NewDiscovery(students StudentSource, profiles ProfileClient) *Discovery {
-	return &Discovery{students: students, profiles: profiles}
+func New(students StudentSource, profiles ProfileClient, swipes SwipeStore) *Match {
+	return &Match{students: students, profiles: profiles, swipes: swipes}
 }
 
-func (s *Discovery) List(ctx context.Context, viewerID, mode, eventID, cursor string, limit int32) ([]*profilev1.PublicProfile, *string, error) {
+func (s *Match) ListDiscovery(ctx context.Context, viewerID, mode, eventID, cursor string, limit int32) ([]*profilev1.PublicProfile, *string, error) {
 	switch mode {
 	case "", "FRIENDS", "TEAM":
 	case "EVENTS":
@@ -55,27 +63,23 @@ func (s *Discovery) List(ctx context.Context, viewerID, mode, eventID, cursor st
 		limit = 20
 	}
 	if limit < 1 || limit > 100 {
-		return nil, nil, ErrInvalidDiscoveryPage
+		return nil, nil, ErrInvalidPage
 	}
 	var after []byte
 	if cursor != "" {
 		if len(cursor) != base64.RawURLEncoding.EncodedLen(36) {
-			return nil, nil, ErrInvalidDiscoveryPage
+			return nil, nil, ErrInvalidPage
 		}
 		var err error
 		after, err = base64.RawURLEncoding.Strict().DecodeString(cursor)
 		if err != nil {
-			return nil, nil, ErrInvalidDiscoveryPage
+			return nil, nil, ErrInvalidPage
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	viewer, err := s.profiles.GetOwnProfile(ctx, &profilev1.GetOwnProfileRequest{UserId: viewerID})
-	if err != nil {
+	if err := s.requireCompleteProfile(ctx, viewerID); err != nil {
 		return nil, nil, err
-	}
-	if !strings.EqualFold(viewer.GetProfile().GetUserId(), viewerID) || viewer.GetProfile().GetState() != "COMPLETE" {
-		return nil, nil, ErrDiscoveryForbidden
 	}
 	students, err := s.students.ListStudentIds(ctx, &authv1.ListStudentIdsRequest{
 		ViewerId: viewerID, AfterId: string(after), Limit: limit,
@@ -88,18 +92,28 @@ func (s *Discovery) List(ctx context.Context, viewerID, mode, eventID, cursor st
 	}
 
 	ids := students.GetUserIds()
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+	excluded, err := s.swipes.ExcludedCandidates(ctx, viewerID, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	hidden := make(map[string]bool, len(excluded))
+	for _, id := range excluded {
+		hidden[id] = true
+	}
 	items := make([]*profilev1.PublicProfile, 0, len(ids))
 	for _, id := range ids {
-		profile, err := s.profiles.GetPublicProfile(ctx, &profilev1.GetPublicProfileRequest{ViewerId: viewerID, ProfileUserId: id})
+		if hidden[id] {
+			continue
+		}
+		item, err := s.publicProfile(ctx, viewerID, id)
 		if err != nil {
-			if profileHidden(err) {
-				continue
-			}
 			return nil, nil, err
 		}
-		item := profile.GetProfile()
-		if !strings.EqualFold(item.GetUserId(), id) {
-			return nil, nil, status.Error(codes.Internal, "Profile returned an unexpected candidate")
+		if item == nil {
+			continue
 		}
 		bio := item.Bio
 		if bio != nil && utf8.RuneCountInString(*bio) > 300 {
@@ -117,6 +131,33 @@ func (s *Discovery) List(ctx context.Context, viewerID, mode, eventID, cursor st
 		return items, &next, nil
 	}
 	return items, nil, nil
+}
+
+func (s *Match) requireCompleteProfile(ctx context.Context, viewerID string) error {
+	response, err := s.profiles.GetOwnProfile(ctx, &profilev1.GetOwnProfileRequest{UserId: viewerID})
+	if err != nil {
+		return err
+	}
+	profile := response.GetProfile()
+	if !strings.EqualFold(profile.GetUserId(), viewerID) || profile.GetState() != "COMPLETE" {
+		return ErrCompleteProfileRequired
+	}
+	return nil
+}
+
+func (s *Match) publicProfile(ctx context.Context, viewerID, candidateID string) (*profilev1.PublicProfile, error) {
+	response, err := s.profiles.GetPublicProfile(ctx, &profilev1.GetPublicProfileRequest{ViewerId: viewerID, ProfileUserId: candidateID})
+	if err != nil {
+		if profileHidden(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	profile := response.GetProfile()
+	if !strings.EqualFold(profile.GetUserId(), candidateID) || strings.TrimSpace(profile.GetDisplayName()) == "" {
+		return nil, status.Error(codes.Internal, "Profile returned an invalid candidate")
+	}
+	return profile, nil
 }
 
 func profileHidden(err error) bool {

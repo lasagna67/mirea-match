@@ -101,6 +101,8 @@ message ListStudentIdsRequest {
   string viewer_id = 1;
   string after_id = 2;
   int32 limit = 3;
+  // When set, limit the lookup to this candidate ID.
+  string candidate_id = 4;
 }
 
 message ListStudentIdsResponse {

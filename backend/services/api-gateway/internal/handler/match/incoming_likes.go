@@ -14,13 +14,14 @@ func (h Handler) listIncomingLikes(w http.ResponseWriter, r *http.Request) {
 		httpresponse.BadRequest(w, r, err.Error())
 		return
 	}
-	if h.Backend == nil {
+	backend := h.swipeBackend()
+	if backend == nil {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	page, err := h.Backend.ListIncomingLikes(r.Context(), middleware.UserID(r.Context()), pagination)
+	page, err := backend.ListIncomingLikes(r.Context(), middleware.UserID(r.Context()), pagination)
 	if err != nil {
-		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound)
+		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound)
 		return
 	}
 	items := make([]IncomingLike, 0, len(page.Items))

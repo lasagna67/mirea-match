@@ -70,7 +70,7 @@ func TestListStudentIDs(t *testing.T) {
 	var found []string
 	after := ""
 	for {
-		ids, more, err := auth.ListStudentIDs(ctx, viewer.ID, after, 1)
+		ids, more, err := auth.ListStudentIDs(ctx, viewer.ID, after, "", 1)
 		requireRepositoryError(t, err, nil)
 		if len(ids) == 1 {
 			after = ids[0]
@@ -87,6 +87,13 @@ func TestListStudentIDs(t *testing.T) {
 	}
 	if !slices.Equal(found, want) {
 		t.Fatalf("student IDs = %v, want %v", found, want)
+	}
+	for _, candidate := range []string{want[0], nonStudent.ID} {
+		ids, more, err := auth.ListStudentIDs(ctx, viewer.ID, "", candidate, 1)
+		requireRepositoryError(t, err, nil)
+		if more || candidate == want[0] && !slices.Equal(ids, []string{candidate}) || candidate == nonStudent.ID && len(ids) != 0 {
+			t.Fatalf("exact candidate %s returned %v, hasMore=%v", candidate, ids, more)
+		}
 	}
 }
 

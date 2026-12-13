@@ -67,7 +67,7 @@ func (h *AuthServer) ChangePassword(ctx context.Context, req *authv1.ChangePassw
 }
 
 func (h *AuthServer) ListStudentIds(ctx context.Context, req *authv1.ListStudentIdsRequest) (*authv1.ListStudentIdsResponse, error) {
-	ids, hasMore, err := h.auth.ListStudentIDs(ctx, req.GetViewerId(), req.GetAfterId(), int(req.GetLimit()))
+	ids, hasMore, err := h.auth.ListStudentIDs(ctx, req.GetViewerId(), req.GetAfterId(), req.GetCandidateId(), int(req.GetLimit()))
 	if err != nil {
 		return nil, rpcError(err)
 	}

@@ -77,7 +77,7 @@ type UserStore interface {
 	FindCredentials(ctx context.Context, email string) (Credentials, error)
 	FindCredentialsByID(ctx context.Context, userID string) (Credentials, error)
 	UpdatePassword(ctx context.Context, userID, oldHash, newHash string) error
-	ListStudentIDs(ctx context.Context, viewerID, afterID string, limit int) ([]string, error)
+	ListStudentIDs(ctx context.Context, viewerID, afterID, candidateID string, limit int) ([]string, error)
 }
 
 type SessionStore interface {
@@ -97,11 +97,12 @@ func NewAuth(users UserStore, sessions SessionStore) *Auth {
 	return &Auth{users: users, sessions: sessions}
 }
 
-func (a *Auth) ListStudentIDs(ctx context.Context, viewerID, afterID string, limit int) ([]string, bool, error) {
-	if !validUserID(viewerID) || (afterID != "" && !validUserID(afterID)) || limit < 1 || limit > 100 {
+func (a *Auth) ListStudentIDs(ctx context.Context, viewerID, afterID, candidateID string, limit int) ([]string, bool, error) {
+	if !validUserID(viewerID) || (afterID != "" && !validUserID(afterID)) ||
+		(candidateID != "" && !validUserID(candidateID)) || limit < 1 || limit > 100 {
 		return nil, false, ErrInvalidStudentPage
 	}
-	ids, err := a.users.ListStudentIDs(ctx, viewerID, afterID, limit+1)
+	ids, err := a.users.ListStudentIDs(ctx, viewerID, afterID, candidateID, limit+1)
 	if err != nil {
 		return nil, false, err
 	}

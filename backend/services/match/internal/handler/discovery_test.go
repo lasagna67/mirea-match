@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"slices"
 	"testing"
+	"time"
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	matchv1 "github.com/lasagna67/mirea-match/backend/api/gen/match/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
+	"github.com/lasagna67/mirea-match/backend/services/match/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/match/internal/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -19,7 +21,8 @@ const discoveryViewer = "d48b72dd-f191-4d2a-abb8-13213955e996"
 
 func TestListDiscoveryCandidates(t *testing.T) {
 	const first = "f48b72dd-f191-4d2a-abb8-13213955e997"
-	const last = "f48b72dd-f191-4d2a-abb8-13213955e998"
+	const swiped = "f48b72dd-f191-4d2a-abb8-13213955e998"
+	const last = "f48b72dd-f191-4d2a-abb8-13213955e999"
 	privateGroup := "private group"
 	profiles := &discoveryProfilesStub{
 		state: "COMPLETE",
@@ -31,15 +34,15 @@ func TestListDiscoveryCandidates(t *testing.T) {
 		},
 	}
 	students := discoveryStudentsStub(func(req *authv1.ListStudentIdsRequest) *authv1.ListStudentIdsResponse {
-		if req.GetViewerId() != discoveryViewer || req.GetAfterId() != discoveryViewer || req.GetLimit() != 2 {
+		if req.GetViewerId() != discoveryViewer || req.GetAfterId() != discoveryViewer || req.GetLimit() != 3 {
 			t.Fatalf("unexpected Auth request: %v", req)
 		}
-		return &authv1.ListStudentIdsResponse{UserIds: []string{first, last}, HasMore: true}
+		return &authv1.ListStudentIdsResponse{UserIds: []string{first, swiped, last}, HasMore: true}
 	})
-	h := NewDiscovery(service.NewDiscovery(students, profiles))
+	h := New(service.New(students, profiles, swipeStoreStub{excluded: []string{swiped}}))
 	cursor := base64.RawURLEncoding.EncodeToString([]byte(discoveryViewer))
 	page, err := h.ListDiscoveryCandidates(t.Context(), &matchv1.ListDiscoveryCandidatesRequest{
-		ViewerId: discoveryViewer, Mode: "FRIENDS", Cursor: cursor, Limit: 2,
+		ViewerId: discoveryViewer, Mode: "FRIENDS", Cursor: cursor, Limit: 3,
 	})
 	if err != nil || len(page.GetItems()) != 1 || page.GetItems()[0].GetUserId() != first || page.GetItems()[0].GetAcademicGroup() != "" {
 		t.Fatalf("unexpected discovery response: %v, %v", page, err)
@@ -69,7 +72,7 @@ func TestListDiscoveryErrors(t *testing.T) {
 		students := discoveryStudentsStub(func(*authv1.ListStudentIdsRequest) *authv1.ListStudentIdsResponse {
 			return &authv1.ListStudentIdsResponse{UserIds: []string{"f48b72dd-f191-4d2a-abb8-13213955e997"}}
 		})
-		h := NewDiscovery(service.NewDiscovery(students, profiles))
+		h := New(service.New(students, profiles, swipeStoreStub{}))
 		_, err := h.ListDiscoveryCandidates(t.Context(), &matchv1.ListDiscoveryCandidatesRequest{
 			ViewerId: discoveryViewer, Mode: tt.mode, EventId: tt.eventID, Cursor: tt.cursor,
 		})
@@ -77,6 +80,24 @@ func TestListDiscoveryErrors(t *testing.T) {
 			t.Fatalf("%+v: %v", tt, err)
 		}
 	}
+}
+
+type swipeStoreStub struct {
+	excluded []string
+	apply    func(viewerID, targetID, decision string) (bool, error)
+	incoming func(viewerID string, before *time.Time, beforeID string, limit int) ([]repo.IncomingLike, error)
+}
+
+func (s swipeStoreStub) ExcludedCandidates(context.Context, string, []string) ([]string, error) {
+	return s.excluded, nil
+}
+
+func (s swipeStoreStub) Apply(_ context.Context, viewerID, targetID, decision string) (bool, error) {
+	return s.apply(viewerID, targetID, decision)
+}
+
+func (s swipeStoreStub) ListIncoming(_ context.Context, viewerID string, before *time.Time, beforeID string, limit int) ([]repo.IncomingLike, error) {
+	return s.incoming(viewerID, before, beforeID, limit)
 }
 
 type discoveryProfilesStub struct {

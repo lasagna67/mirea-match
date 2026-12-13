@@ -53,14 +53,15 @@ func (r *Users) FindCredentialsByID(ctx context.Context, id string) (service.Cre
 	return scanCredentials(r.pool.QueryRow(ctx, query, id))
 }
 
-func (r *Users) ListStudentIDs(ctx context.Context, viewerID, afterID string, limit int) ([]string, error) {
+func (r *Users) ListStudentIDs(ctx context.Context, viewerID, afterID, candidateID string, limit int) ([]string, error) {
 	const query = `
 		SELECT id::text FROM users
 		WHERE role = 'student' AND id <> $1::text::uuid
 		  AND ($2::text = '' OR id > NULLIF($2, '')::uuid)
-		ORDER BY id LIMIT $3
+		  AND ($3::text = '' OR id = NULLIF($3, '')::uuid)
+		ORDER BY id LIMIT $4
 	`
-	rows, err := r.pool.Query(ctx, query, viewerID, afterID, limit)
+	rows, err := r.pool.Query(ctx, query, viewerID, afterID, candidateID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list students: %w", err)
 	}

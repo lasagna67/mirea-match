@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,10 +15,6 @@ import (
 )
 
 func (h Handler) listDiscovery(w http.ResponseWriter, r *http.Request) {
-	if !slices.Contains(middleware.Roles(r.Context()), "STUDENT") {
-		httpresponse.Forbidden(w, r)
-		return
-	}
 	query, err := readDiscoveryQuery(r.URL.RawQuery)
 	if err != nil {
 		httpresponse.BadRequest(w, r, err.Error())
