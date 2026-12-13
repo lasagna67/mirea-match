@@ -3,6 +3,7 @@ package repo_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"slices"
 	"testing"
@@ -40,7 +41,7 @@ func TestInboxWithPostgres(t *testing.T) {
 	defer exec("DELETE FROM notifications WHERE source_event_id=$1::text::uuid", source)
 	defer exec("DELETE FROM push_subscriptions WHERE user_id=$1::text::uuid", user)
 	defer exec("DELETE FROM notification_settings WHERE user_id=$1::text::uuid", disabled)
-	store := repo.NewNotifications(pool)
+	store := repo.NewNotifications(pool, true)
 	svc := service.New(store)
 	for _, device := range []string{"phone", "desktop"} {
 		_, err := store.UpsertPushSubscription(ctx, domain.PushSubscription{UserID: user, Endpoint: "https://example.test/" + user + "/" + device, Keys: domain.PushSubscriptionKeys{P256DH: "test", Auth: "test"}})
@@ -52,8 +53,9 @@ func TestInboxWithPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created, err := store.InsertFromEvent(ctx, source, domain.Notification{ReceiverID: user, CategoryCode: "new_event", Title: "Test"}); err != nil || created {
-		t.Fatalf("default subscription: %v %v", created, err)
+	ids, err := store.ListEventSubscribers(ctx, "", 500)
+	if err != nil || slices.Contains(ids, user) {
+		t.Fatalf("default subscription: %v %v", ids, err)
 	}
 	for _, id := range []string{user, peer} {
 		defer exec("DELETE FROM notification_settings WHERE user_id=$1::text::uuid", id)
@@ -61,7 +63,7 @@ func TestInboxWithPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	job := domain.InboxJob{IncomingEvent: domain.IncomingEvent{Type: "event.created", SourceEventID: source, Payload: []byte(`{"event_id":"` + source + `","title":"Meetup"}`)}}
+	job := domain.InboxJob{IncomingEvent: domain.IncomingEvent{Type: "event.created", SourceEventID: source, Payload: []byte(`{"type":"event.created","event_id":"` + source + `","title":"Meetup"}`)}}
 	subscribers, err := svc.EventCreated(ctx, job)
 	if err != nil || !slices.Contains(subscribers.ReceiverIDs, user) || !slices.Contains(subscribers.ReceiverIDs, peer) || slices.Contains(subscribers.ReceiverIDs, disabled) {
 		t.Fatalf("event subscribers: %+v %v", subscribers, err)
@@ -90,11 +92,25 @@ func TestInboxWithPostgres(t *testing.T) {
 	}
 	expire()
 	active := claim()
+	attempts := 0
+	worker := service.NewInboxWorker(store, map[string]service.InboxHandler{
+		event.Type: func(_ context.Context, job domain.InboxJob) (domain.DispatchBatch, error) {
+			attempts++
+			if job.Cursor != "second" || job.Attempts != attempts {
+				t.Fatalf("unexpected checkpoint: %+v", job)
+			}
+			page := domain.DispatchBatch{ReceiverIDs: []string{user, peer}, CategoryCode: "new_event", Title: "Test"}
+			if attempts == 1 {
+				page.CategoryCode = "unknown_category"
+			}
+			return page, nil
+		},
+	}, slog.Default())
 	batch := domain.DispatchBatch{ReceiverIDs: []string{user, user, disabled}, CategoryCode: "new_event", Title: "Test", NextCursor: "second"}
-	if err := svc.Dispatch(ctx, stale, batch); !errors.Is(err, domain.ErrLeaseLost) {
+	if err := worker.Dispatch(ctx, stale, batch); !errors.Is(err, domain.ErrLeaseLost) {
 		t.Fatalf("stale worker: %v", err)
 	}
-	if err := svc.Dispatch(ctx, active, batch); err != nil {
+	if err := worker.Dispatch(ctx, active, batch); err != nil {
 		t.Fatal(err)
 	}
 	check := func(wantStatus, wantCursor string, wantCount int) {
@@ -113,20 +129,6 @@ func TestInboxWithPostgres(t *testing.T) {
 		}
 	}
 	check("pending", "second", 1)
-	attempts := 0
-	worker := service.NewInboxWorker(svc, map[string]service.InboxHandler{
-		event.Type: func(_ context.Context, job domain.InboxJob) (domain.DispatchBatch, error) {
-			attempts++
-			if job.Cursor != "second" || job.Attempts != attempts {
-				t.Fatalf("unexpected checkpoint: %+v", job)
-			}
-			page := domain.DispatchBatch{ReceiverIDs: []string{user, peer}, CategoryCode: "new_event", Title: "Test"}
-			if attempts == 1 {
-				page.CategoryCode = "unknown_category"
-			}
-			return page, nil
-		},
-	})
 	if _, err := worker.ProcessNext(ctx); !errors.Is(err, domain.ErrCategoryNotFound) {
 		t.Fatalf("expected rollback: %v", err)
 	}

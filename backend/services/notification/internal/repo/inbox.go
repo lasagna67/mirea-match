@@ -82,7 +82,6 @@ WHERE id=$1::text::uuid AND lease_token=$2::text::uuid
 		if tag.RowsAffected() != 1 {
 			return domain.ErrLeaseLost
 		}
-		_, err = insertBatch(ctx, tx, job.SourceEventID, batch, defaultEnabled)
-		return err
+		return insertBatch(ctx, tx, job.SourceEventID, batch, defaultEnabled, r.pushEnabled)
 	})
 }

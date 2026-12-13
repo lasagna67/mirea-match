@@ -9,11 +9,8 @@ import (
 )
 
 func (s *Service) EventCreated(ctx context.Context, job domain.InboxJob) (domain.DispatchBatch, error) {
-	var event struct {
-		EventID string `json:"event_id"`
-		Title   string `json:"title"`
-	}
-	if err := json.Unmarshal(job.Payload, &event); err != nil || !strings.EqualFold(event.EventID, job.SourceEventID) || strings.TrimSpace(event.Title) == "" {
+	var event domain.EventCreation
+	if json.Unmarshal(job.Payload, &event) != nil || !event.Valid() || !strings.EqualFold(event.EventID, job.SourceEventID) {
 		return domain.DispatchBatch{}, domain.ValidationError{Field: "payload"}
 	}
 	const pageSize = 500

@@ -21,9 +21,13 @@ type PushSender interface {
 }
 
 type PushWorker struct {
-	Store  PushStore
-	Sender PushSender
-	Log    *slog.Logger
+	store  PushStore
+	sender PushSender
+	log    *slog.Logger
+}
+
+func NewPushWorker(store PushStore, sender PushSender, log *slog.Logger) *PushWorker {
+	return &PushWorker{store: store, sender: sender, log: log}
 }
 
 func (w *PushWorker) Run(ctx context.Context) {
@@ -35,7 +39,7 @@ func (w *PushWorker) Run(ctx context.Context) {
 			return
 		}
 		if err != nil {
-			w.Log.ErrorContext(ctx, "process push delivery", "error", err)
+			w.log.ErrorContext(ctx, "process push delivery", "error", err)
 		}
 		if found && err == nil {
 			continue
@@ -49,11 +53,14 @@ func (w *PushWorker) Run(ctx context.Context) {
 }
 
 func (w *PushWorker) ProcessNext(ctx context.Context) (bool, error) {
-	task, found, err := w.Store.ClaimPushDelivery(ctx)
+	task, found, err := w.store.ClaimPushDelivery(ctx)
 	if err != nil || !found {
 		return false, err
 	}
-	target, err := w.Store.LoadPushTarget(ctx, task)
+	if time.Since(task.CreatedAt) >= time.Hour {
+		return true, w.store.SaveDeliveryResult(ctx, task, domain.DeliveryResult{Status: domain.DeliveryCancelled})
+	}
+	target, err := w.store.LoadPushTarget(ctx, task)
 	if err != nil {
 		return true, err
 	}
@@ -62,14 +69,14 @@ func (w *PushWorker) ProcessNext(ctx context.Context) (bool, error) {
 		enabled = *target.EnabledOverride
 	}
 	if !enabled {
-		return true, w.Store.SaveDeliveryResult(ctx, task, domain.DeliveryResult{Status: domain.DeliveryCancelled})
+		return true, w.store.SaveDeliveryResult(ctx, task, domain.DeliveryResult{Status: domain.DeliveryCancelled})
 	}
-	code, delay, err := w.Sender.Send(ctx, target.Subscription, target.Message)
+	code, delay, err := w.sender.Send(ctx, target.Subscription, target.Message)
 	if ctx.Err() != nil {
 		return true, ctx.Err()
 	}
 	if code == 404 || code == 410 {
-		return true, w.Store.ExpireSubscription(ctx, task, target.Subscription)
+		return true, w.store.ExpireSubscription(ctx, task, target.Subscription)
 	}
 	result := domain.DeliveryResult{Status: domain.DeliveryFailed}
 	switch {
@@ -80,7 +87,7 @@ func (w *PushWorker) ProcessNext(ctx context.Context) (bool, error) {
 		result.RetryAfter = max(delay, 5*time.Second<<(task.Attempt-1))
 	}
 	if result.Status != domain.DeliverySent {
-		w.Log.WarnContext(ctx, "push not accepted", "delivery_id", task.ID, "status", code, "attempt", task.Attempt, "result", result.Status)
+		w.log.WarnContext(ctx, "push not accepted", "delivery_id", task.ID, "status", code, "attempt", task.Attempt, "result", result.Status)
 	}
-	return true, w.Store.SaveDeliveryResult(ctx, task, result)
+	return true, w.store.SaveDeliveryResult(ctx, task, result)
 }

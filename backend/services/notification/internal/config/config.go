@@ -63,3 +63,14 @@ func ParseEnvConfig() (*Config, error) {
 		Postgres:    postgres,
 	}, nil
 }
+
+// Web Push is optional, but incomplete credentials are a configuration error.
+func (c Config) PushEnabled() (bool, error) {
+	if c.VAPIDPublicKey == "" && c.VAPIDPrivateKey == "" && c.VAPIDSubject == "" {
+		return false, nil
+	}
+	if c.VAPIDPublicKey == "" || c.VAPIDPrivateKey == "" || c.VAPIDSubject == "" {
+		return false, errors.New("Web Push requires VAPID public key, private key and subject")
+	}
+	return true, nil
+}

@@ -21,9 +21,9 @@ WITH ready AS (
 UPDATE push_deliveries d
 SET status='processing', attempts=attempts+1, next_attempt_at=now()+interval '1 minute'
 FROM ready WHERE d.id=ready.id
-RETURNING d.id::text, d.notification_id::text, d.subscription_id::text, d.attempts`
+RETURNING d.id::text, d.notification_id::text, d.subscription_id::text, d.attempts, d.created_at`
 	var task domain.PushDelivery
-	err := r.pool.QueryRow(ctx, query).Scan(&task.ID, &task.NotificationID, &task.SubscriptionID, &task.Attempt)
+	err := r.pool.QueryRow(ctx, query).Scan(&task.ID, &task.NotificationID, &task.SubscriptionID, &task.Attempt, &task.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.PushDelivery{}, false, nil
 	}

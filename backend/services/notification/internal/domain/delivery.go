@@ -26,6 +26,7 @@ type PushDelivery struct {
 	NotificationID string
 	SubscriptionID string
 	Attempt        int
+	CreatedAt      time.Time
 }
 
 type DeliveryStatus string
