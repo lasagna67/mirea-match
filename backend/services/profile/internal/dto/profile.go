@@ -14,8 +14,10 @@ type Profile struct {
 	Telegram           *string
 	PortfolioURL       *string
 	AvatarLink         *string
+	Photos             []ProfilePhoto
 	ResumeLink         *string
 	TagIDs             []string
+	GlobalTagTypes     []TagType
 	GoalIDs            []string
 	InterestedEventIDs []string
 	Privacy            Privacy
@@ -37,10 +39,23 @@ type OwnProfile struct {
 	GoalIDs                 []string
 	InterestedEventIDs      []string
 	AvatarURL               *string
+	Photos                  []PhotoView
 	ResumeURL               *string
 	State                   string
 	Privacy                 Privacy
 	UniversityManagedFields []string
+}
+
+type ProfilePhoto struct {
+	ID        string
+	Position  int
+	ImageLink string
+}
+
+type PhotoView struct {
+	ID       string
+	Position int
+	URL      string
 }
 
 type Privacy struct {
@@ -53,6 +68,7 @@ type PublicProfile struct {
 	UserID             string
 	DisplayName        string
 	AvatarURL          *string
+	Photos             []PhotoView
 	ResumeURL          *string
 	UniversityVerified *bool
 	Institute          string

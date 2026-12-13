@@ -2,7 +2,6 @@ package repo
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
@@ -85,8 +84,7 @@ func (r *PostgresRepository) SearchTags(ctx context.Context, query dto.CatalogQu
 const tagSearchCursorSize = 29 // 1 byte for rank, 4 for score, 16 for UUID, 8 for filters.
 
 func tagSearchFilterKey(query dto.CatalogQuery) [8]byte {
-	sum := sha256.Sum256([]byte(query.Query + "\x00" + query.EventID + "\x00" + string(query.TagType)))
-	return [8]byte(sum[:8])
+	return cursorFilterKey(query.Query, query.EventID, string(query.TagType))
 }
 
 type tagSearchPosition struct {

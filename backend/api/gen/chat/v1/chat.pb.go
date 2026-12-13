@@ -350,6 +350,7 @@ type ChatDetails struct {
 	MemberIds     []string               `protobuf:"bytes,4,rep,name=member_ids,json=memberIds,proto3" json:"member_ids,omitempty"`
 	LastMessage   *ChatMessagePreview    `protobuf:"bytes,5,opt,name=last_message,json=lastMessage,proto3" json:"last_message,omitempty"`
 	MatchId       *string                `protobuf:"bytes,6,opt,name=match_id,json=matchId,proto3,oneof" json:"match_id,omitempty"`
+	EventId       *string                `protobuf:"bytes,7,opt,name=event_id,json=eventId,proto3,oneof" json:"event_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -422,6 +423,13 @@ func (x *ChatDetails) GetLastMessage() *ChatMessagePreview {
 func (x *ChatDetails) GetMatchId() string {
 	if x != nil && x.MatchId != nil {
 		return *x.MatchId
+	}
+	return ""
+}
+
+func (x *ChatDetails) GetEventId() string {
+	if x != nil && x.EventId != nil {
+		return *x.EventId
 	}
 	return ""
 }
@@ -1271,9 +1279,11 @@ func (x *ErrorField) GetMessage() string {
 }
 
 type CreateChatRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FirstUserId   string                 `protobuf:"bytes,1,opt,name=first_user_id,json=firstUserId,proto3" json:"first_user_id,omitempty"`
-	SecondUserId  string                 `protobuf:"bytes,2,opt,name=second_user_id,json=secondUserId,proto3" json:"second_user_id,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	FirstUserId  string                 `protobuf:"bytes,1,opt,name=first_user_id,json=firstUserId,proto3" json:"first_user_id,omitempty"`
+	SecondUserId string                 `protobuf:"bytes,2,opt,name=second_user_id,json=secondUserId,proto3" json:"second_user_id,omitempty"`
+	// The trusted caller has verified the organizer and the event membership.
+	EventId       *string `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3,oneof" json:"event_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1322,10 +1332,18 @@ func (x *CreateChatRequest) GetSecondUserId() string {
 	return ""
 }
 
+func (x *CreateChatRequest) GetEventId() string {
+	if x != nil && x.EventId != nil {
+		return *x.EventId
+	}
+	return ""
+}
+
 type CreateChatResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChatId        string                 `protobuf:"bytes,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	Created       bool                   `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`
+	Chat          *ChatDetails           `protobuf:"bytes,3,opt,name=chat,proto3" json:"chat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1374,6 +1392,13 @@ func (x *CreateChatResponse) GetCreated() bool {
 	return false
 }
 
+func (x *CreateChatResponse) GetChat() *ChatDetails {
+	if x != nil {
+		return x.Chat
+	}
+	return nil
+}
+
 var File_chat_v1_chat_proto protoreflect.FileDescriptor
 
 const file_chat_v1_chat_proto_rawDesc = "" +
@@ -1402,7 +1427,7 @@ const file_chat_v1_chat_proto_rawDesc = "" +
 	"nextCursor\x88\x01\x01\x12\x1f\n" +
 	"\vsync_cursor\x18\x03 \x01(\tR\n" +
 	"syncCursorB\x0e\n" +
-	"\f_next_cursor\"\x81\x02\n" +
+	"\f_next_cursor\"\xae\x02\n" +
 	"\vChatDetails\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x129\n" +
@@ -1411,8 +1436,10 @@ const file_chat_v1_chat_proto_rawDesc = "" +
 	"\n" +
 	"member_ids\x18\x04 \x03(\tR\tmemberIds\x12>\n" +
 	"\flast_message\x18\x05 \x01(\v2\x1b.chat.v1.ChatMessagePreviewR\vlastMessage\x12\x1e\n" +
-	"\bmatch_id\x18\x06 \x01(\tH\x00R\amatchId\x88\x01\x01B\v\n" +
-	"\t_match_id\"\x9f\x01\n" +
+	"\bmatch_id\x18\x06 \x01(\tH\x00R\amatchId\x88\x01\x01\x12\x1e\n" +
+	"\bevent_id\x18\a \x01(\tH\x01R\aeventId\x88\x01\x01B\v\n" +
+	"\t_match_idB\v\n" +
+	"\t_event_id\"\x9f\x01\n" +
 	"\x12ChatMessagePreview\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1b\n" +
@@ -1485,13 +1512,16 @@ const file_chat_v1_chat_proto_rawDesc = "" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1d\n" +
 	"\amessage\x18\x03 \x01(\tH\x00R\amessage\x88\x01\x01B\n" +
 	"\n" +
-	"\b_message\"]\n" +
+	"\b_message\"\x8a\x01\n" +
 	"\x11CreateChatRequest\x12\"\n" +
 	"\rfirst_user_id\x18\x01 \x01(\tR\vfirstUserId\x12$\n" +
-	"\x0esecond_user_id\x18\x02 \x01(\tR\fsecondUserId\"G\n" +
+	"\x0esecond_user_id\x18\x02 \x01(\tR\fsecondUserId\x12\x1e\n" +
+	"\bevent_id\x18\x03 \x01(\tH\x00R\aeventId\x88\x01\x01B\v\n" +
+	"\t_event_id\"q\n" +
 	"\x12CreateChatResponse\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\tR\x06chatId\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated2\xf1\x02\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\x12(\n" +
+	"\x04chat\x18\x03 \x01(\v2\x14.chat.v1.ChatDetailsR\x04chat2\xf1\x02\n" +
 	"\vChatService\x12B\n" +
 	"\tListChats\x12\x19.chat.v1.ListChatsRequest\x1a\x1a.chat.v1.ListChatsResponse\x12<\n" +
 	"\aGetChat\x12\x17.chat.v1.GetChatRequest\x1a\x18.chat.v1.GetChatResponse\x12W\n" +
@@ -1556,21 +1586,22 @@ var file_chat_v1_chat_proto_depIdxs = []int32{
 	20, // 16: chat.v1.Message.created_at:type_name -> google.protobuf.Timestamp
 	20, // 17: chat.v1.ReadNotification.updated_at:type_name -> google.protobuf.Timestamp
 	17, // 18: chat.v1.EventError.fields:type_name -> chat.v1.ErrorField
-	0,  // 19: chat.v1.ChatService.ListChats:input_type -> chat.v1.ListChatsRequest
-	2,  // 20: chat.v1.ChatService.GetChat:input_type -> chat.v1.GetChatRequest
-	4,  // 21: chat.v1.ChatService.ListChatMessages:input_type -> chat.v1.ListChatMessagesRequest
-	8,  // 22: chat.v1.ChatService.Connect:input_type -> chat.v1.ConnectRequest
-	18, // 23: chat.v1.ChatService.CreateChat:input_type -> chat.v1.CreateChatRequest
-	1,  // 24: chat.v1.ChatService.ListChats:output_type -> chat.v1.ListChatsResponse
-	3,  // 25: chat.v1.ChatService.GetChat:output_type -> chat.v1.GetChatResponse
-	5,  // 26: chat.v1.ChatService.ListChatMessages:output_type -> chat.v1.ListChatMessagesResponse
-	9,  // 27: chat.v1.ChatService.Connect:output_type -> chat.v1.ConnectResponse
-	19, // 28: chat.v1.ChatService.CreateChat:output_type -> chat.v1.CreateChatResponse
-	24, // [24:29] is the sub-list for method output_type
-	19, // [19:24] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	6,  // 19: chat.v1.CreateChatResponse.chat:type_name -> chat.v1.ChatDetails
+	0,  // 20: chat.v1.ChatService.ListChats:input_type -> chat.v1.ListChatsRequest
+	2,  // 21: chat.v1.ChatService.GetChat:input_type -> chat.v1.GetChatRequest
+	4,  // 22: chat.v1.ChatService.ListChatMessages:input_type -> chat.v1.ListChatMessagesRequest
+	8,  // 23: chat.v1.ChatService.Connect:input_type -> chat.v1.ConnectRequest
+	18, // 24: chat.v1.ChatService.CreateChat:input_type -> chat.v1.CreateChatRequest
+	1,  // 25: chat.v1.ChatService.ListChats:output_type -> chat.v1.ListChatsResponse
+	3,  // 26: chat.v1.ChatService.GetChat:output_type -> chat.v1.GetChatResponse
+	5,  // 27: chat.v1.ChatService.ListChatMessages:output_type -> chat.v1.ListChatMessagesResponse
+	9,  // 28: chat.v1.ChatService.Connect:output_type -> chat.v1.ConnectResponse
+	19, // 29: chat.v1.ChatService.CreateChat:output_type -> chat.v1.CreateChatResponse
+	25, // [25:30] is the sub-list for method output_type
+	20, // [20:25] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_chat_v1_chat_proto_init() }
@@ -1598,6 +1629,7 @@ func file_chat_v1_chat_proto_init() {
 	file_chat_v1_chat_proto_msgTypes[10].OneofWrappers = []any{}
 	file_chat_v1_chat_proto_msgTypes[11].OneofWrappers = []any{}
 	file_chat_v1_chat_proto_msgTypes[17].OneofWrappers = []any{}
+	file_chat_v1_chat_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

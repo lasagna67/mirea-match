@@ -12,6 +12,7 @@ import (
 type App struct {
 	infra    *Infra
 	delivery *Delivery
+	log      *logger.Logger
 }
 
 func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
@@ -23,6 +24,7 @@ func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
 	return &App{
 		infra:    infra,
 		delivery: NewDelivery(infra),
+		log:      log,
 	}, nil
 }
 
@@ -36,10 +38,24 @@ func (app *App) Healthy(ctx context.Context) error {
 
 func (app *App) Run(ctx context.Context) error {
 	seedCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	err := repo.NewRepository(app.infra.Postgres()).SeedCatalog(seedCtx)
+	store := repo.NewRepository(app.infra.Postgres())
+	err := store.SeedCatalog(seedCtx)
 	cancel()
 	if err != nil {
 		return err
 	}
-	return app.delivery.Run(ctx)
+	if app.infra.minio == nil {
+		return app.delivery.Run(ctx)
+	}
+
+	ctx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		app.cleanUpPhotos(ctx, store)
+	}()
+	err = app.delivery.Run(ctx)
+	stop()
+	<-done
+	return err
 }

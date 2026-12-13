@@ -16,6 +16,7 @@ type Backend interface {
 type Handler struct {
 	Backend        Backend
 	AllowedOrigins []string
+	OpenEventChat  func(ctx context.Context, authorID, eventID, studentID string) (Chat, bool, error)
 	streamClient   chatv1.ChatServiceClient
 }
 

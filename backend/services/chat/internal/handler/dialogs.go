@@ -23,11 +23,12 @@ func (h *Chat) CreateChat(ctx context.Context, req *pb.CreateChatRequest) (*pb.C
 		FirstUserID:  first,
 		SecondUserID: req.GetSecondUserId(),
 		Type:         dto.ChatTypeDirect,
+		EventID:      req.EventId,
 	})
 	if err != nil {
 		return nil, dialogError(err)
 	}
-	return &pb.CreateChatResponse{ChatId: chat.ID, Created: created}, nil
+	return &pb.CreateChatResponse{ChatId: chat.ID, Created: created, Chat: chatDetails(chat)}, nil
 }
 
 func (h *Chat) GetChat(ctx context.Context, req *pb.GetChatRequest) (*pb.GetChatResponse, error) {
@@ -94,7 +95,7 @@ func (h *Chat) dialogViewer(ctx context.Context) (string, error) {
 func chatDetails(chat dto.ChatDetails) *pb.ChatDetails {
 	result := &pb.ChatDetails{
 		ChatId: chat.ID, Type: string(chat.Type), MemberIds: chat.MemberIDs,
-		CreatedAt: timestamppb.New(chat.CreatedAt), MatchId: chat.MatchID,
+		CreatedAt: timestamppb.New(chat.CreatedAt), MatchId: chat.MatchID, EventId: chat.EventID,
 	}
 	if last := chat.LastMessage; last != nil {
 		result.LastMessage = &pb.ChatMessagePreview{

@@ -11,6 +11,7 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/service"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -87,6 +88,26 @@ func TestProfileRPCError(t *testing.T) {
 		}
 		if tt.code == codes.Internal && status.Convert(err).Message() == tt.err.Error() {
 			t.Error("internal error details reached the client")
+		}
+	}
+}
+
+func TestProfileCatalogReferenceErrors(t *testing.T) {
+	for _, tt := range []struct {
+		err   error
+		field string
+	}{
+		{profileerrors.ErrUnknownProfileTag, "tagIds"},
+		{profileerrors.ErrUnknownProfileGoal, "goalIds"},
+	} {
+		got := status.Convert(rpcError(tt.err))
+		details := got.Details()
+		if got.Code() != codes.InvalidArgument || len(details) != 1 {
+			t.Fatalf("unexpected status for %s: %v", tt.field, got)
+		}
+		violation, ok := details[0].(*errdetails.BadRequest)
+		if !ok || len(violation.GetFieldViolations()) != 1 || violation.GetFieldViolations()[0].GetField() != tt.field {
+			t.Fatalf("unexpected error details for %s: %v", tt.field, details)
 		}
 	}
 }

@@ -33,11 +33,14 @@ func (s *Dialogs) CreateChat(ctx context.Context, input dto.CreateChatInput) (dt
 	if input.MatchID != nil && !uuidPattern.MatchString(*input.MatchID) {
 		return dto.ChatDetails{}, false, ErrInvalidDialogRequest
 	}
+	if input.EventID != nil && (input.Type != dto.ChatTypeDirect || !uuidPattern.MatchString(*input.EventID)) {
+		return dto.ChatDetails{}, false, ErrInvalidDialogRequest
+	}
 	first, second = strings.ToLower(first), strings.ToLower(second)
 	if input.UserID != first && input.UserID != second {
 		return dto.ChatDetails{}, false, ErrChatNotFound
 	}
-	id, created, err := s.repo.CreateChat(ctx, first, second, input.Type, input.MatchID)
+	id, created, err := s.repo.CreateChat(ctx, first, second, input.Type, input.MatchID, input.EventID)
 	if err != nil {
 		return dto.ChatDetails{}, false, err
 	}

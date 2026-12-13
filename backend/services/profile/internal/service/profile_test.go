@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
@@ -34,7 +36,7 @@ func TestGetOwnProfile(t *testing.T) {
 			Privacy: dto.Privacy{ProfileAccess: "LINKS"},
 		}})
 		got, err := svc.GetOwnProfile(context.Background(), userID)
-		if err != nil || got.State != "COMPLETE" || got.Course != course ||
+		if err != nil || got.State != "INCOMPLETE" || got.Course != course ||
 			got.Institute != institute || got.AcademicGroup != group || got.Bio != &bio ||
 			got.AvatarURL != &avatar || got.Privacy.ProfileAccess != "LINKS" ||
 			got.Privacy.DiscoveryEnabled || len(got.TagIDs) != 1 || len(got.GoalIDs) != 1 ||
@@ -58,19 +60,46 @@ type profileReaderStub struct {
 	err           error
 	setAvatarLink func(userID string, link *string) error
 	setResumeLink func(userID string, link *string) error
+	photos        []dto.ProfilePhoto
+	savePhoto     func(userID string, position int, key string) (dto.ProfilePhoto, error)
+	schedulePhoto func(key string, delay time.Duration) error
 }
 
 func (r profileReaderStub) SetAvatarLink(_ context.Context, userID string, link *string) error {
 	return r.setAvatarLink(userID, link)
 }
 
-func (r profileReaderStub) SetResumeLink(_ context.Context, userID string, link *string) error {
+func (r profileReaderStub) SaveProfilePhoto(_ context.Context, userID string, position int, key string) (dto.ProfilePhoto, error) {
+	return r.savePhoto(userID, position, key)
+}
+
+func (r profileReaderStub) GetProfilePhotos(context.Context, string) ([]dto.ProfilePhoto, error) {
+	return r.photos, r.err
+}
+
+func (profileReaderStub) DeleteProfilePhoto(context.Context, string, int) error {
+	panic("unexpected DeleteProfilePhoto call")
+}
+
+func (r profileReaderStub) SchedulePhotoCleanup(_ context.Context, key string, delay time.Duration) error {
+	if r.schedulePhoto != nil {
+		return r.schedulePhoto(key, delay)
+	}
+	return nil
+}
+
+func (r profileReaderStub) SetResumeLink(ctx context.Context, userID string, link *string, verify func(context.Context, string) error) error {
+	if link != nil {
+		if err := verify(ctx, *link); err != nil {
+			return err
+		}
+	}
 	return r.setResumeLink(userID, link)
 }
 
 func TestAvatarLink(t *testing.T) {
 	const userID = "00000000-0000-0000-0000-000000000001"
-	const avatarKey = "avatars/user-" + userID + "/example.webp"
+	const avatarKey = "avatars/user-" + userID + "/upload-1-example"
 	ctx := context.Background()
 	var savedLink *string
 	svc := NewServiceWithStorage(profileReaderStub{setAvatarLink: func(id string, link *string) error {
@@ -82,7 +111,7 @@ func TestAvatarLink(t *testing.T) {
 	}}, mediaStorageStub{exists: true})
 
 	got, err := svc.UploadAvatar(ctx, userID, avatarKey)
-	if err != nil || got != avatarKey || savedLink == nil || *savedLink != avatarKey {
+	if err != nil || got != avatarKey || savedLink == nil || !strings.HasPrefix(*savedLink, mediaKeyPrefix(avatarDirectory, userID)+"photo-") {
 		t.Fatalf("UploadAvatar() = %q, %v, stored link = %v", got, err, savedLink)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); err != nil || savedLink != nil {
@@ -101,7 +130,10 @@ func TestAvatarLinkErrors(t *testing.T) {
 	svc = NewServiceWithStorage(profileReaderStub{setAvatarLink: func(string, *string) error {
 		return profileerrors.ErrProfileNotFound
 	}}, mediaStorageStub{exists: true})
-	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrInvalidMediaObjectKey) {
+		t.Fatalf("UploadAvatar() with a legacy key = %q, %v", got, err)
+	}
+	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/upload-1-example"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
 		t.Fatalf("UploadAvatar() for a missing profile = %q, %v", got, err)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {
@@ -178,6 +210,21 @@ func TestCatalogRejectsInvalidTagTypes(t *testing.T) {
 		}
 		if _, _, err := svc.CreateCatalogTerm(t.Context(), "owner", "ADMIN", tt.kind, dto.CatalogTermInput{Title: "Go", Scope: "GLOBAL", TagType: tt.tagType}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
 			t.Errorf("CreateCatalogTerm(%q, %q) error = %v", tt.kind, tt.tagType, err)
+		}
+	}
+}
+
+func TestGoalsRejectEventScope(t *testing.T) {
+	svc := NewService(nil)
+	ctx := t.Context()
+	const eventID = "692eb923-518b-4b6a-9c44-71ac6727497e"
+	if _, err := svc.ListCatalog(ctx, "owner", dto.CatalogGoals, dto.CatalogQuery{EventID: eventID}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+		t.Fatalf("list goals with eventId: %v", err)
+	}
+	for _, scope := range []string{"GLOBAL", "EVENT"} {
+		input := dto.CatalogTermInput{Title: "Go", Scope: scope, EventID: new(eventID)}
+		if _, _, err := svc.CreateCatalogTerm(ctx, "owner", "ADMIN", dto.CatalogGoals, input); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+			t.Errorf("create %s goal with eventId: %v", scope, err)
 		}
 	}
 }
