@@ -12,13 +12,14 @@ import (
 )
 
 type Notifications struct {
-	pool *pgxpool.Pool
+	pool        *pgxpool.Pool
+	pushEnabled bool
 }
 
 var _ service.Repository = (*Notifications)(nil)
 
-func NewNotifications(pool *pgxpool.Pool) *Notifications {
-	return &Notifications{pool: pool}
+func NewNotifications(pool *pgxpool.Pool, pushEnabled bool) *Notifications {
+	return &Notifications{pool: pool, pushEnabled: pushEnabled}
 }
 
 const notificationList = `
@@ -84,18 +85,8 @@ func listPage(ctx context.Context, tx pgx.Tx, query service.ListQuery) ([]domain
 	return items, nil
 }
 
-// InsertFromEvent shares the same deduplication and Push queue as paginated dispatch.
-func (r *Notifications) InsertFromEvent(ctx context.Context, sourceEventID string, item domain.Notification) (bool, error) {
-	batch := domain.DispatchBatch{ReceiverIDs: []string{item.ReceiverID}, CategoryCode: item.CategoryCode, Title: item.Title, Content: item.Content, Payload: item.Payload}
-	return insertBatch(ctx, r.pool, sourceEventID, batch, item.CategoryCode != "new_event")
-}
-
-type rowQuerier interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}
-
 // Only newly inserted notifications create delivery tasks, one per current subscription.
-func insertBatch(ctx context.Context, db rowQuerier, sourceID string, batch domain.DispatchBatch, defaultEnabled bool) (bool, error) {
+func insertBatch(ctx context.Context, db pgx.Tx, sourceID string, batch domain.DispatchBatch, defaultEnabled, pushEnabled bool) error {
 	const query = `
 WITH category AS (
     SELECT id FROM notification_categories WHERE code=$2
@@ -112,16 +103,16 @@ WITH category AS (
     RETURNING id,receiver_id
 ), queued AS (
     INSERT INTO push_deliveries(notification_id,subscription_id)
-    SELECT i.id,p.id FROM inserted i JOIN push_subscriptions p ON p.user_id=i.receiver_id
+    SELECT i.id,p.id FROM inserted i JOIN push_subscriptions p ON p.user_id=i.receiver_id WHERE $8::boolean
 )
-SELECT EXISTS(SELECT FROM category), EXISTS(SELECT FROM inserted)`
-	var known, created bool
-	err := db.QueryRow(ctx, query, batch.ReceiverIDs, batch.CategoryCode, sourceID, batch.Title, batch.Content, batch.Payload, defaultEnabled).Scan(&known, &created)
+SELECT EXISTS(SELECT FROM category)`
+	var known bool
+	err := db.QueryRow(ctx, query, batch.ReceiverIDs, batch.CategoryCode, sourceID, batch.Title, batch.Content, batch.Payload, defaultEnabled, pushEnabled).Scan(&known)
 	if err != nil {
-		return false, fmt.Errorf("dispatch notifications: %w", err)
+		return fmt.Errorf("dispatch notifications: %w", err)
 	}
 	if !known {
-		return false, domain.ErrCategoryNotFound
+		return domain.ErrCategoryNotFound
 	}
-	return created, nil
+	return nil
 }
