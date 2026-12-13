@@ -8,7 +8,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func (h *Handler) GeneratePhotoUploadURL(ctx context.Context, req *pb.GenerateAvatarUploadURLRequest) (*pb.GenerateAvatarUploadURLResponse, error) {
+func (h *Handler) GeneratePhotoUploadURL(ctx context.Context, req *pb.GeneratePhotoUploadURLRequest) (*pb.GeneratePhotoUploadURLResponse, error) {
 	if req.Position != nil {
 		if err := requireCaller(req.GetUserId()); err != nil {
 			return nil, err
@@ -17,13 +17,13 @@ func (h *Handler) GeneratePhotoUploadURL(ctx context.Context, req *pb.GenerateAv
 		if err != nil {
 			return nil, rpcError(err)
 		}
-		return &pb.GenerateAvatarUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
+		return &pb.GeneratePhotoUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
 	}
 	key, url, err := mediaUploadURL(ctx, req.GetUserId(), req.GetFileSize(), req.GetMaxSize(), h.service.GenerateAvatarUploadURL)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.GenerateAvatarUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
+	return &pb.GeneratePhotoUploadURLResponse{ObjectKey: key, UploadUrl: url}, nil
 }
 
 func (h *Handler) GenerateAvatarDownloadURL(ctx context.Context, req *pb.GenerateAvatarDownloadURLRequest) (*pb.GenerateAvatarDownloadURLResponse, error) {

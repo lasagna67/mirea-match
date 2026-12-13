@@ -67,11 +67,11 @@ type avatarProfileGRPCServer struct {
 	profilev1.UnimplementedProfileServiceServer
 }
 
-func (avatarProfileGRPCServer) GeneratePhotoUploadURL(_ context.Context, req *profilev1.GenerateAvatarUploadURLRequest) (*profilev1.GenerateAvatarUploadURLResponse, error) {
+func (avatarProfileGRPCServer) GeneratePhotoUploadURL(_ context.Context, req *profilev1.GeneratePhotoUploadURLRequest) (*profilev1.GeneratePhotoUploadURLResponse, error) {
 	if req.GetUserId() != eventActorID || req.GetFileSize() != 10485760 || req.GetMaxSize() != 10485760 {
 		return nil, status.Error(codes.Internal, "unexpected upload request")
 	}
-	return &profilev1.GenerateAvatarUploadURLResponse{ObjectKey: testAvatarKey, UploadUrl: testAvatarURL}, nil
+	return &profilev1.GeneratePhotoUploadURLResponse{ObjectKey: testAvatarKey, UploadUrl: testAvatarURL}, nil
 }
 
 func (avatarProfileGRPCServer) UploadAvatar(_ context.Context, req *profilev1.UploadAvatarRequest) (*profilev1.UploadAvatarResponse, error) {

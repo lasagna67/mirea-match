@@ -72,7 +72,7 @@ func (CatalogKind) EnumDescriptor() ([]byte, []int) {
 	return file_profile_v1_profile_proto_rawDescGZIP(), []int{0}
 }
 
-type GenerateAvatarUploadURLRequest struct {
+type GeneratePhotoUploadURLRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	UserId   string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	FileSize int64                  `protobuf:"varint,2,opt,name=file_size,json=fileSize,proto3" json:"file_size,omitempty"`
@@ -84,20 +84,20 @@ type GenerateAvatarUploadURLRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GenerateAvatarUploadURLRequest) Reset() {
-	*x = GenerateAvatarUploadURLRequest{}
+func (x *GeneratePhotoUploadURLRequest) Reset() {
+	*x = GeneratePhotoUploadURLRequest{}
 	mi := &file_profile_v1_profile_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GenerateAvatarUploadURLRequest) String() string {
+func (x *GeneratePhotoUploadURLRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GenerateAvatarUploadURLRequest) ProtoMessage() {}
+func (*GeneratePhotoUploadURLRequest) ProtoMessage() {}
 
-func (x *GenerateAvatarUploadURLRequest) ProtoReflect() protoreflect.Message {
+func (x *GeneratePhotoUploadURLRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_profile_v1_profile_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -109,40 +109,40 @@ func (x *GenerateAvatarUploadURLRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GenerateAvatarUploadURLRequest.ProtoReflect.Descriptor instead.
-func (*GenerateAvatarUploadURLRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GeneratePhotoUploadURLRequest.ProtoReflect.Descriptor instead.
+func (*GeneratePhotoUploadURLRequest) Descriptor() ([]byte, []int) {
 	return file_profile_v1_profile_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetUserId() string {
+func (x *GeneratePhotoUploadURLRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
 	}
 	return ""
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetFileSize() int64 {
+func (x *GeneratePhotoUploadURLRequest) GetFileSize() int64 {
 	if x != nil {
 		return x.FileSize
 	}
 	return 0
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetMaxSize() int64 {
+func (x *GeneratePhotoUploadURLRequest) GetMaxSize() int64 {
 	if x != nil {
 		return x.MaxSize
 	}
 	return 0
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetPosition() int32 {
+func (x *GeneratePhotoUploadURLRequest) GetPosition() int32 {
 	if x != nil && x.Position != nil {
 		return *x.Position
 	}
 	return 0
 }
 
-type GenerateAvatarUploadURLResponse struct {
+type GeneratePhotoUploadURLResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ObjectKey     string                 `protobuf:"bytes,1,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	UploadUrl     string                 `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
@@ -150,20 +150,20 @@ type GenerateAvatarUploadURLResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GenerateAvatarUploadURLResponse) Reset() {
-	*x = GenerateAvatarUploadURLResponse{}
+func (x *GeneratePhotoUploadURLResponse) Reset() {
+	*x = GeneratePhotoUploadURLResponse{}
 	mi := &file_profile_v1_profile_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GenerateAvatarUploadURLResponse) String() string {
+func (x *GeneratePhotoUploadURLResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GenerateAvatarUploadURLResponse) ProtoMessage() {}
+func (*GeneratePhotoUploadURLResponse) ProtoMessage() {}
 
-func (x *GenerateAvatarUploadURLResponse) ProtoReflect() protoreflect.Message {
+func (x *GeneratePhotoUploadURLResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_profile_v1_profile_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -175,19 +175,19 @@ func (x *GenerateAvatarUploadURLResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GenerateAvatarUploadURLResponse.ProtoReflect.Descriptor instead.
-func (*GenerateAvatarUploadURLResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GeneratePhotoUploadURLResponse.ProtoReflect.Descriptor instead.
+func (*GeneratePhotoUploadURLResponse) Descriptor() ([]byte, []int) {
 	return file_profile_v1_profile_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GenerateAvatarUploadURLResponse) GetObjectKey() string {
+func (x *GeneratePhotoUploadURLResponse) GetObjectKey() string {
 	if x != nil {
 		return x.ObjectKey
 	}
 	return ""
 }
 
-func (x *GenerateAvatarUploadURLResponse) GetUploadUrl() string {
+func (x *GeneratePhotoUploadURLResponse) GetUploadUrl() string {
 	if x != nil {
 		return x.UploadUrl
 	}
@@ -2808,14 +2808,14 @@ var File_profile_v1_profile_proto protoreflect.FileDescriptor
 const file_profile_v1_profile_proto_rawDesc = "" +
 	"\n" +
 	"\x18profile/v1/profile.proto\x12\n" +
-	"profile.v1\"\x9f\x01\n" +
-	"\x1eGenerateAvatarUploadURLRequest\x12\x17\n" +
+	"profile.v1\"\x9e\x01\n" +
+	"\x1dGeneratePhotoUploadURLRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\tfile_size\x18\x02 \x01(\x03R\bfileSize\x12\x19\n" +
 	"\bmax_size\x18\x03 \x01(\x03R\amaxSize\x12\x1f\n" +
 	"\bposition\x18\x04 \x01(\x05H\x00R\bposition\x88\x01\x01B\v\n" +
-	"\t_position\"_\n" +
-	"\x1fGenerateAvatarUploadURLResponse\x12\x1d\n" +
+	"\t_position\"^\n" +
+	"\x1eGeneratePhotoUploadURLResponse\x12\x1d\n" +
 	"\n" +
 	"object_key\x18\x01 \x01(\tR\tobjectKey\x12\x1d\n" +
 	"\n" +
@@ -3046,7 +3046,7 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\vCatalogKind\x12\x1c\n" +
 	"\x18CATALOG_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CATALOG_KIND_TAGS\x10\x01\x12\x16\n" +
-	"\x12CATALOG_KIND_GOALS\x10\x022\x8e\x0e\n" +
+	"\x12CATALOG_KIND_GOALS\x10\x022\x8c\x0e\n" +
 	"\x0eProfileService\x12T\n" +
 	"\rGetOwnProfile\x12 .profile.v1.GetOwnProfileRequest\x1a!.profile.v1.GetOwnProfileResponse\x12]\n" +
 	"\x10GetPublicProfile\x12#.profile.v1.GetPublicProfileRequest\x1a$.profile.v1.GetPublicProfileResponse\x12`\n" +
@@ -3056,8 +3056,8 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\fUploadAvatar\x12\x1f.profile.v1.UploadAvatarRequest\x1a .profile.v1.UploadAvatarResponse\x12Q\n" +
 	"\fRemoveAvatar\x12\x1f.profile.v1.RemoveAvatarRequest\x1a .profile.v1.RemoveAvatarResponse\x12Q\n" +
 	"\fUploadResume\x12\x1f.profile.v1.UploadResumeRequest\x1a .profile.v1.UploadResumeResponse\x12Q\n" +
-	"\fRemoveResume\x12\x1f.profile.v1.RemoveResumeRequest\x1a .profile.v1.RemoveResumeResponse\x12q\n" +
-	"\x16GeneratePhotoUploadURL\x12*.profile.v1.GenerateAvatarUploadURLRequest\x1a+.profile.v1.GenerateAvatarUploadURLResponse\x12x\n" +
+	"\fRemoveResume\x12\x1f.profile.v1.RemoveResumeRequest\x1a .profile.v1.RemoveResumeResponse\x12o\n" +
+	"\x16GeneratePhotoUploadURL\x12).profile.v1.GeneratePhotoUploadURLRequest\x1a*.profile.v1.GeneratePhotoUploadURLResponse\x12x\n" +
 	"\x19GenerateAvatarDownloadURL\x12,.profile.v1.GenerateAvatarDownloadURLRequest\x1a-.profile.v1.GenerateAvatarDownloadURLResponse\x12r\n" +
 	"\x17GenerateAvatarDeleteURL\x12*.profile.v1.GenerateAvatarDeleteURLRequest\x1a+.profile.v1.GenerateAvatarDeleteURLResponse\x12r\n" +
 	"\x17GenerateResumeUploadURL\x12*.profile.v1.GenerateResumeUploadURLRequest\x1a+.profile.v1.GenerateResumeUploadURLResponse\x12x\n" +
@@ -3083,8 +3083,8 @@ var file_profile_v1_profile_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_profile_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_profile_v1_profile_proto_goTypes = []any{
 	(CatalogKind)(0),                          // 0: profile.v1.CatalogKind
-	(*GenerateAvatarUploadURLRequest)(nil),    // 1: profile.v1.GenerateAvatarUploadURLRequest
-	(*GenerateAvatarUploadURLResponse)(nil),   // 2: profile.v1.GenerateAvatarUploadURLResponse
+	(*GeneratePhotoUploadURLRequest)(nil),     // 1: profile.v1.GeneratePhotoUploadURLRequest
+	(*GeneratePhotoUploadURLResponse)(nil),    // 2: profile.v1.GeneratePhotoUploadURLResponse
 	(*GenerateAvatarDownloadURLRequest)(nil),  // 3: profile.v1.GenerateAvatarDownloadURLRequest
 	(*GenerateAvatarDownloadURLResponse)(nil), // 4: profile.v1.GenerateAvatarDownloadURLResponse
 	(*GenerateAvatarDeleteURLRequest)(nil),    // 5: profile.v1.GenerateAvatarDeleteURLRequest
@@ -3163,7 +3163,7 @@ var file_profile_v1_profile_proto_depIdxs = []int32{
 	25, // 29: profile.v1.ProfileService.RemoveAvatar:input_type -> profile.v1.RemoveAvatarRequest
 	27, // 30: profile.v1.ProfileService.UploadResume:input_type -> profile.v1.UploadResumeRequest
 	29, // 31: profile.v1.ProfileService.RemoveResume:input_type -> profile.v1.RemoveResumeRequest
-	1,  // 32: profile.v1.ProfileService.GeneratePhotoUploadURL:input_type -> profile.v1.GenerateAvatarUploadURLRequest
+	1,  // 32: profile.v1.ProfileService.GeneratePhotoUploadURL:input_type -> profile.v1.GeneratePhotoUploadURLRequest
 	3,  // 33: profile.v1.ProfileService.GenerateAvatarDownloadURL:input_type -> profile.v1.GenerateAvatarDownloadURLRequest
 	5,  // 34: profile.v1.ProfileService.GenerateAvatarDeleteURL:input_type -> profile.v1.GenerateAvatarDeleteURLRequest
 	7,  // 35: profile.v1.ProfileService.GenerateResumeUploadURL:input_type -> profile.v1.GenerateResumeUploadURLRequest
@@ -3181,7 +3181,7 @@ var file_profile_v1_profile_proto_depIdxs = []int32{
 	26, // 47: profile.v1.ProfileService.RemoveAvatar:output_type -> profile.v1.RemoveAvatarResponse
 	28, // 48: profile.v1.ProfileService.UploadResume:output_type -> profile.v1.UploadResumeResponse
 	30, // 49: profile.v1.ProfileService.RemoveResume:output_type -> profile.v1.RemoveResumeResponse
-	2,  // 50: profile.v1.ProfileService.GeneratePhotoUploadURL:output_type -> profile.v1.GenerateAvatarUploadURLResponse
+	2,  // 50: profile.v1.ProfileService.GeneratePhotoUploadURL:output_type -> profile.v1.GeneratePhotoUploadURLResponse
 	4,  // 51: profile.v1.ProfileService.GenerateAvatarDownloadURL:output_type -> profile.v1.GenerateAvatarDownloadURLResponse
 	6,  // 52: profile.v1.ProfileService.GenerateAvatarDeleteURL:output_type -> profile.v1.GenerateAvatarDeleteURLResponse
 	8,  // 53: profile.v1.ProfileService.GenerateResumeUploadURL:output_type -> profile.v1.GenerateResumeUploadURLResponse

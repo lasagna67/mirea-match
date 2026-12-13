@@ -73,14 +73,14 @@ type photosProfileGRPCServer struct {
 	profilev1.UnimplementedProfileServiceServer
 }
 
-func (photosProfileGRPCServer) GeneratePhotoUploadURL(_ context.Context, req *profilev1.GenerateAvatarUploadURLRequest) (*profilev1.GenerateAvatarUploadURLResponse, error) {
+func (photosProfileGRPCServer) GeneratePhotoUploadURL(_ context.Context, req *profilev1.GeneratePhotoUploadURLRequest) (*profilev1.GeneratePhotoUploadURLResponse, error) {
 	if req.GetPosition() == 3 {
 		return nil, status.Error(codes.FailedPrecondition, "position unavailable")
 	}
 	if req.GetUserId() != eventActorID || req.GetPosition() != 2 || req.GetFileSize() != 256 || req.GetMaxSize() != 10485760 {
 		return nil, status.Error(codes.Internal, "unexpected photo upload request")
 	}
-	return &profilev1.GenerateAvatarUploadURLResponse{ObjectKey: testPhotoKey, UploadUrl: testPhotoURL}, nil
+	return &profilev1.GeneratePhotoUploadURLResponse{ObjectKey: testPhotoKey, UploadUrl: testPhotoURL}, nil
 }
 
 func (photosProfileGRPCServer) UploadAvatar(_ context.Context, req *profilev1.UploadAvatarRequest) (*profilev1.UploadAvatarResponse, error) {
