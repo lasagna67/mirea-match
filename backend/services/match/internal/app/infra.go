@@ -8,6 +8,7 @@ import (
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
 	chatv1 "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/match/internal/config"
 	"github.com/lasagna67/mirea-match/backend/services/match/internal/kafka"
@@ -27,6 +28,8 @@ type Infra struct {
 	auth        authv1.AuthServiceClient
 	chatConn    *grpc.ClientConn
 	chats       chatv1.ChatServiceClient
+	eventConn   *grpc.ClientConn
+	events      eventv1.EventServiceClient
 	producer    *kafka.Producer
 }
 
@@ -50,11 +53,15 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("create Chat gRPC client: %w", err), authConn.Close(), profileConn.Close(), db.Close())
 	}
+	eventConn, err := grpc.NewClient(cfg.EventGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("create Event gRPC client: %w", err), chatConn.Close(), authConn.Close(), profileConn.Close(), db.Close())
+	}
 	var producer *kafka.Producer
 	if len(cfg.KafkaBrokers) > 0 {
 		producer, err = kafka.NewProducer(cfg.KafkaBrokers)
 		if err != nil {
-			return nil, errors.Join(fmt.Errorf("create Match Kafka producer: %w", err), chatConn.Close(), authConn.Close(), profileConn.Close(), db.Close())
+			return nil, errors.Join(fmt.Errorf("create Match Kafka producer: %w", err), eventConn.Close(), chatConn.Close(), authConn.Close(), profileConn.Close(), db.Close())
 		}
 	}
 
@@ -67,6 +74,8 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 		auth:        authv1.NewAuthServiceClient(authConn),
 		chatConn:    chatConn,
 		chats:       chatv1.NewChatServiceClient(chatConn),
+		eventConn:   eventConn,
+		events:      eventv1.NewEventServiceClient(eventConn),
 		producer:    producer,
 	}, nil
 }
@@ -80,7 +89,7 @@ func (infra *Infra) Close() error {
 	if infra.producer != nil {
 		infra.producer.Close()
 	}
-	return errors.Join(infra.profileConn.Close(), infra.authConn.Close(), infra.chatConn.Close(), infra.postgres.Close())
+	return errors.Join(infra.profileConn.Close(), infra.authConn.Close(), infra.chatConn.Close(), infra.eventConn.Close(), infra.postgres.Close())
 }
 
 func (infra *Infra) Healthy(ctx context.Context) error {

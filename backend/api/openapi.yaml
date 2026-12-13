@@ -41,9 +41,9 @@ x-decisions:
       по содержимому до сохранения аватара.
   discovery-modes:
     status: agreed
-    fixed: 'STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов;
-      TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной
-      цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются.'
+    fixed: 'STUDENT с COMPLETE и discoveryEnabled. FRIENDS: приоритет по числу общих глобальных тегов; TEAM: без приоритета по совпадениям;
+      EVENTS: обязательный eventId, только участники, приоритет по числу общих целей. OR внутри фильтра, AND между.
+      Собственная анкета, активные мэтчи и действующие свайпы исключаются.'
   incoming-likes:
     status: agreed
     fixed: Встречный LIKE принимает, DISLIKE отклоняет. Отдельная dismissal не используется.
@@ -1191,10 +1191,9 @@ paths:
       - Match
       operationId: listDiscoveryCandidates
       summary: Получить кандидатов для свайпов
-      description: 'STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих
-        интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет
-        аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы
-        исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE;
+      description: 'FRIENDS: сортировка по числу общих глобальных тегов; TEAM: порядок по UUID; EVENTS: обязательный eventId,
+        только участники, приоритет по числу общих целей. OR внутри фильтра, AND между. Собственная анкета,
+        активные мэтчи и действующие свайпы исключаются. Запрашивающий должен быть студентом с COMPLETE и discoveryEnabled;
         в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок
         с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен.'
       x-status: agreed
@@ -1250,7 +1249,7 @@ paths:
         - 3
       - name: tagId
         in: query
-        description: UUID тегов; INTEREST в FRIENDS, SKILL в TEAM.
+        description: UUID выбранных тегов. Достаточно совпадения хотя бы с одним из них.
         schema:
           type: array
           items:
@@ -4039,7 +4038,9 @@ components:
         tags:
           type: array
           items:
-            $ref: '#/components/schemas/Tag'
+            anyOf:
+            - $ref: '#/components/schemas/Tag'
+            - $ref: '#/components/schemas/CatalogTerm'
         goals:
           type: array
           items:

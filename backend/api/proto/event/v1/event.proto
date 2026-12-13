@@ -12,6 +12,8 @@ service EventService {
   rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
   rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
   rpc ListEventMembers(ListEventMembersRequest) returns (ListEventMembersResponse);
+  // Internal lookup for Match. The viewer must be a member of the event.
+  rpc ListEventMemberIds(ListEventMemberIdsRequest) returns (ListEventMemberIdsResponse);
   rpc JoinEvent(JoinEventRequest) returns (JoinEventResponse);
   rpc LeaveEvent(LeaveEventRequest) returns (LeaveEventResponse);
   rpc CheckEventMemberChat(CheckEventMemberChatRequest) returns (CheckEventMemberChatResponse);
@@ -96,6 +98,18 @@ message ListEventMembersRequest {
 
 message ListEventMembersResponse {
   repeated EventMember items = 1;
+  optional string next_cursor = 2;
+}
+
+message ListEventMemberIdsRequest {
+  string user_id = 1;
+  string event_id = 2;
+  string cursor = 3;
+  int32 limit = 4;
+}
+
+message ListEventMemberIdsResponse {
+  repeated string user_ids = 1;
   optional string next_cursor = 2;
 }
 

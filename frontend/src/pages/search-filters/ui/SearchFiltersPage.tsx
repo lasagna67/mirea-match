@@ -36,11 +36,13 @@ const genderOptions: {
 
 function CatalogFilter({
   label,
+  kind = 'goals',
   type,
   value,
   onChange,
 }: {
   label: string
+  kind?: 'tags' | 'goals'
   type?: 'INTEREST' | 'SKILL'
   value: string[]
   onChange: (ids: string[]) => void
@@ -49,7 +51,7 @@ function CatalogFilter({
   const accountId = useSessionStore((state) => state.account?.userId)
   const user = accountId ?? role ?? 'search'
   const [q, setQ] = useState('')
-  const target = type ? { kind: 'tags' as const, type } : { kind: 'goals' as const }
+  const target = kind === 'tags' ? { kind, type } : { kind }
   const catalog = useCatalog(user, target, q, role ?? undefined)
   const selected = useCatalogTitles(user, target.kind, value, role ?? undefined)
   const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
@@ -88,6 +90,7 @@ function CatalogFilter({
 
 function FilterForm({ initial }: { initial: SearchFilters }) {
   const navigate = useNavigate()
+  const demo = useDemoSessionStore((state) => Boolean(state.role))
 
   const [draft, setDraft] = useState(initial)
 
@@ -101,7 +104,7 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
   }
 
   function apply() {
-    navigate(getSearchPath(draft), {
+    navigate(getSearchPath(demo ? draft : { ...draft, gender: '' }), {
       replace: true,
     })
   }
@@ -122,57 +125,43 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-          {draft.mode === 'FRIENDS' && (
-            <>
-              <Card className="space-y-4">
-                <fieldset className="space-y-3">
-                  <legend className="text-sm font-extrabold">Пол</legend>
+          {draft.mode === 'FRIENDS' && demo && (
+            <Card className="space-y-4">
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-extrabold">Пол</legend>
 
-                  <div className="flex flex-wrap gap-2">
-                    {genderOptions.map(({ value, label }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={draft.gender === value}
-                        onClick={() => update('gender', value)}
-                        className={cn(
-                          'min-h-9 rounded-pill border px-3 py-1.5 text-sm font-medium',
+                <div className="flex flex-wrap gap-2">
+                  {genderOptions.map(({ value, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={draft.gender === value}
+                      onClick={() => update('gender', value)}
+                      className={cn(
+                        'min-h-9 rounded-pill border px-3 py-1.5 text-sm font-medium',
 
-                          draft.gender === value
-                            ? 'border-primary bg-selected text-primary'
-                            : 'border-input-border bg-background text-secondary',
-                        )}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              </Card>
-
-              <Card>
-                <CatalogFilter
-                  label="Интересы"
-                  type="INTEREST"
-                  value={draft.interests}
-                  onChange={(value) => update('interests', value)}
-                />
-              </Card>
-            </>
+                        draft.gender === value
+                          ? 'border-primary bg-selected text-primary'
+                          : 'border-input-border bg-background text-secondary',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </Card>
           )}
 
-          {draft.mode === 'TEAM' && (
-            <Card className="space-y-4">
+          {(!demo || draft.mode !== 'EVENTS') && (
+            <Card>
               <CatalogFilter
-                label="Hard skills"
-                type="SKILL"
-                value={draft.skills}
-                onChange={(value) => update('skills', value)}
+                kind="tags"
+                label={demo ? (draft.mode === 'TEAM' ? 'Hard skills' : 'Интересы') : 'Теги'}
+                type={demo ? (draft.mode === 'TEAM' ? 'SKILL' : 'INTEREST') : undefined}
+                value={draft.mode === 'TEAM' ? draft.skills : draft.interests}
+                onChange={(value) => update(draft.mode === 'TEAM' ? 'skills' : 'interests', value)}
               />
-
-              <p className="text-xs leading-relaxed text-muted">
-                Будут показаны студенты, обладающие хотя бы одним из выбранных навыков.
-              </p>
             </Card>
           )}
 

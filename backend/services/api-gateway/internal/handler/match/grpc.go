@@ -5,6 +5,8 @@ import (
 	"time"
 
 	matchv1 "github.com/lasagna67/mirea-match/backend/api/gen/match/v1"
+	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpdto"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -19,14 +21,16 @@ func NewGRPCHandler(client matchv1.MatchServiceClient) Handler {
 }
 
 func (b grpcMatch) ListDiscovery(ctx context.Context, userID string, query DiscoveryQuery) (DiscoveryPage, error) {
-	if len(query.Institutes)+len(query.Courses)+len(query.TagIDs)+len(query.GoalIDs) > 0 {
-		return DiscoveryPage{}, status.Error(codes.Unavailable, "Discovery filters are unavailable")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	courses := make([]int32, len(query.Courses))
+	for i, course := range query.Courses {
+		courses[i] = int32(course)
+	}
 	response, err := b.client.ListDiscoveryCandidates(ctx, &matchv1.ListDiscoveryCandidatesRequest{
 		ViewerId: userID, Mode: query.Mode, EventId: query.EventID,
 		Cursor: query.Pagination.Cursor, Limit: int32(query.Pagination.Limit),
+		Institutes: query.Institutes, Courses: courses, TagIds: query.TagIDs, GoalIds: query.GoalIDs,
 	})
 	if err != nil {
 		return DiscoveryPage{}, err
@@ -42,9 +46,22 @@ func (b grpcMatch) ListDiscovery(ctx context.Context, userID string, query Disco
 		page.Items = append(page.Items, ProfileCard{
 			UserPreview: UserPreview{UserID: item.GetUserId(), DisplayName: item.GetDisplayName(), AvatarURL: item.AvatarUrl},
 			Institute:   item.GetInstitute(), Course: int(item.GetCourse()), Bio: item.Bio,
+			Tags: discoveryTerms(item.GetTags()), Goals: discoveryTerms(item.GetGoals()),
 		})
 	}
 	return page, nil
+}
+
+func discoveryTerms(terms []*profilev1.CatalogTerm) []httpdto.CatalogTerm {
+	items := make([]httpdto.CatalogTerm, 0, len(terms))
+	for _, term := range terms {
+		if term != nil {
+			items = append(items, httpdto.CatalogTerm{
+				ID: term.GetId(), Title: term.GetTitle(), Scope: term.GetScope(), EventID: term.GetEventId(), Origin: term.GetOrigin(),
+			})
+		}
+	}
+	return items
 }
 
 func (b grpcMatch) ApplySwipe(ctx context.Context, userID, targetUserID, decision string) (*Match, error) {

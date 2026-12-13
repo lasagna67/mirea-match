@@ -22,7 +22,7 @@ type Delivery struct {
 
 func NewDelivery(infra *Infra, log *logger.Logger) *Delivery {
 	swipes := repo.NewSwipes(infra.postgres.Pool())
-	matchv1.RegisterMatchServiceServer(infra.server, handler.New(service.New(infra.auth, infra.profiles, swipes, infra.chats)))
+	matchv1.RegisterMatchServiceServer(infra.server, handler.New(service.New(infra.auth, infra.profiles, swipes, infra.chats, infra.events)))
 	infra.server.RegisterHealth()
 	return &Delivery{server: infra.server, swipes: swipes, producer: infra.producer, log: log}
 }

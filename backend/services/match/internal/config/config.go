@@ -21,6 +21,7 @@ type Config struct {
 	ProfileGRPCAddr string
 	AuthGRPCAddr    string
 	ChatGRPCAddr    string
+	EventGRPCAddr   string
 	KafkaBrokers    []string
 }
 
@@ -51,6 +52,10 @@ func ParseEnvConfig() (*Config, error) {
 	if chatAddr == "" {
 		return nil, errors.New("MATCH_CHAT_GRPC_ADDR must not be empty")
 	}
+	eventAddr := strings.TrimSpace(values.Get("EVENT_GRPC_ADDR", "event:50051"))
+	if eventAddr == "" {
+		return nil, errors.New("MATCH_EVENT_GRPC_ADDR must not be empty")
+	}
 	var brokers []string
 	for broker := range strings.SplitSeq(values.Get("KAFKA_BROKERS", "kafka:19092"), ",") {
 		if broker = strings.TrimSpace(broker); broker != "" {
@@ -67,6 +72,7 @@ func ParseEnvConfig() (*Config, error) {
 		ProfileGRPCAddr: profileAddr,
 		AuthGRPCAddr:    authAddr,
 		ChatGRPCAddr:    chatAddr,
+		EventGRPCAddr:   eventAddr,
 		KafkaBrokers:    brokers,
 	}, nil
 }

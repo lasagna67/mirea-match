@@ -253,7 +253,7 @@ export interface paths {
         };
         /**
          * Получить кандидатов для свайпов
-         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен.
+         * @description FRIENDS: сортировка по числу общих глобальных тегов; TEAM: порядок по UUID; EVENTS: обязательный eventId, только участники, приоритет по числу общих целей. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. Запрашивающий должен быть студентом с COMPLETE и discoveryEnabled; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен.
          */
         get: operations["listDiscoveryCandidates"];
         put?: never;
@@ -1030,7 +1030,7 @@ export interface components {
             course?: number;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
-            tags: components["schemas"]["Tag"][];
+            tags: (components["schemas"]["Tag"] | components["schemas"]["CatalogTerm"])[];
             goals: components["schemas"]["CatalogTerm"][];
             sharedTagIds?: components["schemas"]["Id"][];
             sharedGoalIds?: components["schemas"]["Id"][];
@@ -2478,7 +2478,7 @@ export interface operations {
                  */
                 course?: number[];
                 /**
-                 * @description UUID тегов; INTEREST в FRIENDS, SKILL в TEAM.
+                 * @description UUID выбранных тегов. Достаточно совпадения хотя бы с одним из них.
                  * @example [
                  *       "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
                  *     ]

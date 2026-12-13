@@ -762,6 +762,126 @@ func (x *ListEventMembersResponse) GetNextCursor() string {
 	return ""
 }
 
+type ListEventMemberIdsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	EventId       string                 `protobuf:"bytes,2,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Cursor        string                 `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEventMemberIdsRequest) Reset() {
+	*x = ListEventMemberIdsRequest{}
+	mi := &file_event_v1_event_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEventMemberIdsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEventMemberIdsRequest) ProtoMessage() {}
+
+func (x *ListEventMemberIdsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_event_v1_event_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEventMemberIdsRequest.ProtoReflect.Descriptor instead.
+func (*ListEventMemberIdsRequest) Descriptor() ([]byte, []int) {
+	return file_event_v1_event_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListEventMemberIdsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ListEventMemberIdsRequest) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *ListEventMemberIdsRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListEventMemberIdsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListEventMemberIdsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserIds       []string               `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	NextCursor    *string                `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3,oneof" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEventMemberIdsResponse) Reset() {
+	*x = ListEventMemberIdsResponse{}
+	mi := &file_event_v1_event_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEventMemberIdsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEventMemberIdsResponse) ProtoMessage() {}
+
+func (x *ListEventMemberIdsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_event_v1_event_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEventMemberIdsResponse.ProtoReflect.Descriptor instead.
+func (*ListEventMemberIdsResponse) Descriptor() ([]byte, []int) {
+	return file_event_v1_event_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListEventMemberIdsResponse) GetUserIds() []string {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+func (x *ListEventMemberIdsResponse) GetNextCursor() string {
+	if x != nil && x.NextCursor != nil {
+		return *x.NextCursor
+	}
+	return ""
+}
+
 type JoinEventRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -772,7 +892,7 @@ type JoinEventRequest struct {
 
 func (x *JoinEventRequest) Reset() {
 	*x = JoinEventRequest{}
-	mi := &file_event_v1_event_proto_msgTypes[11]
+	mi := &file_event_v1_event_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +904,7 @@ func (x *JoinEventRequest) String() string {
 func (*JoinEventRequest) ProtoMessage() {}
 
 func (x *JoinEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[11]
+	mi := &file_event_v1_event_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +917,7 @@ func (x *JoinEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinEventRequest.ProtoReflect.Descriptor instead.
 func (*JoinEventRequest) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{11}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *JoinEventRequest) GetUserId() string {
@@ -822,7 +942,7 @@ type JoinEventResponse struct {
 
 func (x *JoinEventResponse) Reset() {
 	*x = JoinEventResponse{}
-	mi := &file_event_v1_event_proto_msgTypes[12]
+	mi := &file_event_v1_event_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +954,7 @@ func (x *JoinEventResponse) String() string {
 func (*JoinEventResponse) ProtoMessage() {}
 
 func (x *JoinEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[12]
+	mi := &file_event_v1_event_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +967,7 @@ func (x *JoinEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinEventResponse.ProtoReflect.Descriptor instead.
 func (*JoinEventResponse) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{12}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{14}
 }
 
 type LeaveEventRequest struct {
@@ -860,7 +980,7 @@ type LeaveEventRequest struct {
 
 func (x *LeaveEventRequest) Reset() {
 	*x = LeaveEventRequest{}
-	mi := &file_event_v1_event_proto_msgTypes[13]
+	mi := &file_event_v1_event_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +992,7 @@ func (x *LeaveEventRequest) String() string {
 func (*LeaveEventRequest) ProtoMessage() {}
 
 func (x *LeaveEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[13]
+	mi := &file_event_v1_event_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +1005,7 @@ func (x *LeaveEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveEventRequest.ProtoReflect.Descriptor instead.
 func (*LeaveEventRequest) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{13}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LeaveEventRequest) GetUserId() string {
@@ -910,7 +1030,7 @@ type LeaveEventResponse struct {
 
 func (x *LeaveEventResponse) Reset() {
 	*x = LeaveEventResponse{}
-	mi := &file_event_v1_event_proto_msgTypes[14]
+	mi := &file_event_v1_event_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -922,7 +1042,7 @@ func (x *LeaveEventResponse) String() string {
 func (*LeaveEventResponse) ProtoMessage() {}
 
 func (x *LeaveEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[14]
+	mi := &file_event_v1_event_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -935,7 +1055,7 @@ func (x *LeaveEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveEventResponse.ProtoReflect.Descriptor instead.
 func (*LeaveEventResponse) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{14}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{16}
 }
 
 // Checks the Event side of chat access. The caller verifies the student's role
@@ -952,7 +1072,7 @@ type CheckEventMemberChatRequest struct {
 
 func (x *CheckEventMemberChatRequest) Reset() {
 	*x = CheckEventMemberChatRequest{}
-	mi := &file_event_v1_event_proto_msgTypes[15]
+	mi := &file_event_v1_event_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -964,7 +1084,7 @@ func (x *CheckEventMemberChatRequest) String() string {
 func (*CheckEventMemberChatRequest) ProtoMessage() {}
 
 func (x *CheckEventMemberChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[15]
+	mi := &file_event_v1_event_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -977,7 +1097,7 @@ func (x *CheckEventMemberChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckEventMemberChatRequest.ProtoReflect.Descriptor instead.
 func (*CheckEventMemberChatRequest) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{15}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CheckEventMemberChatRequest) GetAuthorId() string {
@@ -1016,7 +1136,7 @@ type CheckEventMemberChatResponse struct {
 
 func (x *CheckEventMemberChatResponse) Reset() {
 	*x = CheckEventMemberChatResponse{}
-	mi := &file_event_v1_event_proto_msgTypes[16]
+	mi := &file_event_v1_event_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1148,7 @@ func (x *CheckEventMemberChatResponse) String() string {
 func (*CheckEventMemberChatResponse) ProtoMessage() {}
 
 func (x *CheckEventMemberChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[16]
+	mi := &file_event_v1_event_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1161,7 @@ func (x *CheckEventMemberChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckEventMemberChatResponse.ProtoReflect.Descriptor instead.
 func (*CheckEventMemberChatResponse) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{16}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{18}
 }
 
 type EventMember struct {
@@ -1054,7 +1174,7 @@ type EventMember struct {
 
 func (x *EventMember) Reset() {
 	*x = EventMember{}
-	mi := &file_event_v1_event_proto_msgTypes[17]
+	mi := &file_event_v1_event_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1186,7 @@ func (x *EventMember) String() string {
 func (*EventMember) ProtoMessage() {}
 
 func (x *EventMember) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[17]
+	mi := &file_event_v1_event_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +1199,7 @@ func (x *EventMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventMember.ProtoReflect.Descriptor instead.
 func (*EventMember) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{17}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *EventMember) GetUser() *UserPreview {
@@ -1106,7 +1226,7 @@ type EventDetail struct {
 
 func (x *EventDetail) Reset() {
 	*x = EventDetail{}
-	mi := &file_event_v1_event_proto_msgTypes[18]
+	mi := &file_event_v1_event_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1118,7 +1238,7 @@ func (x *EventDetail) String() string {
 func (*EventDetail) ProtoMessage() {}
 
 func (x *EventDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[18]
+	mi := &file_event_v1_event_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1131,7 +1251,7 @@ func (x *EventDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventDetail.ProtoReflect.Descriptor instead.
 func (*EventDetail) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{18}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *EventDetail) GetCard() *EventCard {
@@ -1166,7 +1286,7 @@ type EventCard struct {
 
 func (x *EventCard) Reset() {
 	*x = EventCard{}
-	mi := &file_event_v1_event_proto_msgTypes[19]
+	mi := &file_event_v1_event_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1178,7 +1298,7 @@ func (x *EventCard) String() string {
 func (*EventCard) ProtoMessage() {}
 
 func (x *EventCard) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[19]
+	mi := &file_event_v1_event_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1191,7 +1311,7 @@ func (x *EventCard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventCard.ProtoReflect.Descriptor instead.
 func (*EventCard) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{19}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *EventCard) GetEventId() string {
@@ -1269,7 +1389,7 @@ type UserPreview struct {
 
 func (x *UserPreview) Reset() {
 	*x = UserPreview{}
-	mi := &file_event_v1_event_proto_msgTypes[20]
+	mi := &file_event_v1_event_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1281,7 +1401,7 @@ func (x *UserPreview) String() string {
 func (*UserPreview) ProtoMessage() {}
 
 func (x *UserPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[20]
+	mi := &file_event_v1_event_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1294,7 +1414,7 @@ func (x *UserPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserPreview.ProtoReflect.Descriptor instead.
 func (*UserPreview) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{20}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UserPreview) GetUserId() string {
@@ -1338,7 +1458,7 @@ type EventTag struct {
 
 func (x *EventTag) Reset() {
 	*x = EventTag{}
-	mi := &file_event_v1_event_proto_msgTypes[21]
+	mi := &file_event_v1_event_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1470,7 @@ func (x *EventTag) String() string {
 func (*EventTag) ProtoMessage() {}
 
 func (x *EventTag) ProtoReflect() protoreflect.Message {
-	mi := &file_event_v1_event_proto_msgTypes[21]
+	mi := &file_event_v1_event_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1483,7 @@ func (x *EventTag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventTag.ProtoReflect.Descriptor instead.
 func (*EventTag) Descriptor() ([]byte, []int) {
-	return file_event_v1_event_proto_rawDescGZIP(), []int{21}
+	return file_event_v1_event_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *EventTag) GetId() string {
@@ -1461,6 +1581,16 @@ const file_event_v1_event_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x15.event.v1.EventMemberR\x05items\x12$\n" +
 	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
 	"nextCursor\x88\x01\x01B\x0e\n" +
+	"\f_next_cursor\"}\n" +
+	"\x19ListEventMemberIdsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
+	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x16\n" +
+	"\x06cursor\x18\x03 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"m\n" +
+	"\x1aListEventMemberIdsResponse\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\x12$\n" +
+	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +
+	"nextCursor\x88\x01\x01B\x0e\n" +
 	"\f_next_cursor\"F\n" +
 	"\x10JoinEventRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
@@ -1512,14 +1642,15 @@ const file_event_v1_event_proto_rawDesc = "" +
 	"\rEventRelation\x12\x1e\n" +
 	"\x1aEVENT_RELATION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16EVENT_RELATION_CREATED\x10\x01\x12\x19\n" +
-	"\x15EVENT_RELATION_JOINED\x10\x022\x83\x05\n" +
+	"\x15EVENT_RELATION_JOINED\x10\x022\xe4\x05\n" +
 	"\fEventService\x12G\n" +
 	"\n" +
 	"ListEvents\x12\x1b.event.v1.ListEventsRequest\x1a\x1c.event.v1.ListEventsResponse\x12A\n" +
 	"\bGetEvent\x12\x19.event.v1.GetEventRequest\x1a\x1a.event.v1.GetEventResponse\x12J\n" +
 	"\vCreateEvent\x12\x1c.event.v1.CreateEventRequest\x1a\x1d.event.v1.CreateEventResponse\x12J\n" +
 	"\vUpdateEvent\x12\x1c.event.v1.UpdateEventRequest\x1a\x1d.event.v1.UpdateEventResponse\x12Y\n" +
-	"\x10ListEventMembers\x12!.event.v1.ListEventMembersRequest\x1a\".event.v1.ListEventMembersResponse\x12D\n" +
+	"\x10ListEventMembers\x12!.event.v1.ListEventMembersRequest\x1a\".event.v1.ListEventMembersResponse\x12_\n" +
+	"\x12ListEventMemberIds\x12#.event.v1.ListEventMemberIdsRequest\x1a$.event.v1.ListEventMemberIdsResponse\x12D\n" +
 	"\tJoinEvent\x12\x1a.event.v1.JoinEventRequest\x1a\x1b.event.v1.JoinEventResponse\x12G\n" +
 	"\n" +
 	"LeaveEvent\x12\x1b.event.v1.LeaveEventRequest\x1a\x1c.event.v1.LeaveEventResponse\x12e\n" +
@@ -1538,7 +1669,7 @@ func file_event_v1_event_proto_rawDescGZIP() []byte {
 }
 
 var file_event_v1_event_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_event_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_event_v1_event_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_event_v1_event_proto_goTypes = []any{
 	(EventRelation)(0),                   // 0: event.v1.EventRelation
 	(*ListEventsRequest)(nil),            // 1: event.v1.ListEventsRequest
@@ -1552,52 +1683,56 @@ var file_event_v1_event_proto_goTypes = []any{
 	(*UpdateEventResponse)(nil),          // 9: event.v1.UpdateEventResponse
 	(*ListEventMembersRequest)(nil),      // 10: event.v1.ListEventMembersRequest
 	(*ListEventMembersResponse)(nil),     // 11: event.v1.ListEventMembersResponse
-	(*JoinEventRequest)(nil),             // 12: event.v1.JoinEventRequest
-	(*JoinEventResponse)(nil),            // 13: event.v1.JoinEventResponse
-	(*LeaveEventRequest)(nil),            // 14: event.v1.LeaveEventRequest
-	(*LeaveEventResponse)(nil),           // 15: event.v1.LeaveEventResponse
-	(*CheckEventMemberChatRequest)(nil),  // 16: event.v1.CheckEventMemberChatRequest
-	(*CheckEventMemberChatResponse)(nil), // 17: event.v1.CheckEventMemberChatResponse
-	(*EventMember)(nil),                  // 18: event.v1.EventMember
-	(*EventDetail)(nil),                  // 19: event.v1.EventDetail
-	(*EventCard)(nil),                    // 20: event.v1.EventCard
-	(*UserPreview)(nil),                  // 21: event.v1.UserPreview
-	(*EventTag)(nil),                     // 22: event.v1.EventTag
-	(*timestamppb.Timestamp)(nil),        // 23: google.protobuf.Timestamp
+	(*ListEventMemberIdsRequest)(nil),    // 12: event.v1.ListEventMemberIdsRequest
+	(*ListEventMemberIdsResponse)(nil),   // 13: event.v1.ListEventMemberIdsResponse
+	(*JoinEventRequest)(nil),             // 14: event.v1.JoinEventRequest
+	(*JoinEventResponse)(nil),            // 15: event.v1.JoinEventResponse
+	(*LeaveEventRequest)(nil),            // 16: event.v1.LeaveEventRequest
+	(*LeaveEventResponse)(nil),           // 17: event.v1.LeaveEventResponse
+	(*CheckEventMemberChatRequest)(nil),  // 18: event.v1.CheckEventMemberChatRequest
+	(*CheckEventMemberChatResponse)(nil), // 19: event.v1.CheckEventMemberChatResponse
+	(*EventMember)(nil),                  // 20: event.v1.EventMember
+	(*EventDetail)(nil),                  // 21: event.v1.EventDetail
+	(*EventCard)(nil),                    // 22: event.v1.EventCard
+	(*UserPreview)(nil),                  // 23: event.v1.UserPreview
+	(*EventTag)(nil),                     // 24: event.v1.EventTag
+	(*timestamppb.Timestamp)(nil),        // 25: google.protobuf.Timestamp
 }
 var file_event_v1_event_proto_depIdxs = []int32{
 	0,  // 0: event.v1.ListEventsRequest.relation:type_name -> event.v1.EventRelation
-	20, // 1: event.v1.ListEventsResponse.items:type_name -> event.v1.EventCard
-	19, // 2: event.v1.GetEventResponse.event:type_name -> event.v1.EventDetail
+	22, // 1: event.v1.ListEventsResponse.items:type_name -> event.v1.EventCard
+	21, // 2: event.v1.GetEventResponse.event:type_name -> event.v1.EventDetail
 	8,  // 3: event.v1.CreateEventRequest.tags:type_name -> event.v1.EventTagIDs
-	19, // 4: event.v1.CreateEventResponse.event:type_name -> event.v1.EventDetail
+	21, // 4: event.v1.CreateEventResponse.event:type_name -> event.v1.EventDetail
 	8,  // 5: event.v1.UpdateEventRequest.tags:type_name -> event.v1.EventTagIDs
-	19, // 6: event.v1.UpdateEventResponse.event:type_name -> event.v1.EventDetail
-	18, // 7: event.v1.ListEventMembersResponse.items:type_name -> event.v1.EventMember
-	21, // 8: event.v1.EventMember.user:type_name -> event.v1.UserPreview
-	23, // 9: event.v1.EventMember.joined_at:type_name -> google.protobuf.Timestamp
-	20, // 10: event.v1.EventDetail.card:type_name -> event.v1.EventCard
-	21, // 11: event.v1.EventCard.organizer:type_name -> event.v1.UserPreview
-	21, // 12: event.v1.EventCard.member_previews:type_name -> event.v1.UserPreview
-	22, // 13: event.v1.EventCard.tags:type_name -> event.v1.EventTag
+	21, // 6: event.v1.UpdateEventResponse.event:type_name -> event.v1.EventDetail
+	20, // 7: event.v1.ListEventMembersResponse.items:type_name -> event.v1.EventMember
+	23, // 8: event.v1.EventMember.user:type_name -> event.v1.UserPreview
+	25, // 9: event.v1.EventMember.joined_at:type_name -> google.protobuf.Timestamp
+	22, // 10: event.v1.EventDetail.card:type_name -> event.v1.EventCard
+	23, // 11: event.v1.EventCard.organizer:type_name -> event.v1.UserPreview
+	23, // 12: event.v1.EventCard.member_previews:type_name -> event.v1.UserPreview
+	24, // 13: event.v1.EventCard.tags:type_name -> event.v1.EventTag
 	1,  // 14: event.v1.EventService.ListEvents:input_type -> event.v1.ListEventsRequest
 	3,  // 15: event.v1.EventService.GetEvent:input_type -> event.v1.GetEventRequest
 	5,  // 16: event.v1.EventService.CreateEvent:input_type -> event.v1.CreateEventRequest
 	7,  // 17: event.v1.EventService.UpdateEvent:input_type -> event.v1.UpdateEventRequest
 	10, // 18: event.v1.EventService.ListEventMembers:input_type -> event.v1.ListEventMembersRequest
-	12, // 19: event.v1.EventService.JoinEvent:input_type -> event.v1.JoinEventRequest
-	14, // 20: event.v1.EventService.LeaveEvent:input_type -> event.v1.LeaveEventRequest
-	16, // 21: event.v1.EventService.CheckEventMemberChat:input_type -> event.v1.CheckEventMemberChatRequest
-	2,  // 22: event.v1.EventService.ListEvents:output_type -> event.v1.ListEventsResponse
-	4,  // 23: event.v1.EventService.GetEvent:output_type -> event.v1.GetEventResponse
-	6,  // 24: event.v1.EventService.CreateEvent:output_type -> event.v1.CreateEventResponse
-	9,  // 25: event.v1.EventService.UpdateEvent:output_type -> event.v1.UpdateEventResponse
-	11, // 26: event.v1.EventService.ListEventMembers:output_type -> event.v1.ListEventMembersResponse
-	13, // 27: event.v1.EventService.JoinEvent:output_type -> event.v1.JoinEventResponse
-	15, // 28: event.v1.EventService.LeaveEvent:output_type -> event.v1.LeaveEventResponse
-	17, // 29: event.v1.EventService.CheckEventMemberChat:output_type -> event.v1.CheckEventMemberChatResponse
-	22, // [22:30] is the sub-list for method output_type
-	14, // [14:22] is the sub-list for method input_type
+	12, // 19: event.v1.EventService.ListEventMemberIds:input_type -> event.v1.ListEventMemberIdsRequest
+	14, // 20: event.v1.EventService.JoinEvent:input_type -> event.v1.JoinEventRequest
+	16, // 21: event.v1.EventService.LeaveEvent:input_type -> event.v1.LeaveEventRequest
+	18, // 22: event.v1.EventService.CheckEventMemberChat:input_type -> event.v1.CheckEventMemberChatRequest
+	2,  // 23: event.v1.EventService.ListEvents:output_type -> event.v1.ListEventsResponse
+	4,  // 24: event.v1.EventService.GetEvent:output_type -> event.v1.GetEventResponse
+	6,  // 25: event.v1.EventService.CreateEvent:output_type -> event.v1.CreateEventResponse
+	9,  // 26: event.v1.EventService.UpdateEvent:output_type -> event.v1.UpdateEventResponse
+	11, // 27: event.v1.EventService.ListEventMembers:output_type -> event.v1.ListEventMembersResponse
+	13, // 28: event.v1.EventService.ListEventMemberIds:output_type -> event.v1.ListEventMemberIdsResponse
+	15, // 29: event.v1.EventService.JoinEvent:output_type -> event.v1.JoinEventResponse
+	17, // 30: event.v1.EventService.LeaveEvent:output_type -> event.v1.LeaveEventResponse
+	19, // 31: event.v1.EventService.CheckEventMemberChat:output_type -> event.v1.CheckEventMemberChatResponse
+	23, // [23:32] is the sub-list for method output_type
+	14, // [14:23] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -1612,15 +1747,16 @@ func file_event_v1_event_proto_init() {
 	file_event_v1_event_proto_msgTypes[4].OneofWrappers = []any{}
 	file_event_v1_event_proto_msgTypes[6].OneofWrappers = []any{}
 	file_event_v1_event_proto_msgTypes[10].OneofWrappers = []any{}
-	file_event_v1_event_proto_msgTypes[20].OneofWrappers = []any{}
-	file_event_v1_event_proto_msgTypes[21].OneofWrappers = []any{}
+	file_event_v1_event_proto_msgTypes[12].OneofWrappers = []any{}
+	file_event_v1_event_proto_msgTypes[22].OneofWrappers = []any{}
+	file_event_v1_event_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_event_v1_event_proto_rawDesc), len(file_event_v1_event_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -36,7 +36,7 @@ func (s *Match) ApplySwipe(ctx context.Context, viewerID, targetID, decision str
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if err := s.requireCompleteProfile(ctx, viewerID); err != nil {
+	if _, err := s.completeProfile(ctx, viewerID); err != nil {
 		return nil, err
 	}
 	students, err := s.students.ListStudentIds(ctx, &authv1.ListStudentIdsRequest{

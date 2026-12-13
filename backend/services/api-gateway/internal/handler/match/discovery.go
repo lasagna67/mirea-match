@@ -34,7 +34,7 @@ func (h Handler) listDiscovery(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := backend.ListDiscovery(r.Context(), middleware.UserID(r.Context()), query)
 	if err != nil {
-		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity)
+		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity)
 		return
 	}
 	items := make([]ProfileCard, 0, len(page.Items))

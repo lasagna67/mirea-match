@@ -13,7 +13,7 @@ it.each([
   ],
   ['mode=FRIENDS&gender=FEMALE&eventId=1', 'mode=FRIENDS&gender=FEMALE', 1],
   [`mode=TEAM&tagId=${a}&tagId=${a}&tagId=${b}`, `mode=TEAM&tagId=${a}&tagId=${b}`, 2],
-  [`mode=EVENTS&eventId=${a}&tagId=${b}`, `mode=EVENTS&eventId=${a}`, 1],
+  [`mode=EVENTS&eventId=${a}&tagId=${b}`, `mode=EVENTS&tagId=${b}&eventId=${a}`, 2],
   [
     `mode=TEAM&goalId=${a}&course=2&course=7&institute=IIT`,
     `mode=TEAM&goalId=${a}&institute=IIT&course=2`,

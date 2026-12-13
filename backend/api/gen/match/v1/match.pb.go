@@ -30,6 +30,10 @@ type ListDiscoveryCandidatesRequest struct {
 	EventId       string                 `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	Cursor        string                 `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	Limit         int32                  `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	Institutes    []string               `protobuf:"bytes,6,rep,name=institutes,proto3" json:"institutes,omitempty"`
+	Courses       []int32                `protobuf:"varint,7,rep,packed,name=courses,proto3" json:"courses,omitempty"`
+	TagIds        []string               `protobuf:"bytes,8,rep,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	GoalIds       []string               `protobuf:"bytes,9,rep,name=goal_ids,json=goalIds,proto3" json:"goal_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -97,6 +101,34 @@ func (x *ListDiscoveryCandidatesRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetInstitutes() []string {
+	if x != nil {
+		return x.Institutes
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetCourses() []int32 {
+	if x != nil {
+		return x.Courses
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetTagIds() []string {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+func (x *ListDiscoveryCandidatesRequest) GetGoalIds() []string {
+	if x != nil {
+		return x.GoalIds
+	}
+	return nil
 }
 
 type ListDiscoveryCandidatesResponse struct {
@@ -715,13 +747,19 @@ var File_match_v1_match_proto protoreflect.FileDescriptor
 
 const file_match_v1_match_proto_rawDesc = "" +
 	"\n" +
-	"\x14match/v1/match.proto\x12\bmatch.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18profile/v1/profile.proto\"\x9a\x01\n" +
+	"\x14match/v1/match.proto\x12\bmatch.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18profile/v1/profile.proto\"\x88\x02\n" +
 	"\x1eListDiscoveryCandidatesRequest\x12\x1b\n" +
 	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\tR\x04mode\x12\x19\n" +
 	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x16\n" +
 	"\x06cursor\x18\x04 \x01(\tR\x06cursor\x12\x14\n" +
-	"\x05limit\x18\x05 \x01(\x05R\x05limit\"\x88\x01\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limit\x12\x1e\n" +
+	"\n" +
+	"institutes\x18\x06 \x03(\tR\n" +
+	"institutes\x12\x18\n" +
+	"\acourses\x18\a \x03(\x05R\acourses\x12\x17\n" +
+	"\atag_ids\x18\b \x03(\tR\x06tagIds\x12\x19\n" +
+	"\bgoal_ids\x18\t \x03(\tR\agoalIds\"\x88\x01\n" +
 	"\x1fListDiscoveryCandidatesResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.profile.v1.PublicProfileR\x05items\x12$\n" +
 	"\vnext_cursor\x18\x02 \x01(\tH\x00R\n" +

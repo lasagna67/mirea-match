@@ -29,6 +29,14 @@ func (s *Handler) ListEventMembers(ctx context.Context, req *eventv1.ListEventMe
 	return toMemberList(page), nil
 }
 
+func (s *Handler) ListEventMemberIds(ctx context.Context, req *eventv1.ListEventMemberIdsRequest) (*eventv1.ListEventMemberIdsResponse, error) {
+	ids, next, err := s.events.ListEventMemberIDs(ctx, req.GetUserId(), req.GetEventId(), req.GetCursor(), int(req.GetLimit()))
+	if err != nil {
+		return nil, s.eventError(ctx, "list event member IDs", err)
+	}
+	return &eventv1.ListEventMemberIdsResponse{UserIds: ids, NextCursor: next}, nil
+}
+
 func (s *Handler) CheckEventMemberChat(ctx context.Context, req *eventv1.CheckEventMemberChatRequest) (*eventv1.CheckEventMemberChatResponse, error) {
 	actor := domain.Actor{ID: req.GetAuthorId(), Roles: req.GetAuthorRoles()}
 	if err := s.events.CheckMemberChat(ctx, actor, req.GetEventId(), req.GetStudentId()); err != nil {

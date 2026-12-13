@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +22,13 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+const discoveryTagID = "48ff6fa4-c627-47d0-81d9-2cf53fa88117"
+const discoveryGoalID = "86ad31a5-21a4-4f2e-90b6-9dd5016d15b3"
+
 func TestDiscoveryOverGRPC(t *testing.T) {
 	routes := matchGRPCRoutes(t)
-	const path = "/api/v1/discovery?mode=TEAM&limit=1&cursor=first"
+	const path = "/api/v1/discovery?mode=TEAM&limit=1&cursor=first&institute=IIT&course=2&course=3" +
+		"&tagId=" + discoveryTagID + "&goalId=" + discoveryGoalID
 	for _, tt := range []struct {
 		role string
 		code int
@@ -52,7 +57,8 @@ func TestDiscoveryOverGRPC(t *testing.T) {
 			t.Fatalf("unexpected page: %s", res.Body)
 		}
 		card := page.Items[0]
-		if card.DisplayName != "Анна Петрова" || card.Tags == nil || card.Goals == nil || strings.Contains(res.Body.String(), `"gender"`) {
+		if card.DisplayName != "Анна Петрова" || len(card.Tags) != 1 || card.Tags[0].ID != discoveryTagID ||
+			len(card.Goals) != 1 || card.Goals[0].ID != discoveryGoalID || strings.Contains(res.Body.String(), `"gender"`) {
 			t.Fatalf("unexpected card: %s", res.Body)
 		}
 	}
@@ -145,13 +151,17 @@ type discoveryGRPCServer struct {
 }
 
 func (discoveryGRPCServer) ListDiscoveryCandidates(_ context.Context, req *matchv1.ListDiscoveryCandidatesRequest) (*matchv1.ListDiscoveryCandidatesResponse, error) {
-	if req.GetViewerId() != eventActorID || req.GetMode() != "TEAM" || req.GetCursor() != "first" || req.GetLimit() != 1 {
+	if req.GetViewerId() != eventActorID || req.GetMode() != "TEAM" || req.GetCursor() != "first" || req.GetLimit() != 1 ||
+		!slices.Equal(req.GetInstitutes(), []string{"IIT"}) || !slices.Equal(req.GetCourses(), []int32{2, 3}) ||
+		!slices.Equal(req.GetTagIds(), []string{discoveryTagID}) || !slices.Equal(req.GetGoalIds(), []string{discoveryGoalID}) {
 		return nil, status.Error(codes.Internal, "unexpected discovery request")
 	}
 	next := "next"
 	return &matchv1.ListDiscoveryCandidatesResponse{
 		Items: []*profilev1.PublicProfile{{
 			UserId: "f48b72dd-f191-4d2a-abb8-13213955e997", DisplayName: "Анна Петрова",
+			Tags:  []*profilev1.CatalogTerm{{Id: discoveryTagID, Title: "Go", Scope: "GLOBAL"}},
+			Goals: []*profilev1.CatalogTerm{{Id: discoveryGoalID, Title: "Команда", Scope: "GLOBAL"}},
 		}},
 		NextCursor: &next,
 	}, nil

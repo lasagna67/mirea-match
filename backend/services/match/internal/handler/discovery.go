@@ -25,7 +25,7 @@ func (h *Handler) ListDiscoveryCandidates(ctx context.Context, req *matchv1.List
 	if req.GetViewerId() == "" {
 		return nil, status.Error(codes.Unauthenticated, "viewer ID is required")
 	}
-	items, next, err := h.service.ListDiscovery(ctx, req.GetViewerId(), req.GetMode(), req.GetEventId(), req.GetCursor(), req.GetLimit())
+	items, next, err := h.service.ListDiscovery(ctx, req)
 	if err != nil {
 		return nil, rpcError(err)
 	}
@@ -34,12 +34,12 @@ func (h *Handler) ListDiscoveryCandidates(ctx context.Context, req *matchv1.List
 
 func rpcError(err error) error {
 	switch {
-	case errors.Is(err, service.ErrInvalidDiscoveryMode), errors.Is(err, service.ErrInvalidPage), errors.Is(err, service.ErrInvalidUserID):
+	case errors.Is(err, service.ErrInvalidDiscoveryMode), errors.Is(err, service.ErrInvalidDiscoveryFilters), errors.Is(err, service.ErrInvalidPage), errors.Is(err, service.ErrInvalidUserID):
 		return status.Error(codes.InvalidArgument, err.Error())
-	case errors.Is(err, service.ErrCompleteProfileRequired):
+	case errors.Is(err, service.ErrCompleteProfileRequired), errors.Is(err, service.ErrDiscoveryDisabled):
 		return status.Error(codes.PermissionDenied, err.Error())
-	case errors.Is(err, service.ErrEventDiscoveryUnavailable):
-		return status.Error(codes.Unavailable, err.Error())
+	case errors.Is(err, service.ErrDiscoveryEventRequired):
+		return invalidField("eventId", err)
 	case errors.Is(err, service.ErrCandidateNotFound), errors.Is(err, repo.ErrMatchNotFound):
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, service.ErrSwipeConflict):

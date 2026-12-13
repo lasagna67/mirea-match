@@ -54,7 +54,7 @@ func TestApplySwipe(t *testing.T) {
 				}
 				return tt.saved, nil
 			}}
-			h := New(service.New(students, profiles, store, nil))
+			h := New(service.New(students, profiles, store, nil, nil))
 			_, err := h.ApplySwipe(t.Context(), &matchv1.ApplySwipeRequest{ViewerId: discoveryViewer, TargetUserId: tt.target, Decision: tt.decision})
 			if status.Code(err) != tt.want || called != tt.wantCall {
 				t.Fatalf("ApplySwipe error = %v, wrote = %v", err, called)
@@ -85,7 +85,7 @@ func TestIncomingCursorAdvancesPastHiddenProfile(t *testing.T) {
 		}
 		return []repo.IncomingLike{{SenderID: swipeTarget, CreatedAt: created}}, nil
 	}}
-	h := New(service.New(nil, profiles, store, nil))
+	h := New(service.New(nil, profiles, store, nil, nil))
 	page, err := h.ListIncomingLikes(t.Context(), &matchv1.ListIncomingLikesRequest{ViewerId: discoveryViewer, Limit: 1})
 	if err != nil || len(page.GetItems()) != 0 || page.GetNextCursor() == "" {
 		t.Fatalf("unexpected first page: %v, %v", page, err)
