@@ -14,6 +14,30 @@ type mediaStorageStub struct {
 	minio.Storage
 	exists   bool
 	download func(string) (string, error)
+	upload   func(string, int64, int64) (string, error)
+	prefix   func(string, int64) (minio.ObjectPrefix, error)
+	copy     func(string, string, string, string) error
+}
+
+func (s mediaStorageStub) GenerateUploadURL(_ context.Context, key string, size, maximum int64) (string, error) {
+	return s.upload(key, size, maximum)
+}
+
+func (s mediaStorageStub) ReadObjectPrefix(_ context.Context, key string, length int64) (minio.ObjectPrefix, error) {
+	if s.prefix != nil {
+		return s.prefix(key, length)
+	}
+	if !s.exists {
+		return minio.ObjectPrefix{}, minio.ErrObjectNotFound
+	}
+	return minio.ObjectPrefix{Data: []byte("\xff\xd8\xff"), Size: 42, ETag: "revision"}, nil
+}
+
+func (s mediaStorageStub) CopyObjectVersion(_ context.Context, source, destination, etag, contentType string) error {
+	if s.copy != nil {
+		return s.copy(source, destination, etag, contentType)
+	}
+	return nil
 }
 
 func (s mediaStorageStub) Exists(context.Context, string) (bool, error) {
@@ -48,29 +72,41 @@ func TestGetOwnProfileResumeURL(t *testing.T) {
 }
 
 func TestGetPublicProfileResumeURL(t *testing.T) {
-	const userID = "alice"
-	key := "resumes/user-alice/file"
+	const userID = "owner"
+	key := "resumes/user-owner/file"
 	const signedURL = "https://minio.example/resume?signature=test"
-	profile := dto.Profile{
-		UserID: userID, FirstName: "Alice", ResumeLink: &key,
-		Privacy: dto.Privacy{ProfileAccess: "LINKS"},
-	}
-	storage := mediaStorageStub{download: func(got string) (string, error) {
-		if got != key {
-			t.Fatalf("signed key = %q, want %q", got, key)
-		}
-		return signedURL, nil
-	}}
-	svc := NewServiceWithStorage(profileReaderStub{profile: profile}, storage)
-	result, err := svc.GetPublicProfile(t.Context(), "bob", userID)
-	if err != nil || result.ResumeURL == nil || *result.ResumeURL != signedURL {
-		t.Fatalf("expected signed resume URL, got %v, %v", result.ResumeURL, err)
-	}
-
-	profile.Privacy.ProfileAccess = "MATCHES_ONLY"
-	svc = NewServiceWithStorage(profileReaderStub{profile: profile}, mediaStorageStub{})
-	if _, err := svc.GetPublicProfile(t.Context(), "bob", userID); !errors.Is(err, profileerrors.ErrMatchCheckUnavailable) {
-		t.Fatalf("expected access check before signing, got %v", err)
+	for _, tt := range []struct {
+		name, viewer, access string
+		match                MatchCheck
+		wantURL              bool
+		wantErr              error
+	}{
+		{name: "owner", viewer: userID, access: "LINKS", wantURL: true},
+		{name: "active match without contact fields", viewer: "viewer", access: "LINKS", match: matchCheckerStub(true), wantURL: true},
+		{name: "active match on restricted profile", viewer: "viewer", access: "MATCHES_ONLY", match: matchCheckerStub(true), wantURL: true},
+		{name: "unmatched", viewer: "viewer", access: "LINKS", match: matchCheckerStub(false)},
+		{name: "checker missing", viewer: "viewer", access: "LINKS"},
+		{name: "checker missing on restricted profile", viewer: "viewer", access: "MATCHES_ONLY", wantErr: profileerrors.ErrMatchCheckUnavailable},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			profile := dto.Profile{
+				UserID: userID, FirstName: "Alice", ResumeLink: &key,
+				Privacy: dto.Privacy{ProfileAccess: tt.access},
+			}
+			storage := mediaStorageStub{download: func(got string) (string, error) {
+				if got != key || !tt.wantURL {
+					t.Fatalf("unexpected key signing: %q", got)
+				}
+				return signedURL, nil
+			}}
+			svc := NewServiceWithStorage(profileReaderStub{profile: profile}, storage)
+			svc.hasActiveMatch = tt.match
+			result, err := svc.GetPublicProfile(t.Context(), tt.viewer, userID)
+			if !errors.Is(err, tt.wantErr) || (result.ResumeURL != nil) != tt.wantURL ||
+				result.ResumeURL != nil && *result.ResumeURL != signedURL {
+				t.Fatalf("resume URL = %v, error = %v", result.ResumeURL, err)
+			}
+		})
 	}
 }
 

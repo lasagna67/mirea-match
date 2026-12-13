@@ -12,7 +12,15 @@ func (s *Service) ListEventMembers(ctx context.Context, viewerID, eventID, curso
 	if err := validateEventIDs(viewerID, eventID); err != nil {
 		return MemberPage{}, err
 	}
-	memberships, next, err := s.eventMembershipPage(ctx, eventID, cursor, limit)
+	limit, err := pageSize(limit)
+	if err != nil {
+		return MemberPage{}, err
+	}
+	after, err := decodeMemberCursor(cursor)
+	if err != nil {
+		return MemberPage{}, err
+	}
+	memberships, err := s.events.ListMemberships(ctx, eventID, MemberQuery{After: after, Limit: limit + 1})
 	if err != nil {
 		return MemberPage{}, err
 	}
@@ -22,8 +30,13 @@ func (s *Service) ListEventMembers(ctx context.Context, viewerID, eventID, curso
 	if s.profiles == nil {
 		return MemberPage{}, ErrProfilesUnavailable
 	}
-	// Advance past hidden members even if the entire page is private.
-	page := MemberPage{NextCursor: next}
+	page := MemberPage{}
+	if len(memberships) > limit {
+		memberships = memberships[:limit]
+		// Advance past hidden members even if the entire page is private.
+		next := encodeMemberCursor(memberships[limit-1])
+		page.NextCursor = &next
+	}
 	ids := make([]string, len(memberships))
 	for i, membership := range memberships {
 		ids[i] = membership.UserID
@@ -45,45 +58,6 @@ func (s *Service) ListEventMembers(ctx context.Context, viewerID, eventID, curso
 	return page, nil
 }
 
-func (s *Service) ListEventMemberIDs(ctx context.Context, viewerID, eventID, cursor string, limit int) ([]string, *string, error) {
-	event, err := s.GetEvent(ctx, viewerID, eventID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !event.Joined {
-		return nil, nil, domain.ErrForbidden
-	}
-	members, next, err := s.eventMembershipPage(ctx, eventID, cursor, limit)
-	if err != nil {
-		return nil, nil, err
-	}
-	ids := make([]string, len(members))
-	for i, member := range members {
-		ids[i] = member.UserID
-	}
-	return ids, next, nil
-}
-
-func (s *Service) eventMembershipPage(ctx context.Context, eventID, cursor string, limit int) ([]domain.Membership, *string, error) {
-	limit, err := pageSize(limit)
-	if err != nil {
-		return nil, nil, err
-	}
-	position, err := decodeMemberCursor(cursor)
-	if err != nil {
-		return nil, nil, err
-	}
-	members, err := s.events.ListMemberships(ctx, eventID, MemberQuery{After: position, Limit: limit + 1})
-	if err != nil {
-		return nil, nil, err
-	}
-	if len(members) > limit {
-		next := encodeMemberCursor(members[limit-1])
-		return members[:limit], &next, nil
-	}
-	return members, nil, nil
-}
-
 func (s *Service) CheckMemberChat(ctx context.Context, actor domain.Actor, eventID, studentID string) error {
 	if err := actor.RequireOrganizer(); err != nil {
 		return err
@@ -102,4 +76,45 @@ func (s *Service) CheckMemberChat(ctx context.Context, actor domain.Actor, event
 		return domain.ErrEventNotFound
 	}
 	return nil
+}
+
+func (s *Service) CheckMembership(ctx context.Context, userID, eventID string) (bool, error) {
+	if err := validateEventIDs(userID, eventID); err != nil {
+		return false, err
+	}
+	state, err := s.events.GetMemberChatState(ctx, eventID, userID)
+	return state.Joined, err
+}
+
+func (s *Service) ListCandidates(ctx context.Context, userID, eventID, cursor string, limit int) ([]string, *string, error) {
+	joined, err := s.CheckMembership(ctx, userID, eventID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !joined {
+		return nil, nil, domain.ErrForbidden
+	}
+	limit, err = pageSize(limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	after, err := decodeMemberCursor(cursor)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := s.events.ListMemberships(ctx, eventID, MemberQuery{After: after, Limit: limit + 1, ExcludeUserID: userID})
+	if err != nil {
+		return nil, nil, err
+	}
+	var next *string
+	if len(rows) > limit {
+		rows = rows[:limit]
+		c := encodeMemberCursor(rows[limit-1])
+		next = &c
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.UserID)
+	}
+	return ids, next, nil
 }

@@ -4,9 +4,10 @@ import { apiClient } from '@/shared/api'
 
 import type { components, operations } from '@/shared/api'
 
-export type OwnProfile = components['schemas']['OwnProfile']
-export type ProfileReplace = components['schemas']['ProfileReplace']
-export type ProfilePatch = components['schemas']['ProfilePatch']
+export type DemoGender = 'MALE' | 'FEMALE'
+export type OwnProfile = components['schemas']['OwnProfile'] & { gender?: DemoGender | null }
+export type ProfileReplace = components['schemas']['ProfileReplace'] & { gender?: DemoGender }
+export type ProfilePatch = components['schemas']['ProfilePatch'] & { gender?: DemoGender }
 export type ProfilePrivacy = components['schemas']['ProfilePrivacy']
 export type ProfilePrivacyPatch = components['schemas']['ProfilePrivacyPatch']
 
@@ -24,7 +25,15 @@ export const ownProfileApi = {
     return (
       await apiClient.put<OwnProfile>(
         '/me/profile',
-        { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl },
+        {
+          bio,
+          tagIds,
+          goalIds,
+          interestedEventIds,
+          gender: demoRole ? gender : undefined,
+          telegram,
+          portfolioUrl,
+        },
         profileRequest(signal, demoRole),
       )
     ).data
@@ -34,7 +43,15 @@ export const ownProfileApi = {
     return (
       await apiClient.patch<OwnProfile>(
         '/me/profile',
-        { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl },
+        {
+          bio,
+          tagIds,
+          goalIds,
+          interestedEventIds,
+          gender: demoRole ? gender : undefined,
+          telegram,
+          portfolioUrl,
+        },
         profileRequest(signal, demoRole),
       )
     ).data

@@ -65,19 +65,16 @@ func TestListEventMembersRejectsInvalidProfileWithoutPartialPage(t *testing.T) {
 	}
 }
 
-func TestListEventMemberIDsRequiresMembershipAndPaginates(t *testing.T) {
-	first := domain.Membership{ID: firstEvent, UserID: viewerID, JoinedAt: time.Unix(100, 0).UTC()}
+func TestListCandidatesRequiresMembershipAndPaginates(t *testing.T) {
+	first := domain.Membership{ID: firstEvent, UserID: firstEvent, JoinedAt: time.Unix(100, 0).UTC()}
 	second := domain.Membership{ID: secondEvent, UserID: "f48b72dd-f191-4d2a-abb8-13213955e996", JoinedAt: first.JoinedAt}
-	joined := false
+	if _, _, err := New(memberStore{}, nil).ListCandidates(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("non-member got %v, want forbidden", err)
+	}
 	store := memberStore{
-		getEvent: func(_ context.Context, userID, eventID string) (domain.EventDetail, error) {
-			if userID != viewerID || eventID != firstEvent {
-				t.Fatalf("unexpected event lookup: %q %q", userID, eventID)
-			}
-			return domain.EventDetail{EventCard: domain.EventCard{Joined: joined}}, nil
-		},
+		chatState: MemberChatState{Joined: true},
 		list: func(_ context.Context, eventID string, query MemberQuery) ([]domain.Membership, error) {
-			if !joined || eventID != firstEvent || query.Limit != 2 {
+			if eventID != firstEvent || query.Limit != 2 || query.ExcludeUserID != viewerID {
 				t.Fatalf("unexpected member query: %q %+v", eventID, query)
 			}
 			if query.After == (MemberPosition{}) {
@@ -90,15 +87,11 @@ func TestListEventMemberIDsRequiresMembershipAndPaginates(t *testing.T) {
 		},
 	}
 	events := New(store, nil)
-	if _, _, err := events.ListEventMemberIDs(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("non-member got %v, want forbidden", err)
-	}
-	joined = true
-	ids, next, err := events.ListEventMemberIDs(t.Context(), viewerID, firstEvent, "", 1)
+	ids, next, err := events.ListCandidates(t.Context(), viewerID, firstEvent, "", 1)
 	if err != nil || !slices.Equal(ids, []string{first.UserID}) || next == nil {
 		t.Fatalf("first page: %v %v %v", ids, next, err)
 	}
-	ids, next, err = events.ListEventMemberIDs(t.Context(), viewerID, firstEvent, *next, 1)
+	ids, next, err = events.ListCandidates(t.Context(), viewerID, firstEvent, *next, 1)
 	if err != nil || !slices.Equal(ids, []string{second.UserID}) || next != nil {
 		t.Fatalf("second page: %v %v %v", ids, next, err)
 	}
@@ -115,14 +108,9 @@ type memberStoreFunc func(context.Context, string, MemberQuery) ([]domain.Member
 
 type memberStore struct {
 	Repository
-	getEvent  func(context.Context, string, string) (domain.EventDetail, error)
 	list      memberStoreFunc
 	chatState MemberChatState
 	chatError error
-}
-
-func (s memberStore) GetEvent(ctx context.Context, userID, eventID string) (domain.EventDetail, error) {
-	return s.getEvent(ctx, userID, eventID)
 }
 
 func (s memberStore) ListMemberships(ctx context.Context, eventID string, query MemberQuery) ([]domain.Membership, error) {

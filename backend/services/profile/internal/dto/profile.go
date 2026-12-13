@@ -11,9 +11,13 @@ type Profile struct {
 	Course             *int
 	Institute          *string
 	Description        *string
+	Telegram           *string
+	PortfolioURL       *string
 	AvatarLink         *string
+	Photos             []ProfilePhoto
 	ResumeLink         *string
 	TagIDs             []string
+	GlobalTagTypes     []TagType
 	GoalIDs            []string
 	InterestedEventIDs []string
 	Privacy            Privacy
@@ -29,14 +33,29 @@ type OwnProfile struct {
 	Course                  int
 	AcademicGroup           string
 	Bio                     *string
+	Telegram                *string
+	PortfolioURL            *string
 	TagIDs                  []string
 	GoalIDs                 []string
 	InterestedEventIDs      []string
 	AvatarURL               *string
+	Photos                  []PhotoView
 	ResumeURL               *string
 	State                   string
 	Privacy                 Privacy
 	UniversityManagedFields []string
+}
+
+type ProfilePhoto struct {
+	ID        string
+	Position  int
+	ImageLink string
+}
+
+type PhotoView struct {
+	ID       string
+	Position int
+	URL      string
 }
 
 type Privacy struct {
@@ -49,20 +68,31 @@ type PublicProfile struct {
 	UserID             string
 	DisplayName        string
 	AvatarURL          *string
+	Photos             []PhotoView
 	ResumeURL          *string
 	UniversityVerified *bool
 	Institute          string
 	Course             int
 	AcademicGroup      string
 	Bio                *string
+	Telegram           *string
+	PortfolioURL       *string
 	Tags               []CatalogTerm
 	Goals              []CatalogTerm
+	InterestedEventIDs []string
+}
+
+type PublicProfilePreview struct {
+	UserID      string
+	DisplayName string
+	AvatarURL   *string
 }
 
 // CatalogTerm represents an entry in the tag or goal catalog.
 type CatalogTerm struct {
-	ID    string
-	Title string
+	ID      string
+	Title   string
+	TagType TagType
 
 	// Scope is GLOBAL when EventID is empty and EVENT otherwise.
 	Scope string
@@ -83,6 +113,13 @@ type Changes struct {
 	TagIDs             *[]string
 	GoalIDs            *[]string
 	InterestedEventIDs *[]string
+	Telegram           *ContactChange
+	PortfolioURL       *ContactChange
+}
+
+// ContactChange with a nil value clears the contact.
+type ContactChange struct {
+	Value *string
 }
 
 type PrivacyChanges struct {
@@ -98,11 +135,19 @@ const (
 	CatalogGoals CatalogKind = "goals"
 )
 
+type TagType string
+
+const (
+	TagInterest TagType = "INTEREST"
+	TagSkill    TagType = "SKILL"
+)
+
 type CatalogQuery struct {
 	Query   string
 	EventID string
 	Cursor  string
 	Limit   int
+	TagType TagType
 }
 
 type CatalogPage struct {
@@ -114,4 +159,5 @@ type CatalogTermInput struct {
 	Title   string
 	Scope   string
 	EventID *string
+	TagType TagType
 }

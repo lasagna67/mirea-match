@@ -64,7 +64,7 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	if _, err := client.CreateEvent(ctx, request); err != nil {
 		t.Fatalf("teacher creating an event: %v", err)
 	}
-	request.Tags = &eventv1.EventTagIDs{Ids: []string{eventID}}
+	request.Tags = &eventv1.EventTagIDs{Ids: []string{"invalid"}}
 	if _, err := client.CreateEvent(ctx, request); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("unsupported create tags: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	if _, err := client.UpdateEvent(ctx, patch); err != nil {
 		t.Fatalf("explicit empty tags: %v", err)
 	}
-	patch.Tags.Ids = []string{eventID}
+	patch.Tags.Ids = []string{"invalid"}
 	if _, err := client.UpdateEvent(ctx, patch); status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("unsupported update tags: %v", err)
 	}

@@ -9,7 +9,7 @@ import (
 func (b grpcProfile) CreateAvatarUploadURL(ctx context.Context, userID string, sizeBytes int64) (AvatarUploadURL, error) {
 	ctx, cancel := context.WithTimeout(ctx, profileRPCTimeout)
 	defer cancel()
-	response, err := b.client.GenerateAvatarUploadURL(ctx, &profilev1.GenerateAvatarUploadURLRequest{
+	response, err := b.client.GeneratePhotoUploadURL(ctx, &profilev1.GeneratePhotoUploadURLRequest{
 		UserId: userID, FileSize: sizeBytes, MaxSize: maxAvatarSize,
 	})
 	if err != nil {

@@ -47,7 +47,7 @@ type ChatClient interface {
 }
 
 type EventMembers interface {
-	ListEventMemberIds(context.Context, *eventv1.ListEventMemberIdsRequest, ...grpc.CallOption) (*eventv1.ListEventMemberIdsResponse, error)
+	ListEventCandidates(context.Context, *eventv1.ListEventCandidatesRequest, ...grpc.CallOption) (*eventv1.ListEventCandidatesResponse, error)
 }
 
 type Match struct {

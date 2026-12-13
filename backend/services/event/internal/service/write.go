@@ -29,6 +29,14 @@ func (s *Service) CreateEvent(ctx context.Context, actor domain.Actor, input Cre
 		params.PayloadHash = hash
 	}
 
+	if len(input.TagIDs) > 0 {
+		if s.profiles == nil {
+			return domain.EventDetail{}, ErrProfilesUnavailable
+		}
+		if err := s.profiles.ValidateTags(ctx, actor.ID, "", input.TagIDs); err != nil {
+			return domain.EventDetail{}, err
+		}
+	}
 	name, err := s.resolveOrganizerName(ctx, actor.ID)
 	if err != nil {
 		return domain.EventDetail{}, err
@@ -47,5 +55,23 @@ func (s *Service) UpdateEvent(ctx context.Context, actor domain.Actor, eventID s
 	if err := changes.Validate(); err != nil {
 		return domain.EventDetail{}, err
 	}
+	if len(changes.TagIDs) > 0 {
+		if s.profiles == nil {
+			return domain.EventDetail{}, ErrProfilesUnavailable
+		}
+		if err := s.profiles.ValidateTags(ctx, actor.ID, eventID, changes.TagIDs); err != nil {
+			return domain.EventDetail{}, err
+		}
+	}
 	return s.events.UpdateEvent(ctx, actor.ID, eventID, changes)
+}
+
+func (s *Service) DeleteEvent(ctx context.Context, actor domain.Actor, eventID string) error {
+	if err := actor.RequireOrganizer(); err != nil {
+		return err
+	}
+	if !domain.ValidID(eventID) {
+		return domain.ErrEventNotFound
+	}
+	return s.events.DeleteEvent(ctx, actor.ID, eventID)
 }

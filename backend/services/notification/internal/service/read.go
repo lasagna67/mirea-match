@@ -19,3 +19,13 @@ func (s *Service) MarkNotificationRead(ctx context.Context, userID, notification
 	}
 	return nil
 }
+
+func (s *Service) MarkAllNotificationsRead(ctx context.Context, userID string) error {
+	if !domain.ValidID(userID) {
+		return domain.ValidationError{Field: "userId"}
+	}
+	if err := s.repo.MarkAllNotificationsRead(ctx, userID); err != nil {
+		return fmt.Errorf("mark all notifications read: %w", err)
+	}
+	return nil
+}

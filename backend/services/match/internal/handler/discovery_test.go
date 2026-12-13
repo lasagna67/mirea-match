@@ -80,7 +80,7 @@ func TestListDiscoveryErrors(t *testing.T) {
 		students := discoveryStudentsStub(func(*authv1.ListStudentIdsRequest) *authv1.ListStudentIdsResponse {
 			return &authv1.ListStudentIdsResponse{UserIds: []string{"f48b72dd-f191-4d2a-abb8-13213955e997"}}
 		})
-		events := discoveryEventStub(func(*eventv1.ListEventMemberIdsRequest) (*eventv1.ListEventMemberIdsResponse, error) {
+		events := discoveryEventStub(func(*eventv1.ListEventCandidatesRequest) (*eventv1.ListEventCandidatesResponse, error) {
 			return nil, status.Error(codes.NotFound, "event not found")
 		})
 		h := New(service.New(students, profiles, swipeStoreStub{}, nil, events))
@@ -152,17 +152,17 @@ func TestEventDiscoveryUsesMembersAndRanksSharedGoals(t *testing.T) {
 		}
 		return profile, nil
 	}}
-	events := discoveryEventStub(func(req *eventv1.ListEventMemberIdsRequest) (*eventv1.ListEventMemberIdsResponse, error) {
+	events := discoveryEventStub(func(req *eventv1.ListEventCandidatesRequest) (*eventv1.ListEventCandidatesResponse, error) {
 		if req.GetUserId() != discoveryViewer || req.GetEventId() != event {
 			t.Fatalf("unexpected Event request: %v", req)
 		}
 		if req.GetCursor() == "" {
-			return &eventv1.ListEventMemberIdsResponse{UserIds: []string{discoveryViewer, first}, NextCursor: new("members")}, nil
+			return &eventv1.ListEventCandidatesResponse{UserIds: []string{first}, NextCursor: new("members")}, nil
 		}
 		if req.GetCursor() != "members" {
 			t.Fatalf("unexpected Event cursor: %s", req.GetCursor())
 		}
-		return &eventv1.ListEventMemberIdsResponse{UserIds: []string{shared}}, nil
+		return &eventv1.ListEventCandidatesResponse{UserIds: []string{shared}}, nil
 	})
 	h := New(service.New(nil, profiles, swipeStoreStub{}, nil, events))
 	page, err := h.ListDiscoveryCandidates(t.Context(), &matchv1.ListDiscoveryCandidatesRequest{ViewerId: discoveryViewer, Mode: "EVENTS", EventId: event})
@@ -231,8 +231,8 @@ func (s discoveryStudentsStub) ListStudentIds(_ context.Context, req *authv1.Lis
 	return s(req), nil
 }
 
-type discoveryEventStub func(*eventv1.ListEventMemberIdsRequest) (*eventv1.ListEventMemberIdsResponse, error)
+type discoveryEventStub func(*eventv1.ListEventCandidatesRequest) (*eventv1.ListEventCandidatesResponse, error)
 
-func (s discoveryEventStub) ListEventMemberIds(_ context.Context, req *eventv1.ListEventMemberIdsRequest, _ ...grpc.CallOption) (*eventv1.ListEventMemberIdsResponse, error) {
+func (s discoveryEventStub) ListEventCandidates(_ context.Context, req *eventv1.ListEventCandidatesRequest, _ ...grpc.CallOption) (*eventv1.ListEventCandidatesResponse, error) {
 	return s(req)
 }

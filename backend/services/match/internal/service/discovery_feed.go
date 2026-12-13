@@ -125,7 +125,7 @@ func (s *Match) ListDiscovery(ctx context.Context, req *matchv1.ListDiscoveryCan
 
 func (s *Match) discoveryIDs(ctx context.Context, req *matchv1.ListDiscoveryCandidatesRequest, mode, cursor string) ([]string, string, error) {
 	if mode == "EVENTS" {
-		page, err := s.events.ListEventMemberIds(ctx, &eventv1.ListEventMemberIdsRequest{
+		page, err := s.events.ListEventCandidates(ctx, &eventv1.ListEventCandidatesRequest{
 			UserId: req.GetViewerId(), EventId: req.GetEventId(), Cursor: cursor, Limit: discoveryBatchSize,
 		})
 		if err != nil {

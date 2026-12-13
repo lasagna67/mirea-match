@@ -32,8 +32,8 @@ security:
 x-decisions:
   catalog-scope:
     status: agreed
-    fixed: Только ADMIN создаёт теги и цели; GLOBAL/EVENT сохраняются. Теги INTEREST/SKILL; пользовательское создание
-      запрещено. Автоматический событийный тег — доверенная межсервисная операция.
+    fixed: Только ADMIN создаёт теги и цели. Цели только GLOBAL. Теги INTEREST/SKILL могут быть GLOBAL или EVENT.
+      Автоматический событийный тег — доверенная межсервисная операция.
   avatar-upload:
     status: agreed
     fixed: Gateway выдаёт временную ссылку загрузки. Веб-клиент отправляет файл напрямую в MinIO и передаёт ключ
@@ -86,8 +86,9 @@ x-decisions:
     - 'Резюме: предлагается та же политика, что для контактов.'
   notification-types:
     status: agreed
-    fixed: Лента и Web Push; new_match, new_message, new_event, new_like. По умолчанию включены;
-      отключение категории действует на будущие записи и Push. Новое мероприятие — студентам. Все прочитаны через
+    fixed: Лента и Web Push для new_match, new_message, new_event и new_like. Категория new_event по умолчанию выключена.
+      Отключение категории действует на будущие записи и Push. Уведомления о новых мероприятиях получают подписавшиеся
+      пользователи. Все уведомления помечаются прочитанными через
       PUT /notifications/read-all.
   moderation-workflow:
     status: agreed
@@ -109,7 +110,7 @@ x-decisions:
   profile-fields:
     status: agreed
     fixed: 'Университетские поля предзаполнены и неизменяемы пользователем. COMPLETE: 1–3 фотографии, непустое bio,
-      минимум один GLOBAL INTEREST и один GLOBAL SKILL, gender. Контакты и резюме необязательны.'
+      минимум один GLOBAL INTEREST и один GLOBAL SKILL. Контакты и резюме необязательны.'
 x-internal-boundaries:
   data: Каждый сервис владеет своей БД. Ссылки между БД — UUID без межбазовых FK. Внутренние запросы — gRPC.
   identity: Gateway передаёт userId и одну role в доверенном контексте. Владелец ресурса проверяет полномочия; прежние
@@ -388,7 +389,6 @@ paths:
                   discoveryEnabled: true
                   showAcademicGroup: false
                   profileAccess: MATCHES_ONLY
-                gender: FEMALE
                 photos:
                 - id: f48b72dd-f191-4d2a-abb8-13213955e997
                   url: https://storage.example.com/photo.jpg
@@ -417,7 +417,7 @@ paths:
         - profile_db.profile_photos
         - profile_db.tags
         status: requires-extension
-        notes: Предзаполненные данные, gender, контакты, фото; состояние по согласованным правилам.
+        notes: Предзаполненные данные, контакты, фото; состояние по согласованным правилам.
       x-decisions:
       - profile-fields
     put:
@@ -450,7 +450,6 @@ paths:
               - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
               interestedEventIds:
               - 692eb923-518b-4b6a-9c44-71ac6727497e
-              gender: FEMALE
       responses:
         '200':
           description: Анкета обновлена.
@@ -479,7 +478,6 @@ paths:
                   discoveryEnabled: true
                   showAcademicGroup: false
                   profileAccess: MATCHES_ONLY
-                gender: FEMALE
                 photos:
                 - id: f48b72dd-f191-4d2a-abb8-13213955e997
                   url: https://storage.example.com/photo.jpg
@@ -521,7 +519,6 @@ paths:
                   discoveryEnabled: true
                   showAcademicGroup: false
                   profileAccess: MATCHES_ONLY
-                gender: FEMALE
                 photos:
                 - id: f48b72dd-f191-4d2a-abb8-13213955e997
                   url: https://storage.example.com/photo.jpg
@@ -560,7 +557,7 @@ paths:
         - profile_db.profile_photos
         - profile_db.tags
         status: requires-extension
-        notes: Предзаполненные данные, gender, контакты, фото; состояние по согласованным правилам.
+        notes: Предзаполненные данные, контакты, фото; состояние по согласованным правилам.
     patch:
       tags:
       - Profile
@@ -614,7 +611,6 @@ paths:
                   discoveryEnabled: true
                   showAcademicGroup: false
                   profileAccess: MATCHES_ONLY
-                gender: FEMALE
                 photos:
                 - id: f48b72dd-f191-4d2a-abb8-13213955e997
                   url: https://storage.example.com/photo.jpg
@@ -653,7 +649,7 @@ paths:
         - profile_db.profile_photos
         - profile_db.tags
         status: requires-extension
-        notes: Предзаполненные данные, gender, контакты, фото; состояние по согласованным правилам.
+        notes: Предзаполненные данные, контакты, фото; состояние по согласованным правилам.
   /profiles/{userId}:
     get:
       tags:
@@ -698,8 +694,9 @@ paths:
                 - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
                   title: Ищу команду
                   scope: GLOBAL
+                interestedEventIds:
+                - 692eb923-518b-4b6a-9c44-71ac6727497e
                 photos: []
-                gender: FEMALE
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -713,6 +710,7 @@ paths:
         - profile_db.profiles
         - profile_db.profile_tags
         - profile_db.profile_goals
+        - profile_db.custom_tags
         - profile_db.profile_photos
         - match_db.matches
         status: requires-extension
@@ -917,7 +915,8 @@ paths:
         description: INTEREST или SKILL.
       - name: q
         in: query
-        description: Поиск по названию.
+        description: Поиск по названию. Сначала точные совпадения, затем начало и часть названия.
+          Для запроса от четырёх символов добавляются похожие названия с учётом опечаток.
         schema:
           type: string
           minLength: 1
@@ -1052,8 +1051,7 @@ paths:
       - Profile
       operationId: listGoals
       summary: Получить цели для анкеты и поиска
-      description: Без eventId — общие значения; с eventId — общие и значения выбранного события. Курсор привязан
-        к фильтрам.
+      description: Только глобальные цели. Курсор привязан к поисковому запросу.
       x-status: agreed
       x-decisions:
       - catalog-scope
@@ -1066,12 +1064,6 @@ paths:
           minLength: 1
           maxLength: 80
         example: Команда
-      - name: eventId
-        in: query
-        description: Необязательный UUID события.
-        schema:
-          $ref: '#/components/schemas/Id'
-        example: 692eb923-518b-4b6a-9c44-71ac6727497e
       - name: cursor
         in: query
         description: Непрозрачный курсор из ответа на предыдущий запрос.
@@ -1116,15 +1108,14 @@ paths:
         tables:
         - profile_db.goals
         status: compatible
-        notes: event_id и origin уже хранятся. scope вычисляется по event_id. Нормализованное название уникально
-          в области.
+        notes: Глобальная цель имеет event_id IS NULL. Нормализованное название уникально среди глобальных целей.
     post:
       tags:
       - Profile
       operationId: createGoal
       summary: Добавить пользовательское значение в справочник «цели»
-      description: Только ADMIN. Тот же нормализованный заголовок в той же области возвращает существующий ID (200);
-        новый — 201. Обычный пользователь не создаёт значения.
+      description: Только ADMIN. Создаёт глобальную цель. Тот же нормализованный заголовок возвращает существующий
+        ID (200), новый заголовок создаёт цель (201).
       x-status: agreed
       x-decisions:
       - catalog-scope
@@ -1181,8 +1172,7 @@ paths:
         tables:
         - profile_db.goals
         status: compatible
-        notes: event_id и origin уже хранятся. scope вычисляется по event_id. Нормализованное название уникально
-          в области.
+        notes: Глобальная цель имеет event_id IS NULL. Нормализованное название уникально среди глобальных целей.
       x-allowed-roles:
       - ADMIN
   /discovery:
@@ -1209,11 +1199,6 @@ paths:
         schema:
           $ref: '#/components/schemas/DiscoveryMode'
         example: TEAM
-      - name: gender
-        in: query
-        required: false
-        schema:
-          $ref: '#/components/schemas/Gender'
       - name: institute
         in: query
         description: Институты.
@@ -1328,7 +1313,6 @@ paths:
                     scope: GLOBAL
                   sharedTagIds:
                   - cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92
-                  gender: FEMALE
                 nextCursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -2727,8 +2711,8 @@ paths:
                 items:
                 - categoryCode: new_event
                   title: Новые мероприятия
-                  enabled: true
-                  defaultEnabled: true
+                  enabled: false
+                  defaultEnabled: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '503':
@@ -2784,7 +2768,7 @@ paths:
                 categoryCode: new_event
                 title: Новые мероприятия
                 enabled: false
-                defaultEnabled: true
+                defaultEnabled: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3244,15 +3228,17 @@ paths:
       tags:
       - Profile
       operationId: removeProfilePhoto
-      summary: Удалить фотографии
-      description: Идемпотентно удалить привязку файла. Сдвинуть оставшиеся позиции, обновить аватар.
+      summary: Удалить фото по позиции
+      description: Удаляет фото, которое занимает указанную позицию на момент запроса. Следующие фото сдвигаются
+        на одну позицию, аватар обновляется по первой фотографии. Если после сдвига позицию заняло другое фото,
+        повторный запрос удалит его.
       x-status: agreed
       security:
       - sessionCookie: []
         csrfToken: []
       responses:
         '204':
-          description: Успешно.
+          description: Фото удалено или указанная позиция уже пуста.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -3623,25 +3609,12 @@ components:
           minLength: 1
           maxLength: 80
         scope:
-          $ref: '#/components/schemas/CatalogScope'
-          description: GLOBAL — общий справочник; EVENT — значение в контексте eventId.
-        eventId:
-          $ref: '#/components/schemas/Id'
+          type: string
+          const: GLOBAL
       required:
       - title
       - scope
       additionalProperties: false
-      if:
-        properties:
-          scope:
-            const: EVENT
-      then:
-        required:
-        - eventId
-      else:
-        not:
-          required:
-          - eventId
     CatalogTermPage:
       type: object
       properties:
@@ -3686,6 +3659,35 @@ components:
       - showAcademicGroup
       - profileAccess
       additionalProperties: false
+    ProfileTelegram:
+      type:
+      - string
+      - 'null'
+      minLength: 6
+      maxLength: 33
+      pattern: '^(?!.*[bB][oO][tT]$)@[A-Za-z0-9_]{5,32}$'
+      description: Имя пользователя Telegram с @ и 5–32 латинскими буквами, цифрами или подчёркиваниями.
+        Имена с окончанием bot запрещены без учёта регистра.
+    ProfilePortfolioURL:
+      type:
+      - string
+      - 'null'
+      format: uri
+      maxLength: 2048
+      pattern: "^[hH][tT][tT][pP][sS]?://(?:[wW][wW][wW]\\.)?(?:\
+        [gG][iI][tT][hH][uU][bB]\\.[cC][oO][mM]|\
+        [gG][iI][tT][lL][aA][bB]\\.[cC][oO][mM]|\
+        [bB][iI][tT][bB][uU][cC][kK][eE][tT]\\.[oO][rR][gG]|\
+        [bB][eE][hH][aA][nN][cC][eE]\\.[nN][eE][tT]|\
+        [dD][rR][iI][bB][bB][bB][lL][eE]\\.[cC][oO][mM]|\
+        [fF][iI][gG][mM][aA]\\.[cC][oO][mM]|\
+        [kK][aA][gG][gG][lL][eE]\\.[cC][oO][mM]|\
+        [hH][aA][bB][rR]\\.[cC][oO][mM]|\
+        [lL][iI][nN][kK][eE][dD][iI][nN]\\.[cC][oO][mM]|\
+        [hH][hH]\\.[rR][uU])(?:[/?#][^\\\\ \\t\\r\\n]*)?$"
+      description: HTTP(S)-ссылка на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com,
+        figma.com, kaggle.com, habr.com, linkedin.com или hh.ru. Допускаются варианты с www.
+        Учётные данные и явный порт в адресе запрещены.
     ProfileReplace:
       type: object
       properties:
@@ -3715,25 +3717,13 @@ components:
           uniqueItems: true
           description: Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS
             Discovery.
-        gender:
-          $ref: '#/components/schemas/Gender'
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/ProfileTelegram'
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/ProfilePortfolioURL'
       required:
       - tagIds
       - goalIds
-      - gender
       additionalProperties: false
     ProfilePatch:
       type: object
@@ -3764,21 +3754,10 @@ components:
           uniqueItems: true
           description: Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS
             Discovery.
-        gender:
-          $ref: '#/components/schemas/Gender'
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/ProfileTelegram'
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/ProfilePortfolioURL'
       additionalProperties: false
       minProperties: 1
     OwnProfile:
@@ -3862,23 +3841,10 @@ components:
             - course
           uniqueItems: true
           description: Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать.
-        gender:
-          anyOf:
-          - $ref: '#/components/schemas/Gender'
-          - type: 'null'
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/ProfileTelegram'
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/ProfilePortfolioURL'
         photos:
           type: array
           items:
@@ -3894,14 +3860,13 @@ components:
       - userId
       - state
       - privacy
-      - gender
       - telegram
       - portfolioUrl
       - photos
       - resumeUrl
       - universityManagedFields
       additionalProperties: false
-      description: Состояние вычисляется сервером. Незавершённая анкета допускает null gender и пустые фото/описание/теги.
+      description: Состояние вычисляется сервером. Незавершённая анкета допускает пустые фото, описание и теги.
         Университетские поля только для чтения; неприменимые к роли отсутствуют.
     PublicUserPreview:
       type: object
@@ -3968,6 +3933,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CatalogTerm'
+        interestedEventIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 50
+          uniqueItems: true
+          description: ID мероприятий, которыми интересуется пользователь. Интерес не означает участие.
         photos:
           type: array
           items:
@@ -3979,22 +3951,11 @@ components:
           - 'null'
           format: uri
           description: Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
-        gender:
-          $ref: '#/components/schemas/Gender'
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/ProfileTelegram'
           description: Только владелец или активный мэтч; иначе поле отсутствует.
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/ProfilePortfolioURL'
           description: Только владелец или активный мэтч; иначе поле отсутствует.
       required:
       - userId
@@ -4053,8 +4014,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Id'
-        gender:
-          $ref: '#/components/schemas/Gender'
         firstName:
           type: string
           minLength: 1
@@ -4796,11 +4755,6 @@ components:
       $ref: '#/components/schemas/SessionInfo'
     MeResponse:
       $ref: '#/components/schemas/SessionInfo'
-    Gender:
-      type: string
-      enum:
-      - MALE
-      - FEMALE
     TagType:
       type: string
       enum:

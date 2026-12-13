@@ -13,8 +13,9 @@ type ListQuery struct {
 }
 
 type Page struct {
-	Items      []Notification `json:"items"`
-	NextCursor *string        `json:"nextCursor"`
+	Items       []Notification `json:"items"`
+	NextCursor  *string        `json:"nextCursor"`
+	UnreadCount int64          `json:"unreadCount"`
 }
 
 type Notification struct {

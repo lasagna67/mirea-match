@@ -93,6 +93,13 @@ func (h *Hub) DeliverTo(client *Client, msg *pb.ConnectResponse) {
 	}
 }
 
+func (h *Hub) ChatCreated(chatID string, members []string) {
+	msg := &pb.ConnectResponse{Event: &pb.ConnectResponse_ChatCreated{ChatCreated: &pb.ChatLifecycleNotification{ChatId: chatID}}}
+	for _, member := range members {
+		h.Deliver(member, msg)
+	}
+}
+
 func (h *Hub) enqueueLocked(client *Client, msg *pb.ConnectResponse) {
 	select {
 	case client.send <- msg:

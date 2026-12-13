@@ -59,7 +59,7 @@ func TestListEventsRejectsInvalidInput(t *testing.T) {
 		{"same range bounds", ListRequest{UserID: viewerID, DateFrom: "2027-01-20", DateTo: "2027-01-20"}, domain.ErrInvalidRequest},
 		{"invalid date", ListRequest{UserID: viewerID, DateFrom: "2027-02-29"}, domain.ErrInvalidRequest},
 		{"invalid limit", ListRequest{UserID: viewerID, Limit: 101}, domain.ErrInvalidRequest},
-		{"tags disabled", ListRequest{UserID: viewerID, TagIDs: []string{firstEvent}}, domain.ErrTagFilteringUnsupported},
+		{"invalid tag", ListRequest{UserID: viewerID, TagIDs: []string{"bad"}}, domain.ErrInvalidRequest},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := list.ListEvents(t.Context(), tt.req); !errors.Is(err, tt.want) {

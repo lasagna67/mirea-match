@@ -54,7 +54,7 @@ export function OwnProfileForm({
   const { fields: progress, isComplete: complete } = getProfileCompletion({
     photos: profile.photos ?? [],
     bio: validation.bio ? '' : values.bio,
-    gender: values.gender,
+    gender: demoRole ? values.gender : undefined,
     tags,
   })
   const disabled = busy || loggingOut || Object.values(creating).some(Boolean)
@@ -67,7 +67,7 @@ export function OwnProfileForm({
       if (!onboarding || account.profileState === 'COMPLETE') onSaved()
       else
         setFeedback(
-          'Анкета сохранена. Сервер считает её незаполненной. Проверьте фото, описание, пол, интересы и навыки.',
+          'Анкета сохранена. Сервер считает её незаполненной. Проверьте фото, описание, интересы и навыки.',
         )
     } catch {
       if (signal.aborted) return
@@ -101,8 +101,10 @@ export function OwnProfileForm({
       return
     }
 
-    const replace =
-      baseline.state === 'INCOMPLETE' && !baseline.gender ? toReplace(values) : undefined
+    const needsReplace =
+      baseline.state === 'INCOMPLETE' &&
+      (demoRole ? !baseline.gender && Boolean(values.gender) : !baseline.tagIds?.length)
+    const replace = needsReplace ? toReplace(values) : undefined
     const patch = toPatch(values, baseline)
     if (!replace && !Object.keys(patch).length) {
       if (onboarding && !demoRole) await retryCheck()
@@ -164,24 +166,26 @@ export function OwnProfileForm({
                   readOnly
                 />
               ))}
-              <div className="flex flex-col gap-1.5 text-sm font-semibold">
-                <label htmlFor={genderId}>Пол</label>
-                <select
-                  id={genderId}
-                  name="gender"
-                  value={values.gender}
-                  className="min-w-0 rounded-button border border-input-border bg-background p-3 text-field font-normal"
-                  onChange={(event) => {
-                    const gender = event.target.value
-                    if (gender === '' || gender === 'MALE' || gender === 'FEMALE')
-                      setValues({ ...values, gender })
-                  }}
-                >
-                  <option value="">Не выбран</option>
-                  <option value="MALE">Мужской</option>
-                  <option value="FEMALE">Женский</option>
-                </select>
-              </div>
+              {demoRole && (
+                <div className="flex flex-col gap-1.5 text-sm font-semibold">
+                  <label htmlFor={genderId}>Пол</label>
+                  <select
+                    id={genderId}
+                    name="gender"
+                    value={values.gender}
+                    className="min-w-0 rounded-button border border-input-border bg-background p-3 text-field font-normal"
+                    onChange={(event) => {
+                      const gender = event.target.value
+                      if (gender === '' || gender === 'MALE' || gender === 'FEMALE')
+                        setValues({ ...values, gender })
+                    }}
+                  >
+                    <option value="">Не выбран</option>
+                    <option value="MALE">Мужской</option>
+                    <option value="FEMALE">Женский</option>
+                  </select>
+                </div>
+              )}
             </div>
             <ProfileMediaEditor
               profile={profile}

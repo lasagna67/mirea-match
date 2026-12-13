@@ -45,7 +45,7 @@ describe('profile form mapping', () => {
       telegram: '@anna',
       portfolioUrl: 'https://example.test/anna',
     })
-    expect(toReplace(toForm(null))).toBeUndefined()
+    expect(toReplace(toForm(null))).not.toHaveProperty('gender')
   })
 
   it('validates Unicode lengths, portfolio URLs and catalog UUIDs', () => {

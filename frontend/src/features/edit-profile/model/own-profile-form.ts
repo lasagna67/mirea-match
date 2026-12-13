@@ -1,4 +1,4 @@
-import type { OwnProfile, ProfilePatch, ProfileReplace } from '@/entities/profile'
+import type { DemoGender, OwnProfile, ProfilePatch, ProfileReplace } from '@/entities/profile'
 
 export const profileBioLimit = 1000
 
@@ -12,7 +12,7 @@ export const universityFields = [
 
 type FormValues = Pick<ProfileReplace, 'tagIds' | 'goalIds'> & {
   bio: string
-  gender: ProfileReplace['gender'] | ''
+  gender: DemoGender | ''
   telegram: string
   portfolioUrl: string
 }
@@ -29,10 +29,9 @@ export function toForm(profile: OwnProfile | null): FormValues {
   }
 }
 
-export function toReplace(values: FormValues): ProfileReplace | undefined {
-  if (!values.gender) return
+export function toReplace(values: FormValues): ProfileReplace {
   return {
-    gender: values.gender,
+    ...(values.gender ? { gender: values.gender } : {}),
     bio: values.bio.trim(),
     telegram: values.telegram.trim() || null,
     portfolioUrl: values.portfolioUrl.trim() || null,

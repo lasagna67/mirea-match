@@ -26,7 +26,7 @@ func (h Handler) openMemberChat(w http.ResponseWriter, r *http.Request) {
 	}
 	result, ok := result.ForResponse()
 	if !ok || (result.MatchID == nil && result.EventID == "") || !strings.EqualFold(result.Participant.UserID, studentID) ||
-		created && (result.MatchID != nil || !strings.EqualFold(result.EventID, eventID)) {
+		created && !strings.EqualFold(result.EventID, eventID) {
 		httpresponse.Unavailable(w, r)
 		return
 	}

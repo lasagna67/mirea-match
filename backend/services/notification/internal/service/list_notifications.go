@@ -28,7 +28,7 @@ func (s *Service) ListNotifications(ctx context.Context, request ListRequest) (N
 		return NotificationPage{}, err
 	}
 
-	items, err := s.repo.ListNotifications(ctx, ListQuery{
+	items, unreadCount, err := s.repo.ListNotifications(ctx, ListQuery{
 		ReceiverID: request.UserID, UnreadOnly: request.UnreadOnly, After: after, Limit: limit + 1,
 	})
 	if err != nil {
@@ -38,10 +38,10 @@ func (s *Service) ListNotifications(ctx context.Context, request ListRequest) (N
 		items = []domain.Notification{}
 	}
 	if len(items) <= limit {
-		return NotificationPage{Items: items}, nil
+		return NotificationPage{UnreadCount: unreadCount, Items: items}, nil
 	}
 
 	last := items[limit-1]
 	next := encodeCursor(ListPosition{CreatedAt: last.CreatedAt, ID: last.ID})
-	return NotificationPage{Items: items[:limit], NextCursor: &next}, nil
+	return NotificationPage{UnreadCount: unreadCount, Items: items[:limit], NextCursor: &next}, nil
 }

@@ -229,13 +229,13 @@ export interface paths {
         };
         /**
          * Получить цели для анкеты и поиска
-         * @description Без eventId — общие значения; с eventId — общие и значения выбранного события. Курсор привязан к фильтрам.
+         * @description Только глобальные цели. Курсор привязан к поисковому запросу.
          */
         get: operations["listGoals"];
         put?: never;
         /**
          * Добавить пользовательское значение в справочник «цели»
-         * @description Только ADMIN. Тот же нормализованный заголовок в той же области возвращает существующий ID (200); новый — 201. Обычный пользователь не создаёт значения.
+         * @description Только ADMIN. Создаёт глобальную цель. Тот же нормализованный заголовок возвращает существующий ID (200), новый заголовок создаёт цель (201).
          */
         post: operations["createGoal"];
         delete?: never;
@@ -756,8 +756,8 @@ export interface paths {
         put: operations["confirmProfilePhoto"];
         post?: never;
         /**
-         * Удалить фотографии
-         * @description Идемпотентно удалить привязку файла. Сдвинуть оставшиеся позиции, обновить аватар.
+         * Удалить фото по позиции
+         * @description Удаляет фото, которое занимает указанную позицию на момент запроса. Следующие фото сдвигаются на одну позицию, аватар обновляется по первой фотографии. Если после сдвига позицию заняло другое фото, повторный запрос удалит его.
          */
         delete: operations["removeProfilePhoto"];
         options?: never;
@@ -890,9 +890,8 @@ export interface components {
         };
         CatalogTermCreate: {
             title: string;
-            /** @description GLOBAL — общий справочник; EVENT — значение в контексте eventId. */
-            scope: components["schemas"]["CatalogScope"];
-            eventId?: components["schemas"]["Id"];
+            /** @constant */
+            scope: "GLOBAL";
         };
         CatalogTermPage: {
             items: components["schemas"]["CatalogTerm"][];
@@ -910,6 +909,13 @@ export interface components {
             /** @enum {string} */
             profileAccess: "LINKS" | "MATCHES_ONLY";
         };
+        /** @description Имя пользователя Telegram с @ и 5–32 латинскими буквами, цифрами или подчёркиваниями. Имена с окончанием bot запрещены без учёта регистра. */
+        ProfileTelegram: string | null;
+        /**
+         * Format: uri
+         * @description HTTP(S)-ссылка на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com, figma.com, kaggle.com, habr.com, linkedin.com или hh.ru. Допускаются варианты с www. Учётные данные и явный порт в адресе запрещены.
+         */
+        ProfilePortfolioURL: string | null;
         ProfileReplace: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
@@ -919,10 +925,8 @@ export interface components {
             goalIds: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            gender: components["schemas"]["Gender"];
-            telegram?: string | null;
-            /** Format: uri */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["ProfileTelegram"];
+            portfolioUrl?: components["schemas"]["ProfilePortfolioURL"];
         };
         ProfilePatch: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
@@ -933,12 +937,10 @@ export interface components {
             goalIds?: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            gender?: components["schemas"]["Gender"];
-            telegram?: string | null;
-            /** Format: uri */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["ProfileTelegram"];
+            portfolioUrl?: components["schemas"]["ProfilePortfolioURL"];
         };
-        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает null gender и пустые фото/описание/теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
+        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает пустые фото, описание и теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
         OwnProfile: {
             userId: components["schemas"]["Id"];
             readonly firstName?: string;
@@ -964,10 +966,8 @@ export interface components {
             privacy: components["schemas"]["ProfilePrivacy"];
             /** @description Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать. */
             universityManagedFields: ("firstName" | "lastName" | "institute" | "academicGroup" | "course")[];
-            gender: components["schemas"]["Gender"] | null;
-            telegram: string | null;
-            /** Format: uri */
-            portfolioUrl: string | null;
+            telegram: components["schemas"]["ProfileTelegram"];
+            portfolioUrl: components["schemas"]["ProfilePortfolioURL"];
             photos: components["schemas"]["ProfilePhoto"][];
             /**
              * Format: uri
@@ -1001,20 +1001,18 @@ export interface components {
             bio?: string;
             tags: components["schemas"]["Tag"][];
             goals: components["schemas"]["CatalogTerm"][];
+            /** @description ID мероприятий, которыми интересуется пользователь. Интерес не означает участие. */
+            interestedEventIds?: components["schemas"]["Id"][];
             photos: components["schemas"]["ProfilePhoto"][];
             /**
              * Format: uri
              * @description Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
              */
             resumeUrl?: string | null;
-            gender?: components["schemas"]["Gender"];
             /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
-            telegram?: string | null;
-            /**
-             * Format: uri
-             * @description Только владелец или активный мэтч; иначе поле отсутствует.
-             */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["ProfileTelegram"];
+            /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
+            portfolioUrl?: components["schemas"]["ProfilePortfolioURL"];
         };
         ProfileCard: {
             userId: components["schemas"]["Id"];
@@ -1034,7 +1032,6 @@ export interface components {
             goals: components["schemas"]["CatalogTerm"][];
             sharedTagIds?: components["schemas"]["Id"][];
             sharedGoalIds?: components["schemas"]["Id"][];
-            gender?: components["schemas"]["Gender"];
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
             firstName?: string;
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
@@ -1306,8 +1303,6 @@ export interface components {
         LoginResponse: components["schemas"]["SessionInfo"];
         RefreshResponse: components["schemas"]["SessionInfo"];
         MeResponse: components["schemas"]["SessionInfo"];
-        /** @enum {string} */
-        Gender: "MALE" | "FEMALE";
         /** @enum {string} */
         TagType: "INTEREST" | "SKILL";
         Tag: {
@@ -1748,7 +1743,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1797,8 +1791,7 @@ export interface operations {
                  *       ],
                  *       "interestedEventIds": [
                  *         "692eb923-518b-4b6a-9c44-71ac6727497e"
-                 *       ],
-                 *       "gender": "FEMALE"
+                 *       ]
                  *     }
                  */
                 "application/json": components["schemas"]["ProfileReplace"];
@@ -1837,7 +1830,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1892,7 +1884,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1978,7 +1969,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -2055,8 +2045,10 @@ export interface operations {
                      *           "scope": "GLOBAL"
                      *         }
                      *       ],
-                     *       "photos": [],
-                     *       "gender": "FEMALE"
+                     *       "interestedEventIds": [
+                     *         "692eb923-518b-4b6a-9c44-71ac6727497e"
+                     *       ],
+                     *       "photos": []
                      *     }
                      */
                     "application/json": components["schemas"]["PublicProfile"];
@@ -2215,7 +2207,7 @@ export interface operations {
                 /** @description INTEREST или SKILL. */
                 type?: components["schemas"]["TagType"];
                 /**
-                 * @description Поиск по названию.
+                 * @description Поиск по названию. Сначала точные совпадения, затем начало и часть названия. Для запроса от четырёх символов добавляются похожие названия с учётом опечаток.
                  * @example Go
                  */
                 q?: string;
@@ -2343,11 +2335,6 @@ export interface operations {
                  */
                 q?: string;
                 /**
-                 * @description Необязательный UUID события.
-                 * @example 692eb923-518b-4b6a-9c44-71ac6727497e
-                 */
-                eventId?: components["schemas"]["Id"];
-                /**
                  * @description Непрозрачный курсор из ответа на предыдущий запрос.
                  * @example example-next-cursor
                  */
@@ -2461,7 +2448,6 @@ export interface operations {
                  * @example TEAM
                  */
                 mode?: components["schemas"]["DiscoveryMode"];
-                gender?: components["schemas"]["Gender"];
                 /**
                  * @description Институты.
                  * @example [
@@ -2552,8 +2538,7 @@ export interface operations {
                      *           ],
                      *           "sharedTagIds": [
                      *             "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
-                     *           ],
-                     *           "gender": "FEMALE"
+                     *           ]
                      *         }
                      *       ],
                      *       "nextCursor": null
@@ -3575,8 +3560,8 @@ export interface operations {
                      *         {
                      *           "categoryCode": "new_event",
                      *           "title": "Новые мероприятия",
-                     *           "enabled": true,
-                     *           "defaultEnabled": true
+                     *           "enabled": false,
+                     *           "defaultEnabled": false
                      *         }
                      *       ]
                      *     }
@@ -3624,7 +3609,7 @@ export interface operations {
                      *       "categoryCode": "new_event",
                      *       "title": "Новые мероприятия",
                      *       "enabled": false,
-                     *       "defaultEnabled": true
+                     *       "defaultEnabled": false
                      *     }
                      */
                     "application/json": components["schemas"]["NotificationSetting"];
@@ -3998,7 +3983,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Успешно. */
+            /** @description Фото удалено или указанная позиция уже пуста. */
             204: {
                 headers: {
                     [name: string]: unknown;

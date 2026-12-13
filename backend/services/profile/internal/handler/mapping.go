@@ -48,7 +48,16 @@ func fromProfileChanges(input *pb.ProfileChanges) (dto.Changes, error) {
 		TagIDs:             tags,
 		GoalIDs:            goals,
 		InterestedEventIDs: events,
+		Telegram:           fromContactChange(input.Telegram),
+		PortfolioURL:       fromContactChange(input.PortfolioUrl),
 	}, nil
+}
+
+func fromContactChange(input *pb.ContactChange) *dto.ContactChange {
+	if input == nil {
+		return nil
+	}
+	return &dto.ContactChange{Value: input.Value}
 }
 
 func fromIDList(input *pb.IdList, field string) (*[]string, error) {
@@ -96,10 +105,13 @@ func toOwnProfile(profile dto.OwnProfile) *pb.OwnProfile {
 		Course:                  int32(profile.Course),
 		AcademicGroup:           profile.AcademicGroup,
 		Bio:                     profile.Bio,
+		Telegram:                profile.Telegram,
+		PortfolioUrl:            profile.PortfolioURL,
 		TagIds:                  profile.TagIDs,
 		GoalIds:                 profile.GoalIDs,
 		InterestedEventIds:      profile.InterestedEventIDs,
 		AvatarUrl:               profile.AvatarURL,
+		Photos:                  toPhotos(profile.Photos),
 		ResumeUrl:               profile.ResumeURL,
 		State:                   profile.State,
 		Privacy:                 toPrivacy(profile.Privacy),
@@ -120,15 +132,27 @@ func toPublicProfile(profile dto.PublicProfile) *pb.PublicProfile {
 		UserId:             profile.UserID,
 		DisplayName:        profile.DisplayName,
 		AvatarUrl:          profile.AvatarURL,
+		Photos:             toPhotos(profile.Photos),
 		ResumeUrl:          profile.ResumeURL,
 		UniversityVerified: profile.UniversityVerified,
 		Institute:          profile.Institute,
 		Course:             int32(profile.Course),
 		AcademicGroup:      profile.AcademicGroup,
 		Bio:                profile.Bio,
+		Telegram:           profile.Telegram,
+		PortfolioUrl:       profile.PortfolioURL,
 		Tags:               toCatalogTerms(profile.Tags),
 		Goals:              toCatalogTerms(profile.Goals),
+		InterestedEventIds: profile.InterestedEventIDs,
 	}
+}
+
+func toPhotos(photos []dto.PhotoView) []*pb.ProfilePhoto {
+	out := make([]*pb.ProfilePhoto, len(photos))
+	for i, photo := range photos {
+		out[i] = &pb.ProfilePhoto{Id: photo.ID, Position: int32(photo.Position), Url: photo.URL}
+	}
+	return out
 }
 
 func toCatalogTerms(terms []dto.CatalogTerm) []*pb.CatalogTerm {
@@ -141,10 +165,11 @@ func toCatalogTerms(terms []dto.CatalogTerm) []*pb.CatalogTerm {
 
 func toCatalogTerm(term dto.CatalogTerm) *pb.CatalogTerm {
 	out := &pb.CatalogTerm{
-		Id:     term.ID,
-		Title:  term.Title,
-		Scope:  term.Scope,
-		Origin: term.Origin,
+		Id:      term.ID,
+		Title:   term.Title,
+		Scope:   term.Scope,
+		Origin:  term.Origin,
+		TagType: string(term.TagType),
 	}
 	if term.EventID != "" {
 		out.EventId = &term.EventID

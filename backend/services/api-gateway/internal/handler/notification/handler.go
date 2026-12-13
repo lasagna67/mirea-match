@@ -8,6 +8,7 @@ import (
 )
 
 type Handler struct {
+	markAllNotificationsRead func(context.Context, string) error
 	listNotifications        func(context.Context, ListQuery) (Page, error)
 	markNotificationRead     func(ctx context.Context, userID, notificationID string) error
 	listNotificationSettings func(ctx context.Context, userID string) (Settings, error)
@@ -18,6 +19,7 @@ type Handler struct {
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/notifications", h.list)
+	mux.HandleFunc("PUT /api/v1/notifications/read-all", middleware.RequireCSRF(h.markAllRead))
 	mux.HandleFunc("PUT /api/v1/notifications/{notificationId}/read", middleware.RequireCSRF(h.markRead))
 	mux.HandleFunc("GET /api/v1/me/notification-settings", h.listSettings)
 	mux.HandleFunc("PUT /api/v1/me/notification-settings/{categoryCode}", middleware.RequireCSRF(h.setEnabled))

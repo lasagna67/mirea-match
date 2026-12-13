@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -18,6 +19,7 @@ import (
 type Service interface {
 	GetOwnProfile(ctx context.Context, userID string) (dto.OwnProfile, error)
 	GetPublicProfile(ctx context.Context, viewerID, profileUserID string) (dto.PublicProfile, error)
+	BatchGetPublicProfiles(ctx context.Context, viewerID string, userIDs []string) ([]dto.PublicProfilePreview, error)
 	ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (result dto.OwnProfile, created bool, err error)
 	UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
@@ -26,13 +28,16 @@ type Service interface {
 	GenerateAvatarDeleteURL(ctx context.Context, userID, objectKey string) (string, error)
 	UploadAvatar(ctx context.Context, userID string, objectKey string) (string, error)
 	RemoveAvatar(ctx context.Context, userID string) error
+	GeneratePhotoUploadURL(ctx context.Context, userID string, position int, fileSize int64) (string, string, error)
+	UploadPhoto(ctx context.Context, userID string, position int, key string) error
+	RemovePhoto(ctx context.Context, userID string, position int) error
 	GenerateResumeUploadURL(ctx context.Context, userID string, fileSize, maxSize int64) (objectKey, uploadURL string, err error)
 	GenerateResumeDownloadURL(ctx context.Context, userID, objectKey string) (string, error)
 	GenerateResumeDeleteURL(ctx context.Context, userID, objectKey string) (string, error)
 	UploadResume(ctx context.Context, userID string, objectKey string) (string, error)
 	RemoveResume(ctx context.Context, userID string) error
 	ListCatalog(ctx context.Context, userID string, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
-	CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
+	CreateCatalogTerm(ctx context.Context, userID, role string, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
 }
 
 type MatchCheck func(ctx context.Context, viewerID, profileUserID string) (bool, error)
@@ -76,6 +81,9 @@ func (s *ProfileService) GetOwnProfile(ctx context.Context, userID string) (dto.
 }
 
 func (s *ProfileService) ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, bool, error) {
+	if err := validateContactChanges(changes); err != nil {
+		return dto.OwnProfile{}, false, err
+	}
 	profile, created, err := s.repository.ReplaceProfile(ctx, userID, changes)
 	if err != nil {
 		return dto.OwnProfile{}, false, err
@@ -85,6 +93,9 @@ func (s *ProfileService) ReplaceOwnProfile(ctx context.Context, userID string, c
 }
 
 func (s *ProfileService) UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error) {
+	if err := validateContactChanges(changes); err != nil {
+		return dto.OwnProfile{}, err
+	}
 	profile, err := s.repository.UpdateProfile(ctx, userID, changes)
 	if err != nil {
 		return dto.OwnProfile{}, err
@@ -103,7 +114,14 @@ func (s *ProfileService) UpdatePrivacy(ctx context.Context, userID string, chang
 }
 
 func (s *ProfileService) UploadAvatar(ctx context.Context, userID string, objectKey string) (string, error) {
-	return s.confirmMediaUpload(ctx, avatarDirectory, userID, objectKey, s.repository.SetAvatarLink)
+	published, err := s.publishPhoto(ctx, userID, 1, objectKey)
+	if err != nil {
+		return "", err
+	}
+	if err := s.repository.SetAvatarLink(ctx, userID, &published); err != nil {
+		return "", err
+	}
+	return objectKey, nil
 }
 
 func (s *ProfileService) RemoveAvatar(ctx context.Context, userID string) error {
@@ -111,11 +129,17 @@ func (s *ProfileService) RemoveAvatar(ctx context.Context, userID string) error 
 }
 
 func (s *ProfileService) UploadResume(ctx context.Context, userID string, objectKey string) (string, error) {
-	return s.confirmMediaUpload(ctx, resumeDirectory, userID, objectKey, s.repository.SetResumeLink)
+	if err := s.checkMediaKey(resumeDirectory, userID, objectKey); err != nil {
+		return "", err
+	}
+	if err := s.repository.SetResumeLink(ctx, userID, &objectKey, s.verifyResumeObject); err != nil {
+		return "", err
+	}
+	return objectKey, nil
 }
 
 func (s *ProfileService) RemoveResume(ctx context.Context, userID string) error {
-	return s.repository.SetResumeLink(ctx, userID, nil)
+	return s.repository.SetResumeLink(ctx, userID, nil, nil)
 }
 
 func (s *ProfileService) ListCatalog(ctx context.Context, userID string, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error) {
@@ -126,18 +150,31 @@ func (s *ProfileService) ListCatalog(ctx context.Context, userID string, kind dt
 	if query.Limit == 0 {
 		query.Limit = 20
 	}
-	if query.Limit < 1 || query.Limit > 100 || !utf8.ValidString(query.Query) || utf8.RuneCountInString(query.Query) > 80 {
+	if query.Limit < 1 || query.Limit > 100 || !utf8.ValidString(query.Query) ||
+		utf8.RuneCountInString(query.Query) > 80 || strings.ContainsRune(query.Query, 0) {
 		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
-	if query.EventID != "" && !validCatalogEventID(query.EventID) {
+	if query.EventID != "" && (kind != dto.CatalogTags || !validCatalogEventID(query.EventID)) {
 		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+	}
+	if query.TagType != "" && (kind != dto.CatalogTags || !validTagType(query.TagType)) {
+		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+	}
+	if kind == dto.CatalogTags && (query.Query != "" || query.TagType != "" || query.EventID != "") {
+		return s.repository.SearchTags(ctx, query)
 	}
 	return s.repository.ListCatalog(ctx, kind, query)
 }
 
-func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
+func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID, role string, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
 	if userID == "" {
 		return dto.CatalogTerm{}, false, profileerrors.ErrViewerRequired
+	}
+	if role != "ADMIN" {
+		return dto.CatalogTerm{}, false, profileerrors.ErrCatalogAdminRequired
+	}
+	if kind == dto.CatalogTags && !validTagType(term.TagType) || kind != dto.CatalogTags && term.TagType != "" {
+		return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 	}
 	term.Title = strings.TrimSpace(term.Title)
 	if !utf8.ValidString(term.Title) || term.Title == "" || utf8.RuneCountInString(term.Title) > 80 {
@@ -149,13 +186,17 @@ func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID string, k
 			return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 		}
 	case "EVENT":
-		if term.EventID == nil || !validCatalogEventID(*term.EventID) {
+		if kind != dto.CatalogTags || term.EventID == nil || !validCatalogEventID(*term.EventID) {
 			return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 		}
 	default:
 		return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 	}
 	return s.repository.CreateCatalogTerm(ctx, kind, term)
+}
+
+func validTagType(tagType dto.TagType) bool {
+	return tagType == dto.TagInterest || tagType == dto.TagSkill
 }
 
 func validCatalogEventID(id string) bool {
@@ -169,6 +210,8 @@ func ownProfile(profile dto.Profile) dto.OwnProfile {
 		FirstName:          profile.FirstName,
 		LastName:           profile.LastName,
 		Bio:                profile.Description,
+		Telegram:           profile.Telegram,
+		PortfolioURL:       profile.PortfolioURL,
 		TagIDs:             profile.TagIDs,
 		GoalIDs:            profile.GoalIDs,
 		InterestedEventIDs: profile.InterestedEventIDs,
@@ -185,9 +228,9 @@ func ownProfile(profile dto.Profile) dto.OwnProfile {
 	if profile.Course != nil {
 		result.Course = *profile.Course
 	}
-	if strings.TrimSpace(result.FirstName) != "" && strings.TrimSpace(result.LastName) != "" &&
-		strings.TrimSpace(result.Institute) != "" && strings.TrimSpace(result.AcademicGroup) != "" &&
-		result.Course >= 1 && result.Course <= 6 {
+	if len(profile.Photos) >= 1 && len(profile.Photos) <= maxPhotoPosition &&
+		profile.Description != nil && strings.TrimSpace(*profile.Description) != "" &&
+		slices.Contains(profile.GlobalTagTypes, dto.TagInterest) && slices.Contains(profile.GlobalTagTypes, dto.TagSkill) {
 		result.State = "COMPLETE"
 	}
 	return result
@@ -202,11 +245,12 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	if err != nil {
 		return dto.PublicProfile{}, err
 	}
-	if err := s.checkPublicAccess(ctx, viewerID, profile); err != nil {
+	canSeePrivateFields, err := s.checkPublicAccess(ctx, viewerID, profile)
+	if err != nil {
 		return dto.PublicProfile{}, err
 	}
 
-	displayName := strings.TrimSpace(strings.TrimSpace(profile.FirstName) + " " + strings.TrimSpace(profile.LastName))
+	displayName := profileDisplayName(profile)
 	if displayName == "" {
 		return dto.PublicProfile{}, profileerrors.ErrProfileNotFound
 	}
@@ -219,23 +263,19 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	if err != nil {
 		return dto.PublicProfile{}, err
 	}
-	avatarURL, err := s.avatarURL(ctx, profile.UserID, profile.AvatarLink)
+	photos, avatarURL, err := s.photoURLs(ctx, profile)
 	if err != nil {
 		return dto.PublicProfile{}, err
 	}
-	resumeURL, err := s.resumeURL(ctx, profile.UserID, profile.ResumeLink)
-	if err != nil {
-		return dto.PublicProfile{}, err
-	}
-
 	result := dto.PublicProfile{
-		UserID:      profile.UserID,
-		DisplayName: displayName,
-		AvatarURL:   avatarURL,
-		ResumeURL:   resumeURL,
-		Bio:         profile.Description,
-		Tags:        tags,
-		Goals:       goals,
+		UserID:             profile.UserID,
+		DisplayName:        displayName,
+		AvatarURL:          avatarURL,
+		Photos:             photos,
+		Bio:                profile.Description,
+		Tags:               tags,
+		Goals:              goals,
+		InterestedEventIDs: profile.InterestedEventIDs,
 	}
 	if profile.Institute != nil {
 		result.Institute = *profile.Institute
@@ -246,25 +286,41 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	if profile.Privacy.ShowAcademicGroup && profile.AcademicGroup != nil {
 		result.AcademicGroup = *profile.AcademicGroup
 	}
+	if canSeePrivateFields {
+		result.Telegram = profile.Telegram
+		result.PortfolioURL = profile.PortfolioURL
+		result.ResumeURL, err = s.resumeURL(ctx, profile.UserID, profile.ResumeLink)
+		if err != nil {
+			return dto.PublicProfile{}, err
+		}
+	}
 	return result, nil
 }
 
-func (s *ProfileService) checkPublicAccess(ctx context.Context, viewerID string, profile dto.Profile) error {
-	if strings.EqualFold(viewerID, profile.UserID) || profile.Privacy.ProfileAccess == "LINKS" {
-		return nil
+// checkPublicAccess also reports whether the viewer may see contacts and the resume.
+func (s *ProfileService) checkPublicAccess(ctx context.Context, viewerID string, profile dto.Profile) (bool, error) {
+	if strings.EqualFold(viewerID, profile.UserID) {
+		return true, nil
+	}
+	if profile.Privacy.ProfileAccess == "LINKS" {
+		if s.hasActiveMatch == nil || (profile.Telegram == nil && profile.PortfolioURL == nil && profile.ResumeLink == nil) {
+			return false, nil
+		}
+		matched, err := s.hasActiveMatch(ctx, viewerID, profile.UserID)
+		return matched && err == nil, nil
 	}
 	if profile.Privacy.ProfileAccess != "MATCHES_ONLY" {
-		return profileerrors.ErrProfileNotFound
+		return false, profileerrors.ErrProfileNotFound
 	}
 	if s.hasActiveMatch == nil {
-		return profileerrors.ErrMatchCheckUnavailable
+		return false, profileerrors.ErrMatchCheckUnavailable
 	}
 	matched, err := s.hasActiveMatch(ctx, viewerID, profile.UserID)
 	if err != nil {
-		return fmt.Errorf("%w: %w", profileerrors.ErrMatchCheckUnavailable, err)
+		return false, fmt.Errorf("%w: %w", profileerrors.ErrMatchCheckUnavailable, err)
 	}
 	if !matched {
-		return profileerrors.ErrProfileNotFound
+		return false, profileerrors.ErrProfileNotFound
 	}
-	return nil
+	return true, nil
 }

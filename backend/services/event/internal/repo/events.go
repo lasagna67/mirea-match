@@ -21,7 +21,7 @@ func NewEvents(pool *pgxpool.Pool) *Events {
 }
 
 const moscowToday = `(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date`
-const activeEvent = `e.date >= ` + moscowToday
+const activeEvent = `e.deleted_at IS NULL AND e.date >= ` + moscowToday
 
 const cardColumns = `e.id::text, e.title, left(e.description, 250), to_char(e.date, 'YYYY-MM-DD'),
        e.author_id::text, e.author_name, m.member_count, m.joined`
@@ -45,6 +45,7 @@ WITH page AS (
       AND ($2 <> 'joined' OR EXISTS (
           SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = $1::text::uuid
       ))
+      AND (coalesce(cardinality($8::text[]), 0) = 0 OR EXISTS (SELECT 1 FROM event_tags t WHERE t.event_id = e.id AND t.tag_id = ANY($8::text[]::uuid[])))
       AND ($5 = '' OR (e.date, e.id) > (nullif($5, '')::date, nullif($6, '')::uuid))
     ORDER BY e.date, e.id
     LIMIT $7
@@ -64,7 +65,7 @@ WHERE e.id = $2::text::uuid AND ` + activeEvent + `
 
 func (r *Events) ListEvents(ctx context.Context, query service.ListQuery) ([]domain.EventCard, error) {
 	rows, err := r.pool.Query(ctx, listEvents, query.UserID, string(query.Relation), query.DateFrom, query.DateTo,
-		query.After.Date, query.After.EventID, query.Limit)
+		query.After.Date, query.After.EventID, query.Limit, query.TagIDs)
 	if err != nil {
 		return nil, storageError("query event list", err)
 	}
@@ -102,12 +103,4 @@ func scanEventDetail(row pgx.Row) (domain.EventDetail, error) {
 func cardFields(event *domain.EventCard) []any {
 	return []any{&event.ID, &event.Title, &event.Summary, &event.Date, &event.AuthorID, &event.AuthorName,
 		&event.MemberCount, &event.Joined}
-}
-
-func (r *Events) DeleteExpiredEvents(ctx context.Context) error {
-	_, err := r.pool.Exec(ctx, `DELETE FROM events WHERE date < `+moscowToday)
-	if err != nil {
-		return storageError("delete expired events", err)
-	}
-	return nil
 }

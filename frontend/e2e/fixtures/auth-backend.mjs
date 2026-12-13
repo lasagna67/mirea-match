@@ -20,8 +20,7 @@ const catalog = {
 }
 
 function profileState(profile) {
-  return profile.gender &&
-    profile.bio?.trim() &&
+  return profile.bio?.trim() &&
     profile.photos?.length &&
     catalog.tags.some((tag) => tag.type === 'INTEREST' && profile.tagIds?.includes(tag.id)) &&
     catalog.tags.some((tag) => tag.type === 'SKILL' && profile.tagIds?.includes(tag.id))
@@ -250,7 +249,6 @@ createServer(async (request, response) => {
       academicGroup: 'ИКБО-10-25',
       course: 2,
       universityManagedFields: ['firstName', 'lastName', 'institute', 'academicGroup', 'course'],
-      gender: null,
       telegram: null,
       portfolioUrl: null,
       photos: [],

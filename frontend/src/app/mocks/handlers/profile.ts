@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import { getProfileCompletion } from '@/entities/profile'
+import type { OwnProfile } from '@/entities/profile'
 import type { Role } from '@/entities/session'
 import type { components } from '@/shared/api'
 
@@ -12,8 +13,6 @@ import { mockProfiles } from '../data/profiles'
 import { mockPrivacy } from '../data/settings'
 import { mockDemoRole, mockProfileError } from './catalog'
 import { profileMediaHandlers } from './profile-media'
-
-type OwnProfile = components['schemas']['OwnProfile']
 
 const endpoint = '/api/v1/me/profile'
 const universityFields: OwnProfile['universityManagedFields'] = [
@@ -216,7 +215,7 @@ const publicProfileHandler = http.get('/api/v1/profiles/:userId', ({ request, pa
   }
   const candidate = mockCandidates.find(({ profile }) => profile.userId === params.userId)
   if (!candidate) return mockProfileError(404, 'NOT_FOUND', 'Анкета не найдена')
-  const { profile, gender } = candidate
+  const { profile } = candidate
   const matched =
     role === 'student' &&
     [...mockMatches.values()].some(
@@ -239,7 +238,6 @@ const publicProfileHandler = http.get('/api/v1/profiles/:userId', ({ request, pa
     institute: profile.institute,
     ...(profile.course === null ? {} : { course: profile.course }),
     bio: profile.bio,
-    gender,
     tags: mockCatalog.tags.filter(
       (tag) =>
         tag.scope === 'GLOBAL' &&

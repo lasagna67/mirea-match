@@ -35,3 +35,10 @@ func (r *Notifications) MarkNotificationRead(ctx context.Context, receiverID, no
 		return nil
 	}
 }
+
+func (r *Notifications) MarkAllNotificationsRead(ctx context.Context, receiverID string) error {
+	const query = `UPDATE notifications SET read_at=GREATEST(created_at,statement_timestamp())
+ WHERE receiver_id=$1::text::uuid AND read_at IS NULL`
+	_, err := r.pool.Exec(ctx, query, receiverID)
+	return err
+}

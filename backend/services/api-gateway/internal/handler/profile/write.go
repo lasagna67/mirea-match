@@ -27,7 +27,7 @@ func (h Handler) replaceOwn(w http.ResponseWriter, r *http.Request) {
 	result, created, err := h.Profile.ReplaceOwnProfile(r.Context(), userID, changes)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
-			http.StatusConflict, http.StatusUnprocessableEntity)
+			http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity)
 		return
 	}
 	status := http.StatusOK
@@ -61,6 +61,12 @@ func writeOwnProfile(w http.ResponseWriter, r *http.Request, userID string, stat
 		httpresponse.Unavailable(w, r)
 		return
 	}
+	if result.Photos == nil {
+		result.Photos = []Photo{}
+	}
+	if result.UniversityManagedFields == nil {
+		result.UniversityManagedFields = []string{}
+	}
 	httpresponse.JSON(w, status, result)
 }
 
@@ -77,7 +83,13 @@ func readChanges(w http.ResponseWriter, r *http.Request, replace bool) (Changes,
 	invalid := invalidFields(changes, replace)
 	for key, value := range fields {
 		switch key {
-		case "firstName", "lastName", "institute", "course", "academicGroup", "bio", "tagIds", "goalIds", "interestedEventIds":
+		case "telegram":
+			changes.TelegramPresent = true
+			continue
+		case "portfolioUrl":
+			changes.PortfolioPresent = true
+			continue
+		case "bio", "tagIds", "goalIds", "interestedEventIds":
 		default:
 			httpresponse.BadRequest(w, r, "Запрос содержит неизвестное поле.")
 			return Changes{}, false
@@ -100,30 +112,8 @@ func readChanges(w http.ResponseWriter, r *http.Request, replace bool) (Changes,
 
 func invalidFields(changes Changes, replace bool) map[string]bool {
 	invalid := make(map[string]bool)
-	for _, field := range []struct {
-		name     string
-		value    *string
-		min, max int
-		required bool
-	}{
-		{"firstName", changes.FirstName, 1, 80, replace},
-		{"lastName", changes.LastName, 1, 80, replace},
-		{"institute", changes.Institute, 1, 120, replace},
-		{"academicGroup", changes.AcademicGroup, 1, 32, replace},
-		{"bio", changes.Bio, 0, 1000, false},
-	} {
-		if field.value == nil {
-			if field.required {
-				invalid[field.name] = true
-			}
-			continue
-		}
-		if n := utf8.RuneCountInString(*field.value); n < field.min || n > field.max {
-			invalid[field.name] = true
-		}
-	}
-	if changes.Course == nil && replace || changes.Course != nil && (*changes.Course < 1 || *changes.Course > 6) {
-		invalid["course"] = true
+	if changes.Bio != nil && utf8.RuneCountInString(*changes.Bio) > 1000 {
+		invalid["bio"] = true
 	}
 	for _, field := range []struct {
 		name     string

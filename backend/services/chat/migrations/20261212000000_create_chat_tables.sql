@@ -28,12 +28,9 @@ CREATE TABLE messages (
 );
 
 CREATE INDEX idx_messages_chat_id ON messages(chat_id, id DESC);
-CREATE INDEX chats_match_id_idx ON chats (match_id) WHERE match_id IS NOT NULL;
-
 
 -- +goose Down
 DROP TABLE messages;
 DROP TABLE chat_members;
 DROP TABLE chats;
 DROP TYPE chat_type;
-DROP INDEX chats_match_id_idx;

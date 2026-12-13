@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
@@ -24,19 +26,21 @@ func TestGetOwnProfile(t *testing.T) {
 	t.Run("saved profile", func(t *testing.T) {
 		course, institute, group := 2, "Institute", "Group"
 		bio, avatar := "Looking for a team", "/avatars/profile.png"
+		telegram, portfolio := "@anna_dev", "https://example.org/anna"
 		svc := NewService(profileReaderStub{profile: dto.Profile{
 			UserID: userID, FirstName: "Anna", LastName: "Petrova",
 			Course: &course, Institute: &institute, AcademicGroup: &group,
 			Description: &bio, AvatarLink: &avatar,
+			Telegram: &telegram, PortfolioURL: &portfolio,
 			TagIDs: []string{"tag"}, GoalIDs: []string{"goal"}, InterestedEventIDs: []string{"event"},
 			Privacy: dto.Privacy{ProfileAccess: "LINKS"},
 		}})
 		got, err := svc.GetOwnProfile(context.Background(), userID)
-		if err != nil || got.State != "COMPLETE" || got.Course != course ||
+		if err != nil || got.State != "INCOMPLETE" || got.Course != course ||
 			got.Institute != institute || got.AcademicGroup != group || got.Bio != &bio ||
 			got.AvatarURL != &avatar || got.Privacy.ProfileAccess != "LINKS" ||
 			got.Privacy.DiscoveryEnabled || len(got.TagIDs) != 1 || len(got.GoalIDs) != 1 ||
-			len(got.InterestedEventIDs) != 1 {
+			len(got.InterestedEventIDs) != 1 || got.Telegram != &telegram || got.PortfolioURL != &portfolio {
 			t.Fatalf("GetOwnProfile() = %+v, %v", got, err)
 		}
 	})
@@ -52,22 +56,50 @@ func TestGetOwnProfile(t *testing.T) {
 
 type profileReaderStub struct {
 	profile       dto.Profile
+	previews      []dto.Profile
 	err           error
 	setAvatarLink func(userID string, link *string) error
 	setResumeLink func(userID string, link *string) error
+	photos        []dto.ProfilePhoto
+	savePhoto     func(userID string, position int, key string) (dto.ProfilePhoto, error)
+	schedulePhoto func(key string, delay time.Duration) error
 }
 
 func (r profileReaderStub) SetAvatarLink(_ context.Context, userID string, link *string) error {
 	return r.setAvatarLink(userID, link)
 }
 
-func (r profileReaderStub) SetResumeLink(_ context.Context, userID string, link *string) error {
+func (r profileReaderStub) SaveProfilePhoto(_ context.Context, userID string, position int, key string) (dto.ProfilePhoto, error) {
+	return r.savePhoto(userID, position, key)
+}
+
+func (r profileReaderStub) GetProfilePhotos(context.Context, string) ([]dto.ProfilePhoto, error) {
+	return r.photos, r.err
+}
+
+func (profileReaderStub) DeleteProfilePhoto(context.Context, string, int) error {
+	panic("unexpected DeleteProfilePhoto call")
+}
+
+func (r profileReaderStub) SchedulePhotoCleanup(_ context.Context, key string, delay time.Duration) error {
+	if r.schedulePhoto != nil {
+		return r.schedulePhoto(key, delay)
+	}
+	return nil
+}
+
+func (r profileReaderStub) SetResumeLink(ctx context.Context, userID string, link *string, verify func(context.Context, string) error) error {
+	if link != nil {
+		if err := verify(ctx, *link); err != nil {
+			return err
+		}
+	}
 	return r.setResumeLink(userID, link)
 }
 
 func TestAvatarLink(t *testing.T) {
 	const userID = "00000000-0000-0000-0000-000000000001"
-	const avatarKey = "avatars/user-" + userID + "/example.webp"
+	const avatarKey = "avatars/user-" + userID + "/upload-1-example"
 	ctx := context.Background()
 	var savedLink *string
 	svc := NewServiceWithStorage(profileReaderStub{setAvatarLink: func(id string, link *string) error {
@@ -79,7 +111,7 @@ func TestAvatarLink(t *testing.T) {
 	}}, mediaStorageStub{exists: true})
 
 	got, err := svc.UploadAvatar(ctx, userID, avatarKey)
-	if err != nil || got != avatarKey || savedLink == nil || *savedLink != avatarKey {
+	if err != nil || got != avatarKey || savedLink == nil || !strings.HasPrefix(*savedLink, mediaKeyPrefix(avatarDirectory, userID)+"photo-") {
 		t.Fatalf("UploadAvatar() = %q, %v, stored link = %v", got, err, savedLink)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); err != nil || savedLink != nil {
@@ -98,7 +130,10 @@ func TestAvatarLinkErrors(t *testing.T) {
 	svc = NewServiceWithStorage(profileReaderStub{setAvatarLink: func(string, *string) error {
 		return profileerrors.ErrProfileNotFound
 	}}, mediaStorageStub{exists: true})
-	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
+	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/example.webp"); got != "" || !errors.Is(err, profileerrors.ErrInvalidMediaObjectKey) {
+		t.Fatalf("UploadAvatar() with a legacy key = %q, %v", got, err)
+	}
+	if got, err := svc.UploadAvatar(ctx, userID, "avatars/user-"+userID+"/upload-1-example"); got != "" || !errors.Is(err, profileerrors.ErrProfileNotFound) {
 		t.Fatalf("UploadAvatar() for a missing profile = %q, %v", got, err)
 	}
 	if err := svc.RemoveAvatar(ctx, userID); !errors.Is(err, profileerrors.ErrProfileNotFound) {
@@ -144,28 +179,93 @@ func TestResumeLink(t *testing.T) {
 func TestCatalogOperations(t *testing.T) {
 	svc := NewService(profileReaderStub{})
 	ctx := context.Background()
-	page, err := svc.ListCatalog(ctx, "owner", dto.CatalogTags, dto.CatalogQuery{Query: " Go "})
-	if err != nil || len(page.Items) != 1 || page.Items[0].Title != "Go" {
+	page, err := svc.ListCatalog(ctx, "owner", dto.CatalogTags, dto.CatalogQuery{Query: " Go ", TagType: dto.TagSkill})
+	if err != nil || len(page.Items) != 1 || page.Items[0].Title != "Go" || page.Items[0].TagType != dto.TagSkill {
 		t.Fatalf("ListCatalog() = %+v, %v", page, err)
 	}
-	term, created, err := svc.CreateCatalogTerm(ctx, "owner", dto.CatalogGoals, dto.CatalogTermInput{Title: " Go ", Scope: "GLOBAL"})
+	term, created, err := svc.CreateCatalogTerm(ctx, "owner", "ADMIN", dto.CatalogGoals, dto.CatalogTermInput{Title: " Go ", Scope: "GLOBAL"})
 	if err != nil || !created || term.Title != "Go" {
 		t.Fatalf("CreateCatalogTerm() = %+v, %v, %v", term, created, err)
 	}
-	if _, _, err := svc.CreateCatalogTerm(ctx, "owner", dto.CatalogTags, dto.CatalogTermInput{Title: "Go", Scope: "EVENT"}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+	if _, _, err := svc.CreateCatalogTerm(ctx, "owner", "ADMIN", dto.CatalogTags, dto.CatalogTermInput{Title: "Go", Scope: "EVENT", TagType: dto.TagSkill}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
 		t.Fatalf("CreateCatalogTerm() error = %v", err)
+	}
+	term, created, err = svc.CreateCatalogTerm(ctx, "owner", "ADMIN", dto.CatalogTags, dto.CatalogTermInput{Title: "Go", Scope: "GLOBAL", TagType: dto.TagInterest})
+	if err != nil || !created || term.TagType != dto.TagInterest {
+		t.Fatalf("CreateCatalogTerm() = %+v, %v, %v", term, created, err)
 	}
 }
 
-func (r profileReaderStub) ListCatalog(_ context.Context, _ dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error) {
+func TestCatalogRejectsInvalidTagTypes(t *testing.T) {
+	svc := NewService(nil)
+	for _, tt := range []struct {
+		kind    dto.CatalogKind
+		tagType dto.TagType
+	}{
+		{dto.CatalogTags, "UNKNOWN"},
+		{dto.CatalogGoals, dto.TagSkill},
+	} {
+		if _, err := svc.ListCatalog(t.Context(), "owner", tt.kind, dto.CatalogQuery{TagType: tt.tagType}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+			t.Errorf("ListCatalog(%q, %q) error = %v", tt.kind, tt.tagType, err)
+		}
+		if _, _, err := svc.CreateCatalogTerm(t.Context(), "owner", "ADMIN", tt.kind, dto.CatalogTermInput{Title: "Go", Scope: "GLOBAL", TagType: tt.tagType}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+			t.Errorf("CreateCatalogTerm(%q, %q) error = %v", tt.kind, tt.tagType, err)
+		}
+	}
+}
+
+func TestGoalsRejectEventScope(t *testing.T) {
+	svc := NewService(nil)
+	ctx := t.Context()
+	const eventID = "692eb923-518b-4b6a-9c44-71ac6727497e"
+	if _, err := svc.ListCatalog(ctx, "owner", dto.CatalogGoals, dto.CatalogQuery{EventID: eventID}); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+		t.Fatalf("list goals with eventId: %v", err)
+	}
+	for _, scope := range []string{"GLOBAL", "EVENT"} {
+		input := dto.CatalogTermInput{Title: "Go", Scope: scope, EventID: new(eventID)}
+		if _, _, err := svc.CreateCatalogTerm(ctx, "owner", "ADMIN", dto.CatalogGoals, input); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+			t.Errorf("create %s goal with eventId: %v", scope, err)
+		}
+	}
+}
+
+func TestTagSearchRejectsInvalidFilters(t *testing.T) {
+	svc := NewService(nil)
+	for _, query := range []dto.CatalogQuery{
+		{Query: "Python", Limit: 101},
+		{Query: "Python", EventID: "bad-id"},
+		{Query: "Py\x00thon"},
+	} {
+		if _, err := svc.ListCatalog(t.Context(), "owner", dto.CatalogTags, query); !errors.Is(err, profileerrors.ErrInvalidCatalogInput) {
+			t.Errorf("ListCatalog(%+v) error = %v; want invalid input", query, err)
+		}
+	}
+}
+
+func TestCreateCatalogTermRequiresAdmin(t *testing.T) {
+	svc := NewService(nil)
+	for _, kind := range []dto.CatalogKind{dto.CatalogTags, dto.CatalogGoals} {
+		for _, role := range []string{"", "STUDENT", "TEACHER"} {
+			if _, _, err := svc.CreateCatalogTerm(t.Context(), "owner", role, kind, dto.CatalogTermInput{}); !errors.Is(err, profileerrors.ErrCatalogAdminRequired) {
+				t.Errorf("CreateCatalogTerm(%q, %q) error = %v", kind, role, err)
+			}
+		}
+	}
+}
+
+func (r profileReaderStub) SearchTags(_ context.Context, query dto.CatalogQuery) (dto.CatalogPage, error) {
 	if query.Limit != 20 {
 		return dto.CatalogPage{}, errors.New("unexpected catalog limit")
 	}
-	return dto.CatalogPage{Items: []dto.CatalogTerm{{Title: query.Query}}}, r.err
+	return dto.CatalogPage{Items: []dto.CatalogTerm{{Title: query.Query, TagType: query.TagType}}}, r.err
+}
+
+func (r profileReaderStub) ListCatalog(_ context.Context, _ dto.CatalogKind, _ dto.CatalogQuery) (dto.CatalogPage, error) {
+	return dto.CatalogPage{}, r.err
 }
 
 func (r profileReaderStub) CreateCatalogTerm(_ context.Context, _ dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
-	return dto.CatalogTerm{Title: term.Title}, r.err == nil, r.err
+	return dto.CatalogTerm{Title: term.Title, TagType: term.TagType}, r.err == nil, r.err
 }
 
 func TestUpdatePrivacy(t *testing.T) {
@@ -226,6 +326,10 @@ func (r profileReaderStub) GetProfile(context.Context, string) (dto.Profile, err
 	return r.profile, r.err
 }
 
+func (r profileReaderStub) GetProfilePreviews(context.Context, string, []string) ([]dto.Profile, error) {
+	return r.previews, r.err
+}
+
 func (r profileReaderStub) GetCatalogTerms(_ context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error) {
 	terms := make([]dto.CatalogTerm, 0, len(ids))
 	for _, id := range ids {
@@ -238,16 +342,19 @@ func TestGetPublicProfile(t *testing.T) {
 	const owner = "owner"
 	const viewer = "viewer"
 	group := "Private group"
+	telegram, portfolio := "@anna_dev", "https://www.behance.net/anna"
 
 	for _, tt := range []struct {
 		name, viewer, access string
 		matches              MatchCheck
+		wantContacts         bool
 		wantErr              error
 	}{
 		{name: "unauthenticated", access: "LINKS", wantErr: profileerrors.ErrViewerRequired},
 		{name: "links", viewer: viewer, access: "LINKS"},
-		{name: "owner", viewer: owner, access: "MATCHES_ONLY"},
-		{name: "matched", viewer: viewer, access: "MATCHES_ONLY", matches: matchCheckerStub(true)},
+		{name: "links with active match", viewer: viewer, access: "LINKS", matches: matchCheckerStub(true), wantContacts: true},
+		{name: "owner", viewer: owner, access: "MATCHES_ONLY", wantContacts: true},
+		{name: "matched", viewer: viewer, access: "MATCHES_ONLY", matches: matchCheckerStub(true), wantContacts: true},
 		{name: "unmatched", viewer: viewer, access: "MATCHES_ONLY", matches: matchCheckerStub(false), wantErr: profileerrors.ErrProfileNotFound},
 		{name: "unavailable checker", viewer: viewer, access: "MATCHES_ONLY", wantErr: profileerrors.ErrMatchCheckUnavailable},
 		{name: "unknown access", viewer: viewer, access: "unknown", wantErr: profileerrors.ErrProfileNotFound},
@@ -255,8 +362,10 @@ func TestGetPublicProfile(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reader := profileReaderStub{profile: dto.Profile{
 				UserID: owner, FirstName: "Anna", LastName: "Petrova", AcademicGroup: &group,
+				Telegram: &telegram, PortfolioURL: &portfolio,
 				TagIDs: []string{"tag"}, GoalIDs: []string{"goal"},
-				Privacy: dto.Privacy{ProfileAccess: tt.access},
+				InterestedEventIDs: []string{"event"},
+				Privacy:            dto.Privacy{ProfileAccess: tt.access},
 			}}
 			svc := NewServiceWithMatchChecker(reader, tt.matches)
 			got, err := svc.GetPublicProfile(context.Background(), tt.viewer, owner)
@@ -265,8 +374,16 @@ func TestGetPublicProfile(t *testing.T) {
 			}
 			if tt.wantErr == nil && (got.UserID != owner || got.DisplayName != "Anna Petrova" ||
 				got.AcademicGroup != "" || len(got.Tags) != 1 || got.Tags[0].ID != "tag" ||
+				len(got.InterestedEventIDs) != 1 || got.InterestedEventIDs[0] != "event" ||
 				len(got.Goals) != 1 || got.Goals[0].ID != "goal") {
 				t.Fatalf("unexpected public profile: %+v", got)
+			}
+			if tt.wantContacts {
+				if got.Telegram != &telegram || got.PortfolioURL != &portfolio {
+					t.Fatalf("expected both contacts for %q", tt.name)
+				}
+			} else if got.Telegram != nil || got.PortfolioURL != nil {
+				t.Fatalf("expected contacts to be hidden for %q", tt.name)
 			}
 		})
 	}
