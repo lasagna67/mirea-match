@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"strings"
 
 	pb "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/dto"
@@ -11,6 +12,23 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+func (h *Chat) CreateChat(ctx context.Context, req *pb.CreateChatRequest) (*pb.CreateChatResponse, error) {
+	if h.dialogs == nil {
+		return nil, status.Error(codes.Unavailable, "chat storage unavailable")
+	}
+	first := req.GetFirstUserId()
+	chat, created, err := h.dialogs.CreateChat(ctx, dto.CreateChatInput{
+		UserID:       strings.ToLower(first),
+		FirstUserID:  first,
+		SecondUserID: req.GetSecondUserId(),
+		Type:         dto.ChatTypeDirect,
+	})
+	if err != nil {
+		return nil, dialogError(err)
+	}
+	return &pb.CreateChatResponse{ChatId: chat.ID, Created: created}, nil
+}
 
 func (h *Chat) GetChat(ctx context.Context, req *pb.GetChatRequest) (*pb.GetChatResponse, error) {
 	userID, err := h.dialogViewer(ctx)

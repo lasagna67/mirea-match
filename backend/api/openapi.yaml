@@ -923,7 +923,8 @@ paths:
         description: INTEREST или SKILL.
       - name: q
         in: query
-        description: Поиск по названию.
+        description: Поиск по названию. Сначала точные совпадения, затем начало и часть названия.
+          Для запроса от четырёх символов добавляются похожие названия с учётом опечаток.
         schema:
           type: string
           minLength: 1
