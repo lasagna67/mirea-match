@@ -39,7 +39,7 @@ func TestListDiscoveryCandidates(t *testing.T) {
 		}
 		return &authv1.ListStudentIdsResponse{UserIds: []string{first, swiped, last}, HasMore: true}
 	})
-	h := New(service.New(students, profiles, swipeStoreStub{excluded: []string{swiped}}))
+	h := New(service.New(students, profiles, swipeStoreStub{excluded: []string{swiped}}, nil))
 	cursor := base64.RawURLEncoding.EncodeToString([]byte(discoveryViewer))
 	page, err := h.ListDiscoveryCandidates(t.Context(), &matchv1.ListDiscoveryCandidatesRequest{
 		ViewerId: discoveryViewer, Mode: "FRIENDS", Cursor: cursor, Limit: 3,
@@ -72,7 +72,7 @@ func TestListDiscoveryErrors(t *testing.T) {
 		students := discoveryStudentsStub(func(*authv1.ListStudentIdsRequest) *authv1.ListStudentIdsResponse {
 			return &authv1.ListStudentIdsResponse{UserIds: []string{"f48b72dd-f191-4d2a-abb8-13213955e997"}}
 		})
-		h := New(service.New(students, profiles, swipeStoreStub{}))
+		h := New(service.New(students, profiles, swipeStoreStub{}, nil))
 		_, err := h.ListDiscoveryCandidates(t.Context(), &matchv1.ListDiscoveryCandidatesRequest{
 			ViewerId: discoveryViewer, Mode: tt.mode, EventId: tt.eventID, Cursor: tt.cursor,
 		})
@@ -92,8 +92,17 @@ func (s swipeStoreStub) ExcludedCandidates(context.Context, string, []string) ([
 	return s.excluded, nil
 }
 
-func (s swipeStoreStub) Apply(_ context.Context, viewerID, targetID, decision string) (bool, error) {
-	return s.apply(viewerID, targetID, decision)
+func (s swipeStoreStub) Apply(_ context.Context, viewerID, targetID, decision string) (bool, *repo.Match, error) {
+	saved, err := s.apply(viewerID, targetID, decision)
+	return saved, nil, err
+}
+
+func (s swipeStoreStub) GetMatch(context.Context, string, string) (repo.Match, error) {
+	return repo.Match{}, repo.ErrMatchNotFound
+}
+
+func (s swipeStoreStub) ListConfirmed(context.Context, string, *time.Time, string, int) ([]repo.Match, error) {
+	return nil, nil
 }
 
 func (s swipeStoreStub) ListIncoming(_ context.Context, viewerID string, before *time.Time, beforeID string, limit int) ([]repo.IncomingLike, error) {

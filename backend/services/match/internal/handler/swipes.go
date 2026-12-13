@@ -12,10 +12,11 @@ func (h *Handler) ApplySwipe(ctx context.Context, req *matchv1.ApplySwipeRequest
 	if req.GetViewerId() == "" {
 		return nil, status.Error(codes.Unauthenticated, "viewer ID is required")
 	}
-	if err := h.service.ApplySwipe(ctx, req.GetViewerId(), req.GetTargetUserId(), req.GetDecision()); err != nil {
+	matched, err := h.service.ApplySwipe(ctx, req.GetViewerId(), req.GetTargetUserId(), req.GetDecision())
+	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &matchv1.ApplySwipeResponse{}, nil
+	return &matchv1.ApplySwipeResponse{Match: matched}, nil
 }
 
 func (h *Handler) ListIncomingLikes(ctx context.Context, req *matchv1.ListIncomingLikesRequest) (*matchv1.ListIncomingLikesResponse, error) {

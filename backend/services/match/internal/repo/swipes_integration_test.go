@@ -2,6 +2,8 @@ package repo
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"os"
 	"slices"
 	"testing"
@@ -22,19 +24,21 @@ func TestSwipesWithPostgres(t *testing.T) {
 		t.Fatal("invalid Match test DSN")
 	}
 	t.Cleanup(pool.Close)
-	var viewer, first, second, canceled, confirmed, concurrent string
+	var viewer, first, second, confirmed, concurrent string
 	if err := pool.QueryRow(ctx, `SELECT gen_random_uuid()::text, gen_random_uuid()::text, gen_random_uuid()::text,
-		gen_random_uuid()::text, gen_random_uuid()::text, gen_random_uuid()::text`).Scan(&viewer, &first, &second, &canceled, &confirmed, &concurrent); err != nil {
+		gen_random_uuid()::text, gen_random_uuid()::text`).Scan(&viewer, &first, &second, &confirmed, &concurrent); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		users := []string{viewer, first, second, confirmed, concurrent}
 		for _, query := range []string{
-			"DELETE FROM matches WHERE receiver_id = $1::text::uuid",
-			"DELETE FROM swipes WHERE sender_id = $1::text::uuid OR receiver_id = $1::text::uuid",
+			"DELETE FROM outbox WHERE match_id IN (SELECT id FROM matches WHERE sender_id = ANY($1::text[]::uuid[]))",
+			"DELETE FROM matches WHERE sender_id = ANY($1::text[]::uuid[])",
+			"DELETE FROM swipes WHERE sender_id = ANY($1::text[]::uuid[])",
 		} {
-			if _, err := pool.Exec(ctx, query, viewer); err != nil {
+			if _, err := pool.Exec(ctx, query, users); err != nil {
 				t.Error(err)
 			}
 		}
@@ -42,7 +46,7 @@ func TestSwipesWithPostgres(t *testing.T) {
 	store := NewSwipes(pool)
 	apply := func(sender, receiver, decision string, want bool) {
 		t.Helper()
-		saved, err := store.Apply(ctx, sender, receiver, decision)
+		saved, _, err := store.Apply(ctx, sender, receiver, decision)
 		if err != nil || saved != want {
 			t.Fatalf("apply %s from %s to %s = %v, %v, want %v", decision, sender, receiver, saved, err, want)
 		}
@@ -121,17 +125,15 @@ func TestSwipesWithPostgres(t *testing.T) {
 		t.Fatalf("incoming likes included a reciprocal like: %v", likes)
 	}
 
-	apply(canceled, viewer, "LIKE", true)
 	apply(confirmed, viewer, "LIKE", true)
 	exec(`INSERT INTO matches (sender_id, receiver_id, status)
-		VALUES ($1::text::uuid, $3::text::uuid, 'CANCELED'), ($2::text::uuid, $3::text::uuid, 'CONFIRMED')`, canceled, confirmed, viewer)
-	apply(viewer, canceled, "LIKE", false)
+		VALUES ($1::text::uuid, $2::text::uuid, 'CONFIRMED')`, confirmed, viewer)
 	apply(viewer, confirmed, "DISLIKE", false)
 	if likes := list(nil, "", 10); len(likes) != 1 || likes[0].SenderID != second {
 		t.Fatalf("incoming likes included matched pairs: %v", likes)
 	}
-	excluded, err := store.ExcludedCandidates(ctx, viewer, []string{first, second, canceled, confirmed})
-	if err != nil || len(excluded) != 3 || !slices.Contains(excluded, first) || !slices.Contains(excluded, canceled) || !slices.Contains(excluded, confirmed) {
+	excluded, err := store.ExcludedCandidates(ctx, viewer, []string{first, second, confirmed})
+	if err != nil || len(excluded) != 2 || !slices.Contains(excluded, first) || !slices.Contains(excluded, confirmed) {
 		t.Fatalf("unexpected Discovery exclusions: %v, %v", excluded, err)
 	}
 
@@ -142,7 +144,7 @@ func TestSwipesWithPostgres(t *testing.T) {
 	results := make(chan result, 2)
 	for _, decision := range []string{"LIKE", "DISLIKE"} {
 		go func() {
-			saved, err := store.Apply(ctx, viewer, concurrent, decision)
+			saved, _, err := store.Apply(ctx, viewer, concurrent, decision)
 			results <- result{saved, err}
 		}()
 	}
@@ -150,4 +152,67 @@ func TestSwipesWithPostgres(t *testing.T) {
 	if a.err != nil || b.err != nil || a.saved == b.saved {
 		t.Fatalf("concurrent swipes should save one decision: %+v, %+v", a, b)
 	}
+
+	t.Run("mutual likes publish one confirmation", func(t *testing.T) {
+		type swipe struct {
+			match *Match
+			err   error
+		}
+		both := make(chan swipe, 2)
+		for _, pair := range [][2]string{{first, second}, {second, first}} {
+			go func() {
+				_, m, err := store.Apply(ctx, pair[0], pair[1], "LIKE")
+				both <- swipe{m, err}
+			}()
+		}
+		one, two := <-both, <-both
+		if one.err != nil || two.err != nil || (one.match == nil) == (two.match == nil) {
+			t.Fatalf("mutual likes must create one match: %+v, %+v", one, two)
+		}
+		m := one.match
+		if m == nil {
+			m = two.match
+		}
+		if m.Status != "CONFIRMED" {
+			t.Fatalf("new match status = %s", m.Status)
+		}
+		if _, replay, err := store.Apply(ctx, second, first, "LIKE"); err != nil || replay == nil || replay.ID != m.ID {
+			t.Fatalf("retry returned %v, %v", replay, err)
+		}
+		if _, err := store.GetMatch(ctx, viewer, m.ID); !errors.Is(err, ErrMatchNotFound) {
+			t.Fatalf("outsider lookup error = %v", err)
+		}
+		for _, member := range []string{first, second} {
+			confirmed, err := store.GetMatch(ctx, member, m.ID)
+			if err != nil || confirmed.Status != "CONFIRMED" || confirmed.ID != m.ID {
+				t.Fatalf("lookup = %+v, %v", confirmed, err)
+			}
+		}
+		failure := errors.New("test broker unavailable")
+		if sent, err := store.PublishNext(ctx, func(context.Context, string, []byte) error { return failure }); sent || !errors.Is(err, failure) {
+			t.Fatalf("publish failure = %v, %v", sent, err)
+		}
+		confirmations := 0
+		for {
+			sent, err := store.PublishNext(ctx, func(_ context.Context, id string, payload []byte) error {
+				if id == m.ID {
+					var body map[string]string
+					if err := json.Unmarshal(payload, &body); err != nil || body["match_id"] != id || body["first_user_id"] != m.SenderID || body["second_user_id"] != m.ReceiverID {
+						t.Fatalf("unexpected payload %s: %v", payload, err)
+					}
+					confirmations++
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !sent {
+				break
+			}
+		}
+		if confirmations != 1 {
+			t.Fatalf("published %d confirmations, want one", confirmations)
+		}
+	})
 }

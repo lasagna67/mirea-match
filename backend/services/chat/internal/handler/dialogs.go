@@ -24,6 +24,18 @@ func (h *Chat) GetChat(ctx context.Context, req *pb.GetChatRequest) (*pb.GetChat
 	return &pb.GetChatResponse{Chat: chatDetails(chat)}, nil
 }
 
+func (h *Chat) GetMatchChat(ctx context.Context, req *pb.GetMatchChatRequest) (*pb.GetMatchChatResponse, error) {
+	userID, err := h.dialogViewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := h.dialogs.FindMatchChat(ctx, userID, req.GetMatchId())
+	if err != nil {
+		return nil, dialogError(err)
+	}
+	return &pb.GetMatchChatResponse{ChatId: id}, nil
+}
+
 func (h *Chat) ListChats(ctx context.Context, req *pb.ListChatsRequest) (*pb.ListChatsResponse, error) {
 	userID, err := h.dialogViewer(ctx)
 	if err != nil {

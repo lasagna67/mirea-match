@@ -129,6 +129,19 @@ func TestChatRepository(t *testing.T) {
 	t.Run("stream sends ack and delivers saved reply", func(t *testing.T) {
 		testChatStream(t, store, chat.ID, sender, otherUser, saved.ID)
 	})
+	t.Run("match chat lookup and idempotent confirmation", func(t *testing.T) {
+		found, err := store.FindMatchChat(ctx, sender, matchID)
+		if err != nil || found == nil || *found != chat.ID {
+			t.Fatalf("find chat by match = %v, %v", found, err)
+		}
+		const outsider = "00000000-0000-0000-0000-000000000075"
+		if found, err := store.FindMatchChat(ctx, outsider, matchID); err != nil || found != nil {
+			t.Fatalf("outsider found chat = %v, %v", found, err)
+		}
+		if id, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeDirect, &matchID); err != nil || created || id != chat.ID {
+			t.Fatalf("repeat confirmation = %q, %t, %v", id, created, err)
+		}
+	})
 }
 
 type messagePublisherFunc func(context.Context, dto.Message) error

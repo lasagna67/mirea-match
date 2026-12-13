@@ -71,7 +71,7 @@ func (h Handler) get(w http.ResponseWriter, r *http.Request) {
 func (m Match) complete() bool {
 	if !httpinput.IsUUID(m.MatchID) || !httpinput.IsUUID(m.Participant.UserID) ||
 		m.Participant.DisplayName == "" || m.MatchedAt.IsZero() ||
-		(m.Status != "CONFIRMED" && m.Status != "CANCELED") {
+		m.Status != "CONFIRMED" {
 		return false
 	}
 	switch m.ChatStatus {

@@ -11,6 +11,8 @@ service MatchService {
   rpc ListDiscoveryCandidates(ListDiscoveryCandidatesRequest) returns (ListDiscoveryCandidatesResponse);
   rpc ApplySwipe(ApplySwipeRequest) returns (ApplySwipeResponse);
   rpc ListIncomingLikes(ListIncomingLikesRequest) returns (ListIncomingLikesResponse);
+  rpc ListConfirmedMatches(ListConfirmedMatchesRequest) returns (ListConfirmedMatchesResponse);
+  rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
 }
 
 message ListDiscoveryCandidatesRequest {
@@ -32,7 +34,9 @@ message ApplySwipeRequest {
   string decision = 3;
 }
 
-message ApplySwipeResponse {}
+message ApplySwipeResponse {
+  Match match = 1;
+}
 
 message ListIncomingLikesRequest {
   string viewer_id = 1;
@@ -48,4 +52,33 @@ message ListIncomingLikesResponse {
 message IncomingLike {
   profile.v1.BatchPublicProfile sender = 1;
   google.protobuf.Timestamp created_at = 2;
+}
+
+message ListConfirmedMatchesRequest {
+  string viewer_id = 1;
+  string cursor = 2;
+  int32 limit = 3;
+}
+
+message ListConfirmedMatchesResponse {
+  repeated Match items = 1;
+  optional string next_cursor = 2;
+}
+
+message GetMatchRequest {
+  string viewer_id = 1;
+  string match_id = 2;
+}
+
+message GetMatchResponse {
+  Match match = 1;
+}
+
+message Match {
+  string match_id = 1;
+  profile.v1.BatchPublicProfile participant = 2;
+  string status = 3;
+  string chat_status = 4;
+  optional string chat_id = 5;
+  google.protobuf.Timestamp matched_at = 6;
 }

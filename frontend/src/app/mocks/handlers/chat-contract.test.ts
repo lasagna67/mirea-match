@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { decodeChatCommand, decodeChatEvent } from '@/entities/chat/model/protocol'
 import type { ChatCommand } from '@/entities/chat/model/protocol'
 
-import { createMockChat, detachMockMatchChat } from '../data/chats'
+import { createMockChat } from '../data/chats'
 import { mockProfiles } from '../data/profiles'
 
 const require = createRequire(import.meta.url)
@@ -173,15 +173,6 @@ it('emits contract frames for both participants and rejects an unrelated or malf
   expect(decodeChatCommand(malformed)).toBeUndefined()
   teacher.raw(malformed)
   expect(await teacher.next('error')).toMatchObject({ payload: { error: { code: 'BAD_REQUEST' } } })
-  detachMockMatchChat(chatId)
-  expect(await teacher.next('chatDeleted')).toMatchObject({
-    type: 'chat.deleted',
-    payload: { chatId },
-  })
-  expect(await student.next('chatDeleted')).toMatchObject({
-    type: 'chat.deleted',
-    payload: { chatId },
-  })
   expect(admin.received).toEqual([])
 })
 

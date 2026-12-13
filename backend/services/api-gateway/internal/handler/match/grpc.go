@@ -15,7 +15,7 @@ type grpcMatch struct {
 
 func NewGRPCHandler(client matchv1.MatchServiceClient) Handler {
 	backend := grpcMatch{client: client}
-	return Handler{Discovery: backend, Swipes: backend}
+	return Handler{Backend: backend}
 }
 
 func (b grpcMatch) ListDiscovery(ctx context.Context, userID string, query DiscoveryQuery) (DiscoveryPage, error) {
@@ -50,8 +50,62 @@ func (b grpcMatch) ListDiscovery(ctx context.Context, userID string, query Disco
 func (b grpcMatch) ApplySwipe(ctx context.Context, userID, targetUserID, decision string) (*Match, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	_, err := b.client.ApplySwipe(ctx, &matchv1.ApplySwipeRequest{ViewerId: userID, TargetUserId: targetUserID, Decision: decision})
-	return nil, err
+	response, err := b.client.ApplySwipe(ctx, &matchv1.ApplySwipeRequest{ViewerId: userID, TargetUserId: targetUserID, Decision: decision})
+	if err != nil {
+		return nil, err
+	}
+	if response == nil {
+		return nil, status.Error(codes.Internal, "Match returned no swipe result")
+	}
+	if response.GetMatch() == nil {
+		return nil, nil
+	}
+	item, err := fromGRPCMatch(response.GetMatch())
+	return &item, err
+}
+
+func (b grpcMatch) ListConfirmedMatches(ctx context.Context, userID string, pagination Pagination) (Page, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	response, err := b.client.ListConfirmedMatches(ctx, &matchv1.ListConfirmedMatchesRequest{
+		ViewerId: userID, Cursor: pagination.Cursor, Limit: int32(pagination.Limit),
+	})
+	if err != nil {
+		return Page{}, err
+	}
+	if response == nil {
+		return Page{}, status.Error(codes.Internal, "Match returned no confirmed matches page")
+	}
+	page := Page{Items: make([]Match, 0, len(response.GetItems())), NextCursor: response.NextCursor}
+	for _, raw := range response.GetItems() {
+		item, err := fromGRPCMatch(raw)
+		if err != nil {
+			return Page{}, err
+		}
+		page.Items = append(page.Items, item)
+	}
+	return page, nil
+}
+
+func (b grpcMatch) GetMatch(ctx context.Context, userID, matchID string) (Match, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	response, err := b.client.GetMatch(ctx, &matchv1.GetMatchRequest{ViewerId: userID, MatchId: matchID})
+	if err != nil {
+		return Match{}, err
+	}
+	return fromGRPCMatch(response.GetMatch())
+}
+
+func fromGRPCMatch(item *matchv1.Match) (Match, error) {
+	peer := item.GetParticipant()
+	if peer == nil || !item.GetMatchedAt().IsValid() {
+		return Match{}, status.Error(codes.Internal, "Match returned an invalid item")
+	}
+	return Match{
+		MatchID: item.GetMatchId(), Participant: UserPreview{UserID: peer.GetUserId(), DisplayName: peer.GetDisplayName(), AvatarURL: peer.AvatarUrl},
+		Status: item.GetStatus(), ChatStatus: item.ChatStatus, ChatID: item.ChatId, MatchedAt: item.GetMatchedAt().AsTime(),
+	}, nil
 }
 
 func (b grpcMatch) ListIncomingLikes(ctx context.Context, userID string, pagination Pagination) (IncomingLikePage, error) {

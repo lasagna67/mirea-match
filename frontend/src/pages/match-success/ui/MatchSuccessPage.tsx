@@ -6,7 +6,7 @@ import { Blend } from 'lucide-react'
 
 import { useNavigate, useParams } from 'react-router'
 
-import { CancelMatchButton, matchQueries } from '@/entities/match'
+import { matchQueries } from '@/entities/match'
 
 import { profileQueries } from '@/entities/profile'
 
@@ -128,13 +128,11 @@ export function MatchSuccessPage() {
 
               <div className="space-y-3">
                 <h1 className="text-4xl font-extrabold tracking-tight text-foreground">
-                  {match.status === 'CANCELED' ? 'Мэтч отменён' : 'У вас мэтч!'}
+                  У вас мэтч!
                 </h1>
 
                 <p className="text-sm leading-relaxed text-secondary">
-                  {match.status === 'CANCELED'
-                    ? 'Контакты недоступны.'
-                    : `Вы и ${match.participant.displayName} проявили взаимный интерес.`}
+                  Вы и {match.participant.displayName} проявили взаимный интерес.
                 </p>
               </div>
             </motion.section>
@@ -143,7 +141,6 @@ export function MatchSuccessPage() {
               role={role ?? (account?.role === 'STUDENT' ? 'student' : '')}
               match={match}
             />
-            <CancelMatchButton match={match} />
           </>
         )}
 

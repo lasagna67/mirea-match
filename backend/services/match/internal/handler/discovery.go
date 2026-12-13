@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	matchv1 "github.com/lasagna67/mirea-match/backend/api/gen/match/v1"
+	"github.com/lasagna67/mirea-match/backend/services/match/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/match/internal/service"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
@@ -39,7 +40,7 @@ func rpcError(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, service.ErrEventDiscoveryUnavailable):
 		return status.Error(codes.Unavailable, err.Error())
-	case errors.Is(err, service.ErrCandidateNotFound):
+	case errors.Is(err, service.ErrCandidateNotFound), errors.Is(err, repo.ErrMatchNotFound):
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, service.ErrSwipeConflict):
 		return status.Error(codes.FailedPrecondition, err.Error())

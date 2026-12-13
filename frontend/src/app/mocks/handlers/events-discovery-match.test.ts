@@ -90,7 +90,7 @@ it('combines different filters, pages through swipe removals and excludes hidden
   expect((await discoveryApi.getList(filters)).items).toEqual([])
 })
 
-it('expires only dislikes, creates one match, advances chat readiness and revokes contacts on cancellation', async () => {
+it('expires only dislikes, creates one match, advances chat readiness and reveals contacts', async () => {
   await matchApi.swipe(maria, { decision: 'DISLIKE' })
   vi.setSystemTime(new Date('2027-01-16T12:00:00Z'))
   await matchApi.swipe(maria, { decision: 'DISLIKE' })
@@ -109,12 +109,4 @@ it('expires only dislikes, creates one match, advances chat readiness and revoke
     chatId: expect.stringMatching(/^[\da-f-]{36}$/),
   })
   expect(await getPublicProfile(maria, undefined, 'student')).toHaveProperty('telegram')
-  expect(await matchApi.cancel(ready.matchId)).toMatchObject({
-    status: 'CANCELED',
-    chatStatus: null,
-    chatId: null,
-  })
-  expect(await matchApi.cancel(ready.matchId)).toMatchObject({ status: 'CANCELED' })
-  expect(await getPublicProfile(maria, undefined, 'student')).not.toHaveProperty('telegram')
-  await expect(matchApi.swipe(maria, { decision: 'LIKE' })).rejects.toMatchObject({ status: 409 })
 })

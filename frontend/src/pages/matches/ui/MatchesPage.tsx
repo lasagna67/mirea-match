@@ -4,7 +4,7 @@ import { UsersRound, MessageCircle } from 'lucide-react'
 
 import { Navigate } from 'react-router'
 
-import { CancelMatchButton, MatchCard, matchQueries } from '@/entities/match'
+import { MatchCard, matchQueries } from '@/entities/match'
 
 import { useSearchNavigationStore } from '@/entities/discovery'
 
@@ -155,17 +155,15 @@ export function MatchesPage() {
               />
             ) : confirmedItems.length ? (
               confirmedItems.map((match) => (
-                <div key={match.matchId}>
-                  <MatchCard
-                    match={match}
-                    to={
-                      match.chatStatus === 'READY' && match.chatId
-                        ? `/chats/${encodeURIComponent(match.chatId)}`
-                        : `/matches/${encodeURIComponent(match.matchId)}/success`
-                    }
-                  />
-                  <CancelMatchButton match={match} />
-                </div>
+                <MatchCard
+                  key={match.matchId}
+                  match={match}
+                  to={
+                    match.chatStatus === 'READY' && match.chatId
+                      ? `/chats/${encodeURIComponent(match.chatId)}`
+                      : `/matches/${encodeURIComponent(match.matchId)}/success`
+                  }
+                />
               ))
             ) : (
               <Card className="space-y-3 py-8 text-center">

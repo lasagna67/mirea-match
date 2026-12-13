@@ -22,6 +22,8 @@ const (
 	MatchService_ListDiscoveryCandidates_FullMethodName = "/match.v1.MatchService/ListDiscoveryCandidates"
 	MatchService_ApplySwipe_FullMethodName              = "/match.v1.MatchService/ApplySwipe"
 	MatchService_ListIncomingLikes_FullMethodName       = "/match.v1.MatchService/ListIncomingLikes"
+	MatchService_ListConfirmedMatches_FullMethodName    = "/match.v1.MatchService/ListConfirmedMatches"
+	MatchService_GetMatch_FullMethodName                = "/match.v1.MatchService/GetMatch"
 )
 
 // MatchServiceClient is the client API for MatchService service.
@@ -31,6 +33,8 @@ type MatchServiceClient interface {
 	ListDiscoveryCandidates(ctx context.Context, in *ListDiscoveryCandidatesRequest, opts ...grpc.CallOption) (*ListDiscoveryCandidatesResponse, error)
 	ApplySwipe(ctx context.Context, in *ApplySwipeRequest, opts ...grpc.CallOption) (*ApplySwipeResponse, error)
 	ListIncomingLikes(ctx context.Context, in *ListIncomingLikesRequest, opts ...grpc.CallOption) (*ListIncomingLikesResponse, error)
+	ListConfirmedMatches(ctx context.Context, in *ListConfirmedMatchesRequest, opts ...grpc.CallOption) (*ListConfirmedMatchesResponse, error)
+	GetMatch(ctx context.Context, in *GetMatchRequest, opts ...grpc.CallOption) (*GetMatchResponse, error)
 }
 
 type matchServiceClient struct {
@@ -71,6 +75,26 @@ func (c *matchServiceClient) ListIncomingLikes(ctx context.Context, in *ListInco
 	return out, nil
 }
 
+func (c *matchServiceClient) ListConfirmedMatches(ctx context.Context, in *ListConfirmedMatchesRequest, opts ...grpc.CallOption) (*ListConfirmedMatchesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConfirmedMatchesResponse)
+	err := c.cc.Invoke(ctx, MatchService_ListConfirmedMatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *matchServiceClient) GetMatch(ctx context.Context, in *GetMatchRequest, opts ...grpc.CallOption) (*GetMatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMatchResponse)
+	err := c.cc.Invoke(ctx, MatchService_GetMatch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MatchServiceServer is the server API for MatchService service.
 // All implementations must embed UnimplementedMatchServiceServer
 // for forward compatibility.
@@ -78,6 +102,8 @@ type MatchServiceServer interface {
 	ListDiscoveryCandidates(context.Context, *ListDiscoveryCandidatesRequest) (*ListDiscoveryCandidatesResponse, error)
 	ApplySwipe(context.Context, *ApplySwipeRequest) (*ApplySwipeResponse, error)
 	ListIncomingLikes(context.Context, *ListIncomingLikesRequest) (*ListIncomingLikesResponse, error)
+	ListConfirmedMatches(context.Context, *ListConfirmedMatchesRequest) (*ListConfirmedMatchesResponse, error)
+	GetMatch(context.Context, *GetMatchRequest) (*GetMatchResponse, error)
 	mustEmbedUnimplementedMatchServiceServer()
 }
 
@@ -96,6 +122,12 @@ func (UnimplementedMatchServiceServer) ApplySwipe(context.Context, *ApplySwipeRe
 }
 func (UnimplementedMatchServiceServer) ListIncomingLikes(context.Context, *ListIncomingLikesRequest) (*ListIncomingLikesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListIncomingLikes not implemented")
+}
+func (UnimplementedMatchServiceServer) ListConfirmedMatches(context.Context, *ListConfirmedMatchesRequest) (*ListConfirmedMatchesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListConfirmedMatches not implemented")
+}
+func (UnimplementedMatchServiceServer) GetMatch(context.Context, *GetMatchRequest) (*GetMatchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMatch not implemented")
 }
 func (UnimplementedMatchServiceServer) mustEmbedUnimplementedMatchServiceServer() {}
 func (UnimplementedMatchServiceServer) testEmbeddedByValue()                      {}
@@ -172,6 +204,42 @@ func _MatchService_ListIncomingLikes_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MatchService_ListConfirmedMatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListConfirmedMatchesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MatchServiceServer).ListConfirmedMatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MatchService_ListConfirmedMatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MatchServiceServer).ListConfirmedMatches(ctx, req.(*ListConfirmedMatchesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MatchService_GetMatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMatchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MatchServiceServer).GetMatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MatchService_GetMatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MatchServiceServer).GetMatch(ctx, req.(*GetMatchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MatchService_ServiceDesc is the grpc.ServiceDesc for MatchService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -190,6 +258,14 @@ var MatchService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListIncomingLikes",
 			Handler:    _MatchService_ListIncomingLikes_Handler,
+		},
+		{
+			MethodName: "ListConfirmedMatches",
+			Handler:    _MatchService_ListConfirmedMatches_Handler,
+		},
+		{
+			MethodName: "GetMatch",
+			Handler:    _MatchService_GetMatch_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

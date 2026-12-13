@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
+	chatv1 "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/match/internal/repo"
 	"google.golang.org/grpc"
@@ -33,19 +34,26 @@ type ProfileClient interface {
 }
 
 type SwipeStore interface {
-	Apply(context.Context, string, string, string) (bool, error)
+	Apply(context.Context, string, string, string) (bool, *repo.Match, error)
 	ListIncoming(context.Context, string, *time.Time, string, int) ([]repo.IncomingLike, error)
 	ExcludedCandidates(context.Context, string, []string) ([]string, error)
+	GetMatch(context.Context, string, string) (repo.Match, error)
+	ListConfirmed(context.Context, string, *time.Time, string, int) ([]repo.Match, error)
+}
+
+type ChatClient interface {
+	GetMatchChat(context.Context, *chatv1.GetMatchChatRequest, ...grpc.CallOption) (*chatv1.GetMatchChatResponse, error)
 }
 
 type Match struct {
 	students StudentSource
 	profiles ProfileClient
 	swipes   SwipeStore
+	chats    ChatClient
 }
 
-func New(students StudentSource, profiles ProfileClient, swipes SwipeStore) *Match {
-	return &Match{students: students, profiles: profiles, swipes: swipes}
+func New(students StudentSource, profiles ProfileClient, swipes SwipeStore, chats ChatClient) *Match {
+	return &Match{students: students, profiles: profiles, swipes: swipes, chats: chats}
 }
 
 func (s *Match) ListDiscovery(ctx context.Context, viewerID, mode, eventID, cursor string, limit int32) ([]*profilev1.PublicProfile, *string, error) {

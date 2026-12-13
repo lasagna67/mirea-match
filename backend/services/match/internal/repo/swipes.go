@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -20,31 +21,67 @@ func NewSwipes(pool *pgxpool.Pool) *Swipes {
 	return &Swipes{pool: pool}
 }
 
-// Apply returns false for a conflicting decision or an existing match. The upsert
-// keeps a repeated swipe's timestamp and serializes concurrent writes to the pair.
-func (r *Swipes) Apply(ctx context.Context, senderID, receiverID, decision string) (bool, error) {
+// Apply serializes both directions of the pair so simultaneous likes create one match.
+func (r *Swipes) Apply(ctx context.Context, senderID, receiverID, decision string) (bool, *Match, error) {
+	first, second := strings.ToLower(senderID), strings.ToLower(receiverID)
+	if first > second {
+		first, second = second, first
+	}
 	const expired = "swipes.type = 'DISLIKE' AND swipes.updated_at <= now() - " + dislikeWindow
 	const query = `
 		INSERT INTO swipes (sender_id, receiver_id, type)
-		SELECT $1::text::uuid, $2::text::uuid, $3::text::swipe_type
-		WHERE NOT EXISTS (
-		    SELECT 1 FROM matches m
-		    WHERE LEAST(m.sender_id, m.receiver_id) = LEAST($1::text::uuid, $2::text::uuid)
-		      AND GREATEST(m.sender_id, m.receiver_id) = GREATEST($1::text::uuid, $2::text::uuid)
-		)
+		VALUES ($1::text::uuid, $2::text::uuid, $3::text::swipe_type)
 		ON CONFLICT (sender_id, receiver_id) DO UPDATE SET
 		    type = CASE WHEN ` + expired + ` THEN excluded.type ELSE swipes.type END,
 		    created_at = CASE WHEN ` + expired + ` THEN excluded.created_at ELSE swipes.created_at END,
 		    updated_at = CASE WHEN ` + expired + ` THEN excluded.updated_at ELSE swipes.updated_at END
 		RETURNING type::text`
-	var saved string
-	if err := r.pool.QueryRow(ctx, query, senderID, receiverID, decision).Scan(&saved); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
+	var accepted bool
+	var match *Match
+	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "match:"+first+":"+second); err != nil {
+			return err
 		}
-		return false, fmt.Errorf("save swipe: %w", err)
+		const existing = `SELECT ` + matchColumns + ` FROM matches
+			WHERE LEAST(sender_id, receiver_id) = $1::text::uuid
+			  AND GREATEST(sender_id, receiver_id) = $2::text::uuid`
+		current, err := readMatch(tx.QueryRow(ctx, existing, first, second))
+		if err == nil {
+			if current.Status == "CONFIRMED" && decision == "LIKE" {
+				accepted, match = true, &current
+			}
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+
+		var saved string
+		if err := tx.QueryRow(ctx, query, senderID, receiverID, decision).Scan(&saved); err != nil {
+			return err
+		}
+		accepted = saved == decision
+		if !accepted || decision != "LIKE" {
+			return nil
+		}
+		const confirm = `INSERT INTO matches (sender_id, receiver_id)
+			SELECT $3::text::uuid, $4::text::uuid FROM swipes
+			WHERE sender_id = $2::text::uuid AND receiver_id = $1::text::uuid AND type = 'LIKE'
+			RETURNING ` + matchColumns
+		current, err = readMatch(tx.QueryRow(ctx, confirm, senderID, receiverID, first, second))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		match = &current
+		return enqueueMatchConfirmation(ctx, tx, current)
+	})
+	if err != nil {
+		return false, nil, fmt.Errorf("save swipe and match: %w", err)
 	}
-	return saved == decision, nil
+	return accepted, match, nil
 }
 
 type IncomingLike struct {

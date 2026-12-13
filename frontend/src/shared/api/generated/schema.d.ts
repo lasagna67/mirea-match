@@ -253,7 +253,7 @@ export interface paths {
         };
         /**
          * Получить кандидатов для свайпов
-         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен; отменённые пары пока исключаются (x-open-items).
+         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен.
          */
         get: operations["listDiscoveryCandidates"];
         put?: never;
@@ -274,7 +274,7 @@ export interface paths {
         get?: never;
         /**
          * Сохранить свайп по анкете
-         * @description Глобальный свайп по направленной паре, только STUDENT с COMPLETE на доступного студента. LIKE бессрочный; отзыв не поддерживается. DISLIKE действует 7 дней; повтор до истечения не продлевает срок. Встречный LIKE создаёт один CONFIRMED мэтч и outbox событие. Повтор без дубликатов; чат создаётся автоматически. Нельзя свайпать себя, активные и отменённые пары.
+         * @description Глобальный свайп по направленной паре, только STUDENT с COMPLETE на доступного студента. LIKE бессрочный; отзыв не поддерживается. DISLIKE действует 7 дней; повтор до истечения не продлевает срок. Встречный LIKE создаёт один CONFIRMED мэтч и outbox событие. Повтор возвращает существующий мэтч; чат создаётся автоматически. Свайп по собственной анкете запрещён.
          */
         put: operations["applySwipe"];
         post?: never;
@@ -293,7 +293,7 @@ export interface paths {
         };
         /**
          * Получить входящие односторонние лайки
-         * @description Доступные входящие LIKE; исключить активные мэтчи, отменённые пары и действующий встречный DISLIKE. Принять встречным LIKE, отклонить DISLIKE.
+         * @description Доступные входящие LIKE. Подтверждённые мэтчи и действующий встречный DISLIKE исключаются. Принять встречным LIKE, отклонить DISLIKE.
          */
         get: operations["listIncomingLikes"];
         put?: never;
@@ -333,7 +333,7 @@ export interface paths {
         };
         /**
          * Получить мэтч и состояние его чата
-         * @description Только участникам пары. Для CONFIRMED chatStatus PENDING/READY определяется через Chat RPC по matchId; при сбое 503. Для CANCELED chatStatus и chatId null. Чат автоматически создаётся через Kafka.
+         * @description Только участникам пары. Состояние PENDING или READY определяется через Chat RPC по matchId. При сбое Chat возвращается 503. Чат автоматически создаётся через Kafka.
          */
         get: operations["getMatch"];
         put?: never;
@@ -341,11 +341,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Отменить мэтч
-         * @description Любой участник может установить CANCELED; повтор идемпотентен. Контакты закрываются сразу; Chat получает событие отмены и удаляет связанный чат и историю, если нет независимого основания мероприятия. Ответ не означает завершения асинхронного удаления.
-         */
-        patch: operations["cancelMatch"];
+        patch?: never;
         trace?: never;
     };
     "/chats": {
@@ -417,7 +413,7 @@ export interface paths {
         };
         /**
          * Открыть WebSocket для всех диалогов сессии
-         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error. После отмены мэтча доступ проверяется при каждой команде; переподключение требует действующей сессии.
+         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error. Доступ проверяется при каждой команде. Переподключение требует действующей сессии.
          */
         get: operations["connectChatWebSocket"];
         put?: never;
@@ -1068,15 +1064,14 @@ export interface components {
             decision: components["schemas"]["SwipeDecision"];
         };
         /** @enum {string} */
-        MatchStatus: "CONFIRMED" | "CANCELED";
+        MatchStatus: "CONFIRMED";
         /** @enum {string} */
         ChatStatus: "PENDING" | "READY";
         Match: {
             matchId: components["schemas"]["Id"];
             participant: components["schemas"]["PublicUserPreview"];
             status: components["schemas"]["MatchStatus"];
-            /** @description CONFIRMED: PENDING/READY; CANCELED: null. */
-            chatStatus: components["schemas"]["ChatStatus"] | null;
+            chatStatus: components["schemas"]["ChatStatus"];
             chatId: components["schemas"]["Id"] | null;
             matchedAt: components["schemas"]["Timestamp"];
         } & unknown;
@@ -1096,10 +1091,6 @@ export interface components {
         IncomingLikePage: {
             items: components["schemas"]["IncomingLike"][];
             nextCursor: components["schemas"]["CursorOrNull"];
-        };
-        CancelMatchRequest: {
-            /** @enum {string} */
-            status: "CANCELED";
         };
         ChatMessage: {
             messageId: components["schemas"]["Id"];
@@ -1131,7 +1122,7 @@ export interface components {
             lastMessage: components["schemas"]["LastMessagePreview"] | null;
             unreadCount: number;
             peerLastReadMessageId: components["schemas"]["Id"] | null;
-            /** @description При отмене мэтча чат удаляется, если нет независимого основания. Во время асинхронной очистки отправка запрещена. */
+            /** @description Запрещена отправка сообщений. */
             readOnly?: boolean;
         };
         ChatPage: {
@@ -1358,7 +1349,7 @@ export interface components {
             sizeBytes: number;
         };
         /** @enum {string} */
-        NotificationCategoryCode: "new_match" | "new_message" | "new_event" | "new_like" | "match_cancelled";
+        NotificationCategoryCode: "new_match" | "new_message" | "new_event" | "new_like";
         /** @enum {string} */
         ReportReasonCode: "spam" | "insult" | "fake_profile" | "inappropriate_content" | "other";
     };
@@ -2772,63 +2763,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    cancelMatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description UUID мэтча.
-                 * @example 78823658-a9dd-4f75-b38a-a4309ec0116a
-                 */
-                matchId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "status": "CANCELED"
-                 *     }
-                 */
-                "application/json": components["schemas"]["CancelMatchRequest"];
-            };
-        };
-        responses: {
-            /** @description Текущее состояние отменённого мэтча. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "matchId": "78823658-a9dd-4f75-b38a-a4309ec0116a",
-                     *       "participant": {
-                     *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
-                     *         "displayName": "Анна Петрова",
-                     *         "avatarUrl": null
-                     *       },
-                     *       "status": "CANCELED",
-                     *       "chatStatus": null,
-                     *       "chatId": null,
-                     *       "matchedAt": "2026-12-09T10:00:00Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Match"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableContent"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };

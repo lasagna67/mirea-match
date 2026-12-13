@@ -108,6 +108,38 @@ func TestSwipesOverGRPC(t *testing.T) {
 	}
 }
 
+func TestMatchesOverGRPC(t *testing.T) {
+	routes := matchGRPCRoutes(t)
+	const matchPath = "/api/v1/matches/" + gatewayMatchID
+	for _, tt := range []struct {
+		method, path, want string
+		code               int
+	}{
+		{http.MethodGet, "/api/v1/matches?limit=1", `"chatStatus":"PENDING","chatId":null`, http.StatusOK},
+		{http.MethodGet, matchPath, `"chatStatus":"READY","chatId":"` + gatewayChatID + `"`, http.StatusOK},
+		{http.MethodPatch, matchPath, "", http.StatusMethodNotAllowed},
+	} {
+		req := httptest.NewRequest(tt.method, tt.path, nil)
+		req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "STUDENT"})
+		res := httptest.NewRecorder()
+		routes.ServeHTTP(res, req)
+		if res.Code != tt.code || !strings.Contains(res.Body.String(), tt.want) {
+			t.Fatalf("%s %s = %d %s, want %q", tt.method, tt.path, res.Code, res.Body, tt.want)
+		}
+	}
+}
+
+const gatewayMatchID = "78823658-a9dd-4f75-b38a-a4309ec0116a"
+const gatewayChatID = "16d9d59d-b262-4aaa-8256-012f477cf109"
+
+func gatewayMatch() *matchv1.Match {
+	return &matchv1.Match{
+		MatchId: gatewayMatchID, Status: "CONFIRMED", ChatStatus: "PENDING",
+		Participant: &profilev1.BatchPublicProfile{UserId: grpcSwipeTarget, DisplayName: "Анна"},
+		MatchedAt:   timestamppb.New(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)),
+	}
+}
+
 type discoveryGRPCServer struct {
 	matchv1.UnimplementedMatchServiceServer
 }
@@ -141,4 +173,21 @@ func (discoveryGRPCServer) ListIncomingLikes(_ context.Context, req *matchv1.Lis
 		Sender:    &profilev1.BatchPublicProfile{UserId: grpcSwipeTarget, DisplayName: "Анна"},
 		CreatedAt: timestamppb.New(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)),
 	}}}, nil
+}
+
+func (discoveryGRPCServer) ListConfirmedMatches(_ context.Context, req *matchv1.ListConfirmedMatchesRequest) (*matchv1.ListConfirmedMatchesResponse, error) {
+	if req.GetViewerId() != eventActorID || req.GetLimit() != 1 {
+		return nil, status.Error(codes.Internal, "unexpected list matches request")
+	}
+	return &matchv1.ListConfirmedMatchesResponse{Items: []*matchv1.Match{gatewayMatch()}}, nil
+}
+
+func (discoveryGRPCServer) GetMatch(_ context.Context, req *matchv1.GetMatchRequest) (*matchv1.GetMatchResponse, error) {
+	if req.GetViewerId() != eventActorID || req.GetMatchId() != gatewayMatchID {
+		return nil, status.Error(codes.Internal, "unexpected get match request")
+	}
+	item := gatewayMatch()
+	item.ChatStatus = "READY"
+	item.ChatId = new(gatewayChatID)
+	return &matchv1.GetMatchResponse{Match: item}, nil
 }

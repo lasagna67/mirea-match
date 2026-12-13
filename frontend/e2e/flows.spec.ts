@@ -331,9 +331,7 @@ test('uploads three photos, promotes the next avatar and attaches a resume', asy
   await expect(resume.getByRole('link', { name: 'Открыть резюме' })).toHaveCount(0)
 })
 
-test('canceling an active match revokes contacts and removes it from the list', async ({
-  page,
-}) => {
+test('accepting an incoming like creates a match and reveals contacts', async ({ page }) => {
   await page.goto('/login')
   await login(page)
   await page.getByRole('link', { name: 'Мэтчи' }).click()
@@ -353,17 +351,5 @@ test('canceling an active match revokes contacts and removes it from the list', 
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Контакты' })).toBeVisible()
   await page.getByRole('link', { name: 'Мэтчи' }).click()
-  page.once('dialog', (dialog) => dialog.accept())
-  const canceled = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PATCH' && /\/matches\/[^/]+$/.test(response.url()),
-  )
-  await match.locator('..').getByRole('button', { name: 'Отменить мэтч' }).click()
-  const response = await canceled
-  expect(response.request().postDataJSON()).toEqual({ status: 'CANCELED' })
-  expect(response.status()).toBe(200)
-  await expect(match).toHaveCount(0)
-  await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Анна Петрова' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Контакты' })).toHaveCount(0)
+  await expect(match).toBeVisible()
 })

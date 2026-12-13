@@ -290,10 +290,6 @@ export class ChatTransport {
       return
     }
     const { chatId } = event.payload
-    if (event.type === 'chat.deleted') {
-      this.deleted(chatId)
-      return
-    }
     if (event.type === 'chat.created') {
       const deleted = new Set(this.snapshot.deleted)
       deleted.delete(chatId)

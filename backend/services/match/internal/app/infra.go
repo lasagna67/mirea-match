@@ -7,8 +7,10 @@ import (
 	"time"
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
+	chatv1 "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/match/internal/config"
+	"github.com/lasagna67/mirea-match/backend/services/match/internal/kafka"
 	"github.com/lasagna67/mirea-match/backend/services/match/pkg/grpcserver"
 	"github.com/lasagna67/mirea-match/backend/services/match/pkg/logger"
 	"github.com/lasagna67/mirea-match/backend/services/match/pkg/postgres"
@@ -23,6 +25,9 @@ type Infra struct {
 	profiles    profilev1.ProfileServiceClient
 	authConn    *grpc.ClientConn
 	auth        authv1.AuthServiceClient
+	chatConn    *grpc.ClientConn
+	chats       chatv1.ChatServiceClient
+	producer    *kafka.Producer
 }
 
 func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
@@ -35,17 +40,22 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 	}
 	profileConn, err := grpc.NewClient(cfg.ProfileGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		if db != nil {
-			_ = db.Close()
-		}
-		return nil, fmt.Errorf("create Profile gRPC client: %w", err)
+		return nil, errors.Join(fmt.Errorf("create Profile gRPC client: %w", err), db.Close())
 	}
 	authConn, err := grpc.NewClient(cfg.AuthGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
-		if db != nil {
-			_ = db.Close()
+		return nil, errors.Join(fmt.Errorf("create Auth gRPC client: %w", err), profileConn.Close(), db.Close())
+	}
+	chatConn, err := grpc.NewClient(cfg.ChatGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("create Chat gRPC client: %w", err), authConn.Close(), profileConn.Close(), db.Close())
+	}
+	var producer *kafka.Producer
+	if len(cfg.KafkaBrokers) > 0 {
+		producer, err = kafka.NewProducer(cfg.KafkaBrokers)
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("create Match Kafka producer: %w", err), chatConn.Close(), authConn.Close(), profileConn.Close(), db.Close())
 		}
-		return nil, errors.Join(fmt.Errorf("create Auth gRPC client: %w", err), profileConn.Close())
 	}
 
 	return &Infra{
@@ -55,6 +65,9 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 		profiles:    profilev1.NewProfileServiceClient(profileConn),
 		authConn:    authConn,
 		auth:        authv1.NewAuthServiceClient(authConn),
+		chatConn:    chatConn,
+		chats:       chatv1.NewChatServiceClient(chatConn),
+		producer:    producer,
 	}, nil
 }
 
@@ -64,11 +77,10 @@ func (infra *Infra) Postgres() *postgres.Postgres {
 
 func (infra *Infra) Close() error {
 	infra.server.Close()
-	err := errors.Join(infra.profileConn.Close(), infra.authConn.Close())
-	if infra.postgres == nil {
-		return err
+	if infra.producer != nil {
+		infra.producer.Close()
 	}
-	return errors.Join(err, infra.postgres.Close())
+	return errors.Join(infra.profileConn.Close(), infra.authConn.Close(), infra.chatConn.Close(), infra.postgres.Close())
 }
 
 func (infra *Infra) Healthy(ctx context.Context) error {

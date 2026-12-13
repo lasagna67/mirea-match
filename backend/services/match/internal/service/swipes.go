@@ -24,51 +24,54 @@ var (
 	ErrSwipeConflict        = errors.New("swipe conflicts with an existing decision or match")
 )
 
-func (s *Match) ApplySwipe(ctx context.Context, viewerID, targetID, decision string) error {
+func (s *Match) ApplySwipe(ctx context.Context, viewerID, targetID, decision string) (*matchv1.Match, error) {
 	if !validID(viewerID) || !validID(targetID) {
-		return ErrInvalidUserID
+		return nil, ErrInvalidUserID
 	}
 	if strings.EqualFold(viewerID, targetID) {
-		return ErrSelfSwipe
+		return nil, ErrSelfSwipe
 	}
 	if decision != "LIKE" && decision != "DISLIKE" {
-		return ErrInvalidSwipeDecision
+		return nil, ErrInvalidSwipeDecision
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	if err := s.requireCompleteProfile(ctx, viewerID); err != nil {
-		return err
+		return nil, err
 	}
 	students, err := s.students.ListStudentIds(ctx, &authv1.ListStudentIdsRequest{
 		ViewerId: viewerID, CandidateId: targetID, Limit: 1,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if students == nil {
-		return status.Error(codes.Internal, "Auth returned no student page")
+		return nil, status.Error(codes.Internal, "Auth returned no student page")
 	}
 	if len(students.GetUserIds()) == 0 {
-		return ErrCandidateNotFound
+		return nil, ErrCandidateNotFound
 	}
 	if len(students.GetUserIds()) != 1 || !strings.EqualFold(students.GetUserIds()[0], targetID) {
-		return status.Error(codes.Internal, "Auth returned an unexpected student")
+		return nil, status.Error(codes.Internal, "Auth returned an unexpected student")
 	}
 	profile, err := s.publicProfile(ctx, viewerID, targetID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if profile == nil {
-		return ErrCandidateNotFound
+		return nil, ErrCandidateNotFound
 	}
-	saved, err := s.swipes.Apply(ctx, viewerID, targetID, decision)
+	saved, matched, err := s.swipes.Apply(ctx, viewerID, targetID, decision)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !saved {
-		return ErrSwipeConflict
+		return nil, ErrSwipeConflict
 	}
-	return nil
+	if matched == nil {
+		return nil, nil
+	}
+	return s.matchWithChat(ctx, viewerID, *matched, profile)
 }
 
 func (s *Match) ListIncomingLikes(ctx context.Context, viewerID, cursor string, limit int32) ([]*matchv1.IncomingLike, *string, error) {
@@ -81,7 +84,7 @@ func (s *Match) ListIncomingLikes(ctx context.Context, viewerID, cursor string, 
 	if limit < 1 || limit > 100 {
 		return nil, nil, ErrInvalidPage
 	}
-	before, beforeID, err := incomingCursor(cursor)
+	before, beforeID, err := decodePageCursor(cursor)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -95,7 +98,7 @@ func (s *Match) ListIncomingLikes(ctx context.Context, viewerID, cursor string, 
 	if len(rows) > int(limit) {
 		rows = rows[:limit]
 		last := rows[len(rows)-1]
-		cursor := base64.RawURLEncoding.EncodeToString([]byte(last.CreatedAt.UTC().Format(time.RFC3339Nano) + "/" + last.ID))
+		cursor := encodePageCursor(last.CreatedAt, last.ID)
 		next = &cursor
 	}
 	items := make([]*matchv1.IncomingLike, 0, len(rows))
@@ -115,7 +118,11 @@ func (s *Match) ListIncomingLikes(ctx context.Context, viewerID, cursor string, 
 	return items, next, nil
 }
 
-func incomingCursor(cursor string) (*time.Time, string, error) {
+func encodePageCursor(createdAt time.Time, id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(createdAt.UTC().Format(time.RFC3339Nano) + "/" + id))
+}
+
+func decodePageCursor(cursor string) (*time.Time, string, error) {
 	if cursor == "" {
 		return nil, "", nil
 	}

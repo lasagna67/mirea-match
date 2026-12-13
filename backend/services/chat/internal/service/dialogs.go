@@ -45,6 +45,13 @@ func (s *Dialogs) CreateChat(ctx context.Context, input dto.CreateChatInput) (dt
 	return chat, created, err
 }
 
+func (s *Dialogs) FindMatchChat(ctx context.Context, userID, matchID string) (*string, error) {
+	if !uuidPattern.MatchString(matchID) {
+		return nil, ErrInvalidDialogRequest
+	}
+	return s.repo.FindMatchChat(ctx, userID, matchID)
+}
+
 func (s *Dialogs) GetChat(ctx context.Context, userID, chatID string) (dto.ChatDetails, error) {
 	if !uuidPattern.MatchString(chatID) {
 		return dto.ChatDetails{}, ErrInvalidDialogRequest

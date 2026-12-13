@@ -6,9 +6,8 @@ info:
   description: Протокол API Gateway. Одна WebSocket-сессия обслуживает все доступные пользователю диалоги. Каждый
     текстовый кадр содержит одно JSON-событие. Команды содержат request_id для корреляции. Входящие события рассылки
     приходят без request_id. Идентификатор пользователя Gateway определяет по сессии, Chat проверяет права доступа
-    к указанному чату для каждой команды и при рассылке. chat.created/chat.deleted — новые события целевого контракта,
-    без request_id. После reconnect клиент перечитывает список и догружает историю REST. Если event-диалог сохраняется
-    при отмене мэтча, chat.deleted не отправляется; клиент перечитывает данные мэтча.
+    к указанному чату для каждой команды и при рассылке. Событие chat.created приходит без request_id.
+    После reconnect клиент перечитывает список и догружает историю REST.
 x-openapi: ./openapi.yaml#/paths/~1ws~1chat/get
 x-contract-notes: ./backend-changes.md
 defaultContentType: application/json
@@ -54,8 +53,6 @@ channels:
         $ref: '#/components/messages/error'
       chatCreated:
         $ref: '#/components/messages/chatCreated'
-      chatDeleted:
-        $ref: '#/components/messages/chatDeleted'
 operations:
   receiveCommands:
     action: receive
@@ -78,7 +75,6 @@ operations:
     - $ref: '#/channels/chat/messages/typingStopNotification'
     - $ref: '#/channels/chat/messages/error'
     - $ref: '#/channels/chat/messages/chatCreated'
-    - $ref: '#/channels/chat/messages/chatDeleted'
 components:
   securitySchemes:
     sessionCookie:
@@ -275,21 +271,6 @@ components:
             type: string
             enum:
             - chat.created
-          payload:
-            $ref: '#/components/schemas/ChatLifecyclePayload'
-        required:
-        - type
-        - payload
-        additionalProperties: false
-    chatDeleted:
-      summary: Диалог удалён; удалить из кеша и закрыть экран.
-      payload:
-        type: object
-        properties:
-          type:
-            type: string
-            enum:
-            - chat.deleted
           payload:
             $ref: '#/components/schemas/ChatLifecyclePayload'
         required:

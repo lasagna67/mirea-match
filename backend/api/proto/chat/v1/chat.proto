@@ -9,6 +9,7 @@ option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/chat/v1;ch
 service ChatService {
   rpc ListChats(ListChatsRequest) returns (ListChatsResponse);
   rpc GetChat(GetChatRequest) returns (GetChatResponse);
+  rpc GetMatchChat(GetMatchChatRequest) returns (GetMatchChatResponse);
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
 
   // Gateway opens one stream per WebSocket session and supplies the authenticated
@@ -32,6 +33,14 @@ message GetChatRequest {
 
 message GetChatResponse {
   ChatDetails chat = 1;
+}
+
+message GetMatchChatRequest {
+  string match_id = 1;
+}
+
+message GetMatchChatResponse {
+  optional string chat_id = 1;
 }
 
 message ListChatMessagesRequest {

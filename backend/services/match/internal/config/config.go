@@ -20,6 +20,8 @@ type Config struct {
 	Postgres        PostgresConfig
 	ProfileGRPCAddr string
 	AuthGRPCAddr    string
+	ChatGRPCAddr    string
+	KafkaBrokers    []string
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -45,6 +47,16 @@ func ParseEnvConfig() (*Config, error) {
 	if authAddr == "" {
 		return nil, errors.New("MATCH_AUTH_GRPC_ADDR must not be empty")
 	}
+	chatAddr := strings.TrimSpace(values.Get("CHAT_GRPC_ADDR", "chat:50051"))
+	if chatAddr == "" {
+		return nil, errors.New("MATCH_CHAT_GRPC_ADDR must not be empty")
+	}
+	var brokers []string
+	for broker := range strings.SplitSeq(values.Get("KAFKA_BROKERS", "kafka:19092"), ",") {
+		if broker = strings.TrimSpace(broker); broker != "" {
+			brokers = append(brokers, broker)
+		}
+	}
 
 	return &Config{
 		AppName:         service,
@@ -54,5 +66,7 @@ func ParseEnvConfig() (*Config, error) {
 		Postgres:        postgres,
 		ProfileGRPCAddr: profileAddr,
 		AuthGRPCAddr:    authAddr,
+		ChatGRPCAddr:    chatAddr,
+		KafkaBrokers:    brokers,
 	}, nil
 }
