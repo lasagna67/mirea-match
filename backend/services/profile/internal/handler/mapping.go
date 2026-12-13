@@ -143,6 +143,7 @@ func toPublicProfile(profile dto.PublicProfile) *pb.PublicProfile {
 		PortfolioUrl:       profile.PortfolioURL,
 		Tags:               toCatalogTerms(profile.Tags),
 		Goals:              toCatalogTerms(profile.Goals),
+		InterestedEventIds: profile.InterestedEventIDs,
 	}
 }
 

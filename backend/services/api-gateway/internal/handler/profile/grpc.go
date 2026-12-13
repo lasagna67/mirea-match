@@ -59,7 +59,8 @@ func (b grpcProfile) GetPublicProfile(ctx context.Context, viewerID, profileUser
 		UserID: item.GetUserId(), DisplayName: item.GetDisplayName(), AvatarURL: item.AvatarUrl, ResumeURL: item.ResumeUrl,
 		UniversityVerified: item.UniversityVerified, Institute: item.GetInstitute(), Course: int(item.GetCourse()),
 		AcademicGroup: item.GetAcademicGroup(), Bio: item.Bio, Tags: tags, Goals: goals,
-		Telegram: item.Telegram, PortfolioURL: item.PortfolioUrl,
+		InterestedEventIDs: item.GetInterestedEventIds(),
+		Telegram:           item.Telegram, PortfolioURL: item.PortfolioUrl,
 		Photos: photos,
 	}, nil
 }

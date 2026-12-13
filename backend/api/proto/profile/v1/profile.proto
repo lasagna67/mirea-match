@@ -252,6 +252,7 @@ message PublicProfile {
   optional string telegram = 12;
   optional string portfolio_url = 13;
   repeated ProfilePhoto photos = 14;
+  repeated string interested_event_ids = 15;
 }
 
 message ProfilePhoto {
