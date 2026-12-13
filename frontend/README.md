@@ -69,6 +69,10 @@ done
 `/api/v1/ws/chat` во вкладке Network. Для проверки доступа к MinIO загрузите
 фото через UI: preflight и PUT по подписанному URL должны завершиться успешно.
 
+Отдельная проверка Auth с настоящим backend: `npm run test:e2e:real`.
+Предусловия, сценарии и ограничения описаны в [Real E2E](e2e-real/README.md).
+В стандартный запуск Mock E2E эти тесты не входят.
+
 ## HTTP-контракт
 
 Канонический контракт Gateway хранится в [backend/api/openapi.yaml](../backend/api/openapi.yaml).
