@@ -27,7 +27,8 @@ type publicProfiles interface {
 }
 
 func NewGRPCHandler(client chatv1.ChatServiceClient, profiles publicProfiles) Handler {
-	return Handler{Backend: grpcBackend{client: client, profiles: profiles}, streamClient: client}
+	backend := grpcBackend{client: client, profiles: profiles}
+	return Handler{Backend: backend, OpenEventChat: backend.openEventChat, streamClient: client}
 }
 
 func chatContext(ctx context.Context, userID string) (context.Context, context.CancelFunc) {
@@ -77,6 +78,24 @@ func (b grpcBackend) GetChat(ctx context.Context, userID, chatID string) (Chat, 
 	return b.chatDetails(ctx, userID, response.GetChat())
 }
 
+// openEventChat is called after Event has authorized the organizer and membership.
+func (b grpcBackend) openEventChat(ctx context.Context, authorID, eventID, studentID string) (Chat, bool, error) {
+	rpcCtx, cancel := chatContext(ctx, authorID)
+	defer cancel()
+	response, err := b.client.CreateChat(rpcCtx, &chatv1.CreateChatRequest{
+		FirstUserId: authorID, SecondUserId: studentID, EventId: &eventID,
+	})
+	if err != nil {
+		return Chat{}, false, err
+	}
+	item := response.GetChat()
+	if item == nil || response.GetChatId() != item.GetChatId() {
+		return Chat{}, false, status.Error(codes.Unavailable, "Chat returned invalid creation details")
+	}
+	result, err := b.chatDetails(ctx, authorID, item)
+	return result, response.GetCreated(), err
+}
+
 // chatDetails enriches a two-person dialog using the viewer's public Profile access.
 func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv1.ChatDetails) (Chat, error) {
 	members := item.GetMemberIds()
@@ -94,7 +113,7 @@ func (b grpcBackend) chatDetails(ctx context.Context, userID string, item *chatv
 		return Chat{}, status.Error(codes.Internal, "Chat returned invalid dialog members")
 	}
 
-	result := Chat{ChatID: item.GetChatId(), CreatedAt: item.GetCreatedAt().AsTime(), MatchID: item.MatchId}
+	result := Chat{ChatID: item.GetChatId(), CreatedAt: item.GetCreatedAt().AsTime(), MatchID: item.MatchId, EventID: item.GetEventId()}
 	if last := item.GetLastMessage(); last != nil {
 		if last.GetCreatedAt() == nil || !last.GetCreatedAt().IsValid() {
 			return Chat{}, status.Error(codes.Internal, "Chat returned an invalid preview timestamp")

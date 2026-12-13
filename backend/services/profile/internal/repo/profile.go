@@ -2,11 +2,12 @@ package repo
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
@@ -20,7 +21,11 @@ type Repository interface {
 	UpdateProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
 	SetAvatarLink(ctx context.Context, userID string, link *string) error
-	SetResumeLink(ctx context.Context, userID string, link *string) error
+	SaveProfilePhoto(ctx context.Context, userID string, position int, imageLink string) (dto.ProfilePhoto, error)
+	GetProfilePhotos(ctx context.Context, userID string) ([]dto.ProfilePhoto, error)
+	DeleteProfilePhoto(ctx context.Context, userID string, position int) error
+	SchedulePhotoCleanup(ctx context.Context, key string, delay time.Duration) error
+	SetResumeLink(ctx context.Context, userID string, link *string, verify func(context.Context, string) error) error
 	GetCatalogTerms(ctx context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error)
 	ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
 	SearchTags(ctx context.Context, query dto.CatalogQuery) (dto.CatalogPage, error)
@@ -41,7 +46,7 @@ type profileQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
-// GetProfile reads the profile and its related IDs in a single snapshot.
+// GetProfile reads the profile, linked IDs and global tag types in a single snapshot.
 func (r *PostgresRepository) GetProfile(ctx context.Context, userID string) (dto.Profile, error) {
 	if r.db == nil {
 		return dto.Profile{}, profileerrors.ErrDatabaseUnavailable
@@ -56,13 +61,23 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 		       p.resume_s3_link, p.telegram, p.portfolio_url,
 		       p.profile_access::text, p.discovery_enabled, p.show_academic_group,
 		       p.created_at, p.updated_at,
-		       ARRAY(SELECT pt.tag_id::text FROM profile_tags pt
-		             WHERE pt.profile_id = p.id ORDER BY pt.position, pt.tag_id),
+		       COALESCE(linked_tags.ids, ARRAY[]::text[]),
+		       COALESCE(linked_tags.global_types, ARRAY[]::text[]),
 		       ARRAY(SELECT pg.goal_id::text FROM profile_goals pg
 		             WHERE pg.profile_id = p.id ORDER BY pg.position, pg.goal_id),
 		       ARRAY(SELECT ct.event_id::text FROM custom_tags ct
-		             WHERE ct.profile_id = p.id ORDER BY ct.created_at, ct.event_id)
+		             WHERE ct.profile_id = p.id ORDER BY ct.created_at, ct.event_id),
+		       COALESCE((SELECT jsonb_agg(jsonb_build_object(
+		           'ID', ph.id, 'Position', ph.position, 'ImageLink', ph.image_s3_link
+		       ) ORDER BY ph.position) FROM profile_photos ph WHERE ph.profile_id = p.id), '[]'::jsonb)
 		FROM profiles p
+		CROSS JOIN LATERAL (
+			SELECT array_agg(pt.tag_id::text ORDER BY pt.position, pt.tag_id) AS ids,
+			       array_agg(DISTINCT t.type ORDER BY t.type) FILTER (WHERE t.event_id IS NULL) AS global_types
+			FROM profile_tags pt
+			JOIN tags t ON t.id = pt.tag_id
+			WHERE pt.profile_id = p.id
+		) linked_tags
 		WHERE p.user_id = $1::text::uuid`
 
 	var profile dto.Profile
@@ -72,7 +87,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 		&profile.ResumeLink, &profile.Telegram, &profile.PortfolioURL,
 		&profile.Privacy.ProfileAccess, &profile.Privacy.DiscoveryEnabled,
 		&profile.Privacy.ShowAcademicGroup, &profile.CreatedAt, &profile.UpdatedAt,
-		&profile.TagIDs, &profile.GoalIDs, &profile.InterestedEventIDs,
+		&profile.TagIDs, &profile.GlobalTagTypes, &profile.GoalIDs, &profile.InterestedEventIDs, &profile.Photos,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return dto.Profile{}, profileerrors.ErrProfileNotFound
@@ -117,35 +132,6 @@ func (r *PostgresRepository) UpdatePrivacy(ctx context.Context, userID string, c
 		return dto.Privacy{}, fmt.Errorf("update profile privacy: %w", err)
 	}
 	return privacy, nil
-}
-
-func (r *PostgresRepository) SetAvatarLink(ctx context.Context, userID string, link *string) error {
-	return r.setProfileLink(ctx, userID, "image_s3_link", link)
-}
-
-func (r *PostgresRepository) SetResumeLink(ctx context.Context, userID string, link *string) error {
-	return r.setProfileLink(ctx, userID, "resume_s3_link", link)
-}
-
-func (r *PostgresRepository) setProfileLink(ctx context.Context, userID string, column string, link *string) error {
-	if r.db == nil {
-		return profileerrors.ErrDatabaseUnavailable
-	}
-
-	query := fmt.Sprintf(`
-		UPDATE profiles SET
-			%[1]s = $2,
-			updated_at = CASE WHEN %[1]s IS DISTINCT FROM $2 THEN now() ELSE updated_at END
-		WHERE user_id = $1::text::uuid`, pgx.Identifier{column}.Sanitize())
-
-	result, err := r.db.Pool().Exec(ctx, query, userID, link)
-	if err != nil {
-		return fmt.Errorf("set profile %s: %w", column, err)
-	}
-	if result.RowsAffected() == 0 {
-		return profileerrors.ErrProfileNotFound
-	}
-	return nil
 }
 
 // writeProfile locks the profile row before replacing any lists and reads the result before committing.
@@ -239,6 +225,15 @@ func writeProfileLists(ctx context.Context, tx pgx.Tx, profileID string, changes
 		query := "INSERT INTO " + list.table + " (" + columns + ") SELECT " + values +
 			" FROM unnest($2::text[]) WITH ORDINALITY AS item(id, ordinality)"
 		if _, err := tx.Exec(ctx, query, profileID, *list.ids); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				switch pgErr.ConstraintName {
+				case "profile_tags_tag_id_fkey":
+					return profileerrors.ErrUnknownProfileTag
+				case "profile_goals_goal_id_fkey":
+					return profileerrors.ErrUnknownProfileGoal
+				}
+			}
 			return fmt.Errorf("save %s: %w", list.table, err)
 		}
 	}
@@ -277,17 +272,13 @@ func (r *PostgresRepository) ListCatalog(ctx context.Context, kind dto.CatalogKi
 	if query.Limit < 1 || query.Limit > 100 {
 		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
+	filter := catalogFilterKey(kind, query)
 	var after pgtype.UUID
 	if query.Cursor != "" {
-		if len(query.Cursor) != base64.RawURLEncoding.EncodedLen(16) {
-			return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
-		}
-		id, err := base64.RawURLEncoding.Strict().DecodeString(query.Cursor)
+		after, err = decodeCatalogCursor(query.Cursor, filter)
 		if err != nil {
-			return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+			return dto.CatalogPage{}, err
 		}
-		copy(after.Bytes[:], id)
-		after.Valid = true
 	}
 	if r.db == nil {
 		return dto.CatalogPage{}, profileerrors.ErrDatabaseUnavailable
@@ -315,7 +306,7 @@ func (r *PostgresRepository) ListCatalog(ctx context.Context, kind dto.CatalogKi
 		if err := id.Scan(page.Items[query.Limit-1].ID); err != nil {
 			return dto.CatalogPage{}, fmt.Errorf("encode catalog cursor: %w", err)
 		}
-		cursor := base64.RawURLEncoding.EncodeToString(id.Bytes[:])
+		cursor := encodeCatalogCursor(id, filter)
 		page.NextCursor = &cursor
 	}
 	return page, nil

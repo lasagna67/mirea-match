@@ -29,12 +29,13 @@ func TestCatalogLists(t *testing.T) {
 			profile.CatalogQuery{Query: "pythno", Limit: 20, Type: "SKILL"}, nil, 200},
 		{"repeated tag type", "/tags?type=SKILL&type=INTEREST", "", profile.CatalogQuery{}, nil, 400},
 		{"type on goals", "/goals?type=SKILL", "", profile.CatalogQuery{}, nil, 400},
-		{"filtered goals", "/goals?q=Go&eventId=" + catalogEventID + "&cursor=a%2Bb&limit=5", profile.CatalogGoals,
-			profile.CatalogQuery{Query: "Go", EventID: catalogEventID, Cursor: "a+b", Limit: 5}, nil, 200},
+		{"filtered goals", "/goals?q=Go&cursor=a%2Bb&limit=5", profile.CatalogGoals,
+			profile.CatalogQuery{Query: "Go", Cursor: "a+b", Limit: 5}, nil, 200},
+		{"goals reject eventId", "/goals?eventId=" + catalogEventID, "", profile.CatalogQuery{}, nil, 400},
 		{"bad limit", "/tags?limit=101", "", profile.CatalogQuery{}, nil, 400},
 		{"repeated parameter", "/tags?q=Go&q=Python", "", profile.CatalogQuery{}, nil, 400},
-		{"malformed event ID", "/goals?eventId=wrong", "", profile.CatalogQuery{}, nil, 400},
-		{"unknown event", "/goals?eventId=" + catalogEventID, profile.CatalogGoals, profile.CatalogQuery{EventID: catalogEventID, Limit: 20},
+		{"malformed event ID", "/tags?eventId=wrong", "", profile.CatalogQuery{}, nil, 400},
+		{"unknown event", "/tags?eventId=" + catalogEventID, profile.CatalogTags, profile.CatalogQuery{EventID: catalogEventID, Limit: 20},
 			status.Error(codes.NotFound, "unknown event"), 404},
 	}
 	for _, tt := range tests {
@@ -68,14 +69,19 @@ func TestCatalogCreates(t *testing.T) {
 		wantStatus             int
 	}{
 		{"new tag", "/tags", `{"title":"Go","scope":"GLOBAL","type":"SKILL"}`, settingsCSRF, true, true, profile.CatalogTags, 201},
-		{"existing event goal", "/goals", `{"title":"Команда","scope":"EVENT","eventId":"` + catalogEventID + `"}`, settingsCSRF,
+		{"existing global goal", "/goals", `{"title":"Команда","scope":"GLOBAL"}`, settingsCSRF,
 			true, false, profile.CatalogGoals, 200},
+		{"existing event tag", "/tags", `{"title":"Go","scope":"EVENT","eventId":"` + catalogEventID + `","type":"SKILL"}`, settingsCSRF,
+			true, false, profile.CatalogTags, 200},
 		{"missing CSRF", "/tags", `{"title":"Go","scope":"GLOBAL"}`, "", true, false, "", 403},
 		{"missing session", "/goals", `{"title":"Go","scope":"GLOBAL"}`, settingsCSRF, false, false, "", 401},
 		{"tag requires type", "/tags", `{"title":"Go","scope":"GLOBAL"}`, settingsCSRF, true, false, "", 422},
 		{"unknown tag type", "/tags", `{"title":"Go","scope":"GLOBAL","type":"OTHER"}`, settingsCSRF, true, false, "", 422},
 		{"goal rejects type", "/goals", `{"title":"Go","scope":"GLOBAL","type":"SKILL"}`, settingsCSRF, true, false, "", 400},
-		{"EVENT requires eventId", "/goals", `{"title":"Go","scope":"EVENT"}`, settingsCSRF, true, false, "", 422},
+		{"EVENT tag requires eventId", "/tags", `{"title":"Go","scope":"EVENT","type":"SKILL"}`, settingsCSRF, true, false, "", 422},
+		{"goal rejects EVENT scope", "/goals", `{"title":"Go","scope":"EVENT"}`, settingsCSRF, true, false, "", 422},
+		{"goal rejects eventId", "/goals", `{"title":"Go","scope":"EVENT","eventId":"` + catalogEventID + `"}`, settingsCSRF, true, false, "", 422},
+		{"goal rejects null eventId", "/goals", `{"title":"Go","scope":"GLOBAL","eventId":null}`, settingsCSRF, true, false, "", 422},
 		{"GLOBAL rejects eventId", "/tags", `{"title":"Go","scope":"GLOBAL","eventId":"` + catalogEventID + `"}`, settingsCSRF, true, false, "", 422},
 		{"unexpected field", "/tags", `{"title":"Go","scope":"GLOBAL","userId":"someone else"}`, settingsCSRF, true, false, "", 400},
 	}
@@ -102,9 +108,12 @@ func TestCatalogCreates(t *testing.T) {
 			if tt.kind == profile.CatalogTags && (backend.input.Type == nil || *backend.input.Type != "SKILL" || term.Type != "SKILL") {
 				t.Fatalf("tag type was lost: %+v, response = %s", backend.input, resp.Body)
 			}
-			if tt.kind == profile.CatalogGoals && (backend.input.EventID == nil || *backend.input.EventID != catalogEventID ||
-				term.EventID != catalogEventID || backend.input.Title != "Команда") {
+			if term.Scope == "EVENT" && (backend.input.EventID == nil || *backend.input.EventID != catalogEventID ||
+				term.EventID != catalogEventID) {
 				t.Fatalf("event context was lost: %+v, response = %s", backend.input, resp.Body)
+			}
+			if tt.kind == profile.CatalogGoals && (term.Scope != "GLOBAL" || backend.input.EventID != nil || term.EventID != "") {
+				t.Fatalf("unexpected goal scope: %+v, response = %s", backend.input, resp.Body)
 			}
 		})
 	}

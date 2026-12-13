@@ -19,7 +19,7 @@ service ProfileService {
   rpc RemoveAvatar(RemoveAvatarRequest) returns (RemoveAvatarResponse);
   rpc UploadResume(UploadResumeRequest) returns (UploadResumeResponse);
   rpc RemoveResume(RemoveResumeRequest) returns (RemoveResumeResponse);
-  rpc GenerateAvatarUploadURL(GenerateAvatarUploadURLRequest) returns (GenerateAvatarUploadURLResponse);
+  rpc GeneratePhotoUploadURL(GenerateAvatarUploadURLRequest) returns (GenerateAvatarUploadURLResponse);
   rpc GenerateAvatarDownloadURL(GenerateAvatarDownloadURLRequest) returns (GenerateAvatarDownloadURLResponse);
   rpc GenerateAvatarDeleteURL(GenerateAvatarDeleteURLRequest) returns (GenerateAvatarDeleteURLResponse);
   rpc GenerateResumeUploadURL(GenerateResumeUploadURLRequest) returns (GenerateResumeUploadURLResponse);
@@ -36,6 +36,8 @@ message GenerateAvatarUploadURLRequest {
   int64 file_size = 2;
   // The trusted gateway supplies the limit in bytes.
   int64 max_size = 3;
+  // When omitted, this is the legacy avatar operation for slot 1.
+  optional int32 position = 4;
 }
 
 message GenerateAvatarUploadURLResponse {
@@ -140,8 +142,9 @@ message UpdatePrivacyResponse {
 
 message UploadAvatarRequest {
   string user_id = 1;
-  // Object key returned by GenerateAvatarUploadURL.
+  // Object key returned by GeneratePhotoUploadURL.
   string object_key = 2;
+  optional int32 position = 3;
 }
 
 message UploadAvatarResponse {
@@ -150,6 +153,7 @@ message UploadAvatarResponse {
 
 message RemoveAvatarRequest {
   string user_id = 1;
+  optional int32 position = 2;
 }
 
 message RemoveAvatarResponse {}
@@ -230,6 +234,7 @@ message OwnProfile {
   optional string resume_url = 15;
   optional string telegram = 16;
   optional string portfolio_url = 17;
+  repeated ProfilePhoto photos = 18;
 }
 
 message PublicProfile {
@@ -246,6 +251,13 @@ message PublicProfile {
   optional string resume_url = 11;
   optional string telegram = 12;
   optional string portfolio_url = 13;
+  repeated ProfilePhoto photos = 14;
+}
+
+message ProfilePhoto {
+  string id = 1;
+  string url = 2;
+  int32 position = 3;
 }
 
 message ProfileChanges {

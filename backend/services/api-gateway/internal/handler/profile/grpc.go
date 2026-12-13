@@ -17,7 +17,7 @@ type grpcProfile struct {
 
 func NewGRPCHandler(client profilev1.ProfileServiceClient) Handler {
 	backend := grpcProfile{client: client}
-	return Handler{Profile: backend, Catalog: backend, Avatar: backend}
+	return Handler{Profile: backend, Catalog: backend, Avatar: backend, Resume: backend, Photos: backend}
 }
 
 func (b grpcProfile) GetOwnProfile(ctx context.Context, userID string) (OwnProfile, error) {
@@ -51,11 +51,16 @@ func (b grpcProfile) GetPublicProfile(ctx context.Context, viewerID, profileUser
 	if err != nil {
 		return PublicProfile{}, err
 	}
+	photos, err := fromGRPCPhotos(item.GetPhotos())
+	if err != nil {
+		return PublicProfile{}, err
+	}
 	return PublicProfile{
-		UserID: item.GetUserId(), DisplayName: item.GetDisplayName(), AvatarURL: item.AvatarUrl,
+		UserID: item.GetUserId(), DisplayName: item.GetDisplayName(), AvatarURL: item.AvatarUrl, ResumeURL: item.ResumeUrl,
 		UniversityVerified: item.UniversityVerified, Institute: item.GetInstitute(), Course: int(item.GetCourse()),
 		AcademicGroup: item.GetAcademicGroup(), Bio: item.Bio, Tags: tags, Goals: goals,
 		Telegram: item.Telegram, PortfolioURL: item.PortfolioUrl,
+		Photos: photos,
 	}, nil
 }
 
@@ -130,13 +135,18 @@ func fromGRPCOwnProfile(item *profilev1.OwnProfile) (OwnProfile, error) {
 	if err != nil {
 		return OwnProfile{}, err
 	}
+	photos, err := fromGRPCPhotos(item.GetPhotos())
+	if err != nil {
+		return OwnProfile{}, err
+	}
 	return OwnProfile{
 		UserID: item.GetUserId(), FirstName: item.GetFirstName(), LastName: item.GetLastName(),
 		Institute: item.GetInstitute(), Course: int(item.GetCourse()), AcademicGroup: item.GetAcademicGroup(),
 		Bio: item.Bio, TagIDs: item.GetTagIds(), GoalIDs: item.GetGoalIds(),
 		Telegram: item.Telegram, PortfolioURL: item.PortfolioUrl,
-		InterestedEventIDs: item.GetInterestedEventIds(), AvatarURL: item.AvatarUrl,
+		InterestedEventIDs: item.GetInterestedEventIds(), AvatarURL: item.AvatarUrl, ResumeURL: item.ResumeUrl,
 		State: item.GetState(), UniversityManagedFields: item.GetUniversityManagedFields(), Privacy: privacy,
+		Photos: photos,
 	}, nil
 }
 

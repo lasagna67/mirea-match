@@ -10,7 +10,7 @@ import (
 	sdk "github.com/minio/minio-go/v7"
 )
 
-const signedURLTTL = 15 * time.Minute
+const SignedURLTTL = 15 * time.Minute
 
 type Storage interface {
 	GenerateUploadURL(ctx context.Context, key string, size, maxSize int64) (string, error)
@@ -18,6 +18,8 @@ type Storage interface {
 	GenerateDeleteURL(ctx context.Context, key string) (string, error)
 	Delete(ctx context.Context, key string) error
 	Exists(ctx context.Context, key string) (bool, error)
+	ReadObjectPrefix(ctx context.Context, key string, count int64) (ObjectPrefix, error)
+	CopyObjectVersion(ctx context.Context, source, destination, etag, contentType string) error
 }
 
 var _ Storage = (*MinIO)(nil)
@@ -33,7 +35,7 @@ func (m *MinIO) GenerateUploadURL(ctx context.Context, key string, size, maxSize
 
 	headers := make(http.Header)
 	headers.Set("Content-Length", strconv.FormatInt(size, 10))
-	url, err := m.signingClient().PresignHeader(ctx, http.MethodPut, m.bucket, key, signedURLTTL, nil, headers)
+	url, err := m.signingClient().PresignHeader(ctx, http.MethodPut, m.bucket, key, SignedURLTTL, nil, headers)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO upload URL: %w", err)
 	}
@@ -41,7 +43,7 @@ func (m *MinIO) GenerateUploadURL(ctx context.Context, key string, size, maxSize
 }
 
 func (m *MinIO) GenerateDownloadURL(ctx context.Context, key string) (string, error) {
-	url, err := m.signingClient().PresignedGetObject(ctx, m.bucket, key, signedURLTTL, nil)
+	url, err := m.signingClient().PresignedGetObject(ctx, m.bucket, key, SignedURLTTL, nil)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO download URL: %w", err)
 	}
@@ -49,7 +51,7 @@ func (m *MinIO) GenerateDownloadURL(ctx context.Context, key string) (string, er
 }
 
 func (m *MinIO) GenerateDeleteURL(ctx context.Context, key string) (string, error) {
-	url, err := m.signingClient().Presign(ctx, http.MethodDelete, m.bucket, key, signedURLTTL, nil)
+	url, err := m.signingClient().Presign(ctx, http.MethodDelete, m.bucket, key, SignedURLTTL, nil)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO delete URL: %w", err)
 	}

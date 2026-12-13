@@ -56,6 +56,7 @@ message ChatDetails {
   repeated string member_ids = 4;
   ChatMessagePreview last_message = 5;
   optional string match_id = 6;
+  optional string event_id = 7;
 }
 
 message ChatMessagePreview {
@@ -146,9 +147,12 @@ message ErrorField {
 message CreateChatRequest {
   string first_user_id = 1;
   string second_user_id = 2;
+  // The trusted caller has verified the organizer and the event membership.
+  optional string event_id = 3;
 }
 
 message CreateChatResponse {
   string chat_id = 1;
   bool created = 2;
+  ChatDetails chat = 3;
 }
