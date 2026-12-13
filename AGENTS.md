@@ -46,3 +46,10 @@ A task is complete when:
 - Do not modify production configuration without approval.
 - Do not discard existing uncommitted changes.
 - Ask before destructive or irreversible operations.
+
+### Testing conventions
+
+- Never use `exact` in React Testing Library `*ByRole` queries.
+- Use string accessible names for exact matching.
+- Playwright `getByRole` supports `exact: true`.
+- Do not weaken existing test assertions.
