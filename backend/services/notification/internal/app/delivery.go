@@ -16,6 +16,7 @@ import (
 )
 
 type Delivery struct {
+	push     *service.PushWorker
 	consumer *kafka.Consumer
 	worker   *service.InboxWorker
 	log      *slog.Logger
@@ -41,6 +42,9 @@ func (d *Delivery) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	var tasks sync.WaitGroup
 	tasks.Go(func() { d.worker.Run(ctx, d.log) })
+	if d.push != nil {
+		tasks.Go(func() { d.push.Run(ctx) })
+	}
 	if d.consumer != nil {
 		tasks.Go(func() { d.consumer.Run(ctx) })
 	}
