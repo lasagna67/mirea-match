@@ -44,3 +44,11 @@ func fromEventTags(tags *eventv1.EventTagIDs) []string {
 	}
 	return tags.Ids
 }
+
+func (s *Handler) DeleteEvent(ctx context.Context, req *eventv1.DeleteEventRequest) (*eventv1.DeleteEventResponse, error) {
+	actor := domain.Actor{ID: req.GetAuthorId(), Roles: req.GetAuthorRoles()}
+	if err := s.events.DeleteEvent(ctx, actor, req.GetEventId()); err != nil {
+		return nil, s.eventError(ctx, "delete event", err)
+	}
+	return &eventv1.DeleteEventResponse{}, nil
+}

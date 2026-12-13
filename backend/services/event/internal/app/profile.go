@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 	"strings"
 	"time"
 
@@ -14,6 +15,39 @@ const profileTimeout = 2 * time.Second
 
 type profileClient struct {
 	client profilev1.ProfileServiceClient
+}
+
+// Walk the visible catalog until all requested IDs are found.
+func (p profileClient) ValidateTags(ctx context.Context, userID, eventID string, ids []string) error {
+	ctx, cancel := context.WithTimeout(ctx, profileTimeout)
+	defer cancel()
+	missing := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		missing[strings.ToLower(id)] = true
+	}
+	req := &profilev1.ListCatalogRequest{UserId: userID, Kind: profilev1.CatalogKind_CATALOG_KIND_TAGS, Limit: 100}
+	if eventID != "" {
+		req.EventId = &eventID
+	}
+	for {
+		page, err := p.client.ListCatalog(ctx, req)
+		if err != nil {
+			return profileLookupError(ctx, err)
+		}
+		for _, item := range page.GetItems() {
+			delete(missing, strings.ToLower(item.GetId()))
+		}
+		if len(missing) == 0 {
+			return nil
+		}
+		if page.GetNextCursor() == "" {
+			return domain.ValidationError{Field: "tagIds"}
+		}
+		if page.GetNextCursor() == req.Cursor {
+			return service.ErrInvalidProfileResponse
+		}
+		req.Cursor = page.GetNextCursor()
+	}
 }
 
 func (p profileClient) OrganizerName(ctx context.Context, userID string) (string, error) {

@@ -8,6 +8,7 @@ import (
 )
 
 type ProfileProvider interface {
+	ValidateTags(ctx context.Context, userID, eventID string, ids []string) error
 	OrganizerName(ctx context.Context, userID string) (string, error)
 	// VisibleProfiles returns only the public projections this viewer may see.
 	VisibleProfiles(ctx context.Context, viewerID string, userIDs []string) (map[string]PublicProfile, error)

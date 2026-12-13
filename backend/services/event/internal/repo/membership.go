@@ -62,6 +62,7 @@ LEFT JOIN LATERAL (
     SELECT id, user_id, created_at
     FROM event_members
     WHERE event_id = e.id
+      AND user_id IS DISTINCT FROM nullif($5::text,'')::uuid
       AND ($2::timestamptz IS NULL OR (created_at, id) > ($2::timestamptz, nullif($3, '')::uuid))
     ORDER BY created_at, id
     LIMIT $4
@@ -75,7 +76,7 @@ func (r *Events) ListMemberships(ctx context.Context, eventID string, query serv
 	if !query.After.JoinedAt.IsZero() {
 		joined = &query.After.JoinedAt
 	}
-	rows, err := r.pool.Query(ctx, listMemberships, eventID, joined, query.After.ID, query.Limit)
+	rows, err := r.pool.Query(ctx, listMemberships, eventID, joined, query.After.ID, query.Limit, query.ExcludeUserID)
 	if err != nil {
 		return nil, storageError("query event members", err)
 	}

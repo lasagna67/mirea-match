@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
 )
@@ -13,16 +14,24 @@ func (s *Service) GetEvent(ctx context.Context, userID, eventID string) (domain.
 	return s.events.GetEvent(ctx, userID, eventID)
 }
 
-func (s *Service) JoinEvent(ctx context.Context, userID, eventID string) error {
+func (s *Service) JoinEvent(ctx context.Context, actor domain.Actor, eventID string) error {
+	userID := actor.ID
 	if err := validateEventIDs(userID, eventID); err != nil {
 		return err
+	}
+	if !slices.Contains(actor.Roles, "STUDENT") {
+		return domain.ErrForbidden
 	}
 	return s.events.JoinEvent(ctx, userID, eventID)
 }
 
-func (s *Service) LeaveEvent(ctx context.Context, userID, eventID string) error {
+func (s *Service) LeaveEvent(ctx context.Context, actor domain.Actor, eventID string) error {
+	userID := actor.ID
 	if err := validateEventIDs(userID, eventID); err != nil {
 		return err
+	}
+	if !slices.Contains(actor.Roles, "STUDENT") {
+		return domain.ErrForbidden
 	}
 	return s.events.LeaveEvent(ctx, userID, eventID)
 }

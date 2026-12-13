@@ -117,3 +117,42 @@ func callEventRoute(handler event.Handler, req *http.Request, role string) *http
 	route.ServeHTTP(resp, req)
 	return resp
 }
+
+type deleteBackend struct {
+	event.Backend
+	called bool
+	err    error
+}
+
+func (b *deleteBackend) DeleteEvent(_ context.Context, author, id string) error {
+	b.called = true
+	if author != adminID || id != eventID {
+		return status.Error(codes.Internal, "unexpected IDs")
+	}
+	return b.err
+}
+
+func TestDeleteEvent(t *testing.T) {
+	for _, tt := range []struct {
+		role, csrf, id string
+		err            error
+		want           int
+		called         bool
+	}{
+		{"ADMIN", "csrf", eventID, nil, 204, true},
+		{"TEACHER", "csrf", eventID, nil, 204, true},
+		{"STUDENT", "csrf", eventID, nil, 403, false},
+		{"ADMIN", "", eventID, nil, 403, false},
+		{"ADMIN", "csrf", "invalid", nil, 400, false},
+		{"ADMIN", "csrf", eventID, status.Error(codes.PermissionDenied, "forbidden"), 403, true},
+		{"TEACHER", "csrf", eventID, status.Error(codes.NotFound, "missing"), 404, true},
+	} {
+		b := &deleteBackend{err: tt.err}
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/events/"+tt.id, nil)
+		req.Header.Set("X-CSRF-Token", tt.csrf)
+		resp := callEventRoute(event.Handler{Backend: b}, req, tt.role)
+		if resp.Code != tt.want || b.called != tt.called || (tt.want == 204 && resp.Body.Len() != 0) {
+			t.Errorf("%+v: got %d %s, called=%v", tt, resp.Code, resp.Body, b.called)
+		}
+	}
+}

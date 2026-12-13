@@ -77,3 +77,44 @@ func (s *Service) CheckMemberChat(ctx context.Context, actor domain.Actor, event
 	}
 	return nil
 }
+
+func (s *Service) CheckMembership(ctx context.Context, userID, eventID string) (bool, error) {
+	if err := validateEventIDs(userID, eventID); err != nil {
+		return false, err
+	}
+	state, err := s.events.GetMemberChatState(ctx, eventID, userID)
+	return state.Joined, err
+}
+
+func (s *Service) ListCandidates(ctx context.Context, userID, eventID, cursor string, limit int) ([]string, *string, error) {
+	joined, err := s.CheckMembership(ctx, userID, eventID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !joined {
+		return nil, nil, domain.ErrForbidden
+	}
+	limit, err = pageSize(limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	after, err := decodeMemberCursor(cursor)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := s.events.ListMemberships(ctx, eventID, MemberQuery{After: after, Limit: limit + 1, ExcludeUserID: userID})
+	if err != nil {
+		return nil, nil, err
+	}
+	var next *string
+	if len(rows) > limit {
+		rows = rows[:limit]
+		c := encodeMemberCursor(rows[limit-1])
+		next = &c
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.UserID)
+	}
+	return ids, next, nil
+}

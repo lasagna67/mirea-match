@@ -124,3 +124,22 @@ func readChanges(w http.ResponseWriter, r *http.Request, create bool) (UpdateInp
 	}
 	return input, true
 }
+
+func (h Handler) deleteEvent(w http.ResponseWriter, r *http.Request) {
+	eventID := r.PathValue("eventId")
+	if !httpinput.IsUUID(eventID) {
+		httpresponse.BadRequest(w, r, "eventId должен быть UUID.")
+		return
+	}
+	if h.Backend == nil {
+		httpresponse.Unavailable(w, r)
+		return
+	}
+	actor := middleware.UserID(r.Context())
+	if err := h.Backend.DeleteEvent(r.Context(), actor, eventID); err != nil {
+		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden,
+			http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

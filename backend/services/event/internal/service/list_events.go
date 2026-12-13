@@ -26,11 +26,11 @@ func (s *Service) ListEvents(ctx context.Context, request ListRequest) (EventPag
 	if err != nil {
 		return EventPage{}, err
 	}
-	if len(request.TagIDs) != 0 {
-		return EventPage{}, domain.ErrTagFilteringUnsupported
+	if !domain.ValidTagIDs(request.TagIDs, 20) {
+		return EventPage{}, domain.ErrInvalidRequest
 	}
 	items, err := s.events.ListEvents(ctx, ListQuery{
-		UserID: request.UserID, Relation: request.Relation, DateFrom: request.DateFrom,
+		TagIDs: request.TagIDs, UserID: request.UserID, Relation: request.Relation, DateFrom: request.DateFrom,
 		DateTo: request.DateTo, After: after, Limit: limit + 1,
 	})
 	if err != nil {
