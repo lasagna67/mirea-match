@@ -9,24 +9,23 @@ const tags: components['schemas']['Tag'][] = [
   { id: '93609ce8-ca65-405a-9516-4b584b0c02a2', title: 'Go', scope: 'GLOBAL', type: 'SKILL' },
 ]
 const photos = [{ id: '93609ce8-ca65-405a-9516-4b584b0c02a3', url: '/Scream.jpg', position: 1 }]
-const valid = { bio: 'Ищу команду', gender: 'FEMALE' as const, tags, photos }
+const valid = { bio: 'Ищу команду', tags, photos }
 
 it.each([
-  [0, 80],
+  [0, 75],
   [1, 100],
   [3, 100],
-  [4, 80],
+  [4, 75],
 ])('checks the profile completion for %i photos', (count, percentage) => {
   const result = getProfileCompletion({
     ...valid,
     photos: Array.from({ length: count }, (_, index) => ({ ...photos[0], position: index + 1 })),
   })
-  expect(result.fields.filter(({ completed }) => completed).length * 20).toBe(percentage)
+  expect(result.fields.filter(({ completed }) => completed).length * 25).toBe(percentage)
   expect(result.isComplete).toBe(percentage === 100)
 })
 
-it('requires gender and both categories of tags', () => {
-  expect(getProfileCompletion({ ...valid, gender: null }).isComplete).toBe(false)
+it('requires both categories of tags', () => {
   expect(getProfileCompletion({ ...valid, tags: [tags[0]] }).isComplete).toBe(false)
   expect(getProfileCompletion({ ...valid, tags: [tags[1]] }).isComplete).toBe(false)
 })

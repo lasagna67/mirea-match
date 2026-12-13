@@ -114,7 +114,6 @@ test('completes the student profile before opening search', async ({ page }) => 
   await expect(photos.getByRole('img', { name: 'Предпросмотр фотографии' })).toHaveCount(0)
   await expect(photos.getByRole('img')).toHaveCount(1)
   await expect(photos.getByRole('img')).toBeVisible()
-  await page.getByLabel('Пол', { exact: true }).selectOption('MALE')
   await page.getByRole('textbox', { name: 'О себе' }).fill('Ищу друзей в университете.')
   await page.getByRole('button', { name: 'IT', exact: true }).click()
   await page.getByRole('button', { name: 'React', exact: true }).click()

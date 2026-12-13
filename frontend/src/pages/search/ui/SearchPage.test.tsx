@@ -23,7 +23,7 @@ it('applies friends filters, sends interest via the keyboard and opens a mutual 
   server.use(
     http.get('/api/v1/discovery', ({ request }) => {
       const params = new URL(request.url).searchParams
-      discovery(params.get('mode'), params.getAll('tagId'), params.get('gender'))
+      discovery(params.get('mode'), params.getAll('tagId'))
     }),
     http.put('/api/v1/me/swipes/:targetUserId', async ({ request, params }) => {
       swipe(params.targetUserId, await request.clone().json())
@@ -32,17 +32,14 @@ it('applies friends filters, sends interest via the keyboard and opens a mutual 
   const { user } = renderWithProviders(null, { routes, path: '/search' })
 
   await user.click(await screen.findByRole('link', { name: 'Фильтры: 0' }))
-  await user.click(await screen.findByRole('button', { name: 'Женский' }))
   await user.click(await screen.findByRole('button', { name: 'Дизайн' }))
   await user.click(screen.getByRole('button', { name: 'Применить' }))
 
   const candidate = await screen.findByRole('button', { name: /^Анкета Анна Петрова/ })
   expect(await screen.findByText('Найдено анкет: 1')).toBeVisible()
-  expect(discovery).toHaveBeenCalledWith(
-    'FRIENDS',
-    [mockCatalog.tags.find(({ title }) => title === 'Дизайн')?.id],
-    'FEMALE',
-  )
+  expect(discovery).toHaveBeenCalledWith('FRIENDS', [
+    mockCatalog.tags.find(({ title }) => title === 'Дизайн')?.id,
+  ])
 
   candidate.focus()
   await user.keyboard('{ArrowRight}')

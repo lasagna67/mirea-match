@@ -14,7 +14,6 @@ const profile: OwnProfile = {
   avatarUrl: null,
   photos: [],
   resumeUrl: null,
-  gender: 'FEMALE',
   telegram: '@anna',
   portfolioUrl: 'https://example.test/anna',
   universityManagedFields: ['firstName', 'lastName', 'institute', 'academicGroup', 'course'],
@@ -24,7 +23,7 @@ const profile: OwnProfile = {
 describe('profile form mapping', () => {
   it('hydrates optional values, skips unchanged fields and omits university fields from writes', () => {
     const values = toForm(profile)
-    expect(values).toMatchObject({ bio: '', tagIds: [], goalIds: [], gender: 'FEMALE' })
+    expect(values).toMatchObject({ bio: '', tagIds: [], goalIds: [] })
     expect(toPatch(values, profile)).toEqual({})
     expect(toPatch({ ...values, bio: '' }, { ...profile, bio: 'Биография' })).toEqual({ bio: '' })
     expect(
@@ -38,14 +37,19 @@ describe('profile form mapping', () => {
       portfolioUrl: null,
     })
     expect(toReplace(values)).toEqual({
-      gender: 'FEMALE',
       bio: '',
       tagIds: [],
       goalIds: [],
       telegram: '@anna',
       portfolioUrl: 'https://example.test/anna',
     })
-    expect(toReplace(toForm(null))).toBeUndefined()
+    expect(toReplace(toForm(null))).toEqual({
+      bio: '',
+      tagIds: [],
+      goalIds: [],
+      telegram: null,
+      portfolioUrl: null,
+    })
   })
 
   it('validates Unicode lengths, portfolio URLs and catalog UUIDs', () => {

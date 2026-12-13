@@ -61,7 +61,6 @@ export function testOwnProfileHandlers(
     state: 'INCOMPLETE',
     avatarUrl: null,
     photos: [],
-    gender: null,
     telegram: null,
     portfolioUrl: null,
     resumeUrl: null,
@@ -87,7 +86,6 @@ export function testOwnProfileHandlers(
       ...changes,
     }
     next.state =
-      next.gender &&
       next.bio?.trim() &&
       next.photos.length &&
       next.tagIds?.includes(testInterest.id) &&

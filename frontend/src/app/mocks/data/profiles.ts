@@ -1,11 +1,9 @@
 import type { Profile } from '@/entities/profile'
-import type { components } from '@/shared/api'
 import type { Role } from '@/entities/session'
 
 export const mockProfiles: Record<
   Role,
   Omit<Profile, 'state'> & {
-    gender: components['schemas']['Gender'] | null
     photoIds: string[]
     resumeUrl: string | null
     tagIds?: string[]
@@ -16,7 +14,6 @@ export const mockProfiles: Record<
   student: {
     userId: 'd48b72dd-f191-4d2a-abb8-13213955e996',
     role: 'student',
-    gender: 'MALE',
     photoIds: [],
     resumeUrl: null,
 
@@ -42,7 +39,6 @@ export const mockProfiles: Record<
   teacher: {
     userId: 'd48b72dd-f191-4d2a-abb8-13213955e997',
     role: 'teacher',
-    gender: 'MALE',
     photoIds: [],
     resumeUrl: null,
 
@@ -68,7 +64,6 @@ export const mockProfiles: Record<
   admin: {
     userId: 'd48b72dd-f191-4d2a-abb8-13213955e998',
     role: 'admin',
-    gender: 'FEMALE',
     photoIds: [],
     resumeUrl: null,
 

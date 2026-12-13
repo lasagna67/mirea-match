@@ -253,7 +253,7 @@ export interface paths {
         };
         /**
          * Получить кандидатов для свайпов
-         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен; отменённые пары пока исключаются (x-open-items).
+         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен; отменённые пары пока исключаются (x-open-items).
          */
         get: operations["listDiscoveryCandidates"];
         put?: never;
@@ -923,7 +923,6 @@ export interface components {
             goalIds: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            gender: components["schemas"]["Gender"];
             telegram?: string | null;
             /** Format: uri */
             portfolioUrl?: string | null;
@@ -937,12 +936,11 @@ export interface components {
             goalIds?: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            gender?: components["schemas"]["Gender"];
             telegram?: string | null;
             /** Format: uri */
             portfolioUrl?: string | null;
         };
-        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает null gender и пустые фото/описание/теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
+        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает пустые фото/описание/теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
         OwnProfile: {
             userId: components["schemas"]["Id"];
             readonly firstName?: string;
@@ -968,7 +966,6 @@ export interface components {
             privacy: components["schemas"]["ProfilePrivacy"];
             /** @description Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать. */
             universityManagedFields: ("firstName" | "lastName" | "institute" | "academicGroup" | "course")[];
-            gender: components["schemas"]["Gender"] | null;
             telegram: string | null;
             /** Format: uri */
             portfolioUrl: string | null;
@@ -1011,7 +1008,6 @@ export interface components {
              * @description Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
              */
             resumeUrl?: string | null;
-            gender?: components["schemas"]["Gender"];
             /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
             telegram?: string | null;
             /**
@@ -1038,7 +1034,6 @@ export interface components {
             goals: components["schemas"]["CatalogTerm"][];
             sharedTagIds?: components["schemas"]["Id"][];
             sharedGoalIds?: components["schemas"]["Id"][];
-            gender: components["schemas"]["Gender"];
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
             firstName?: string;
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
@@ -1315,8 +1310,6 @@ export interface components {
         LoginResponse: components["schemas"]["SessionInfo"];
         RefreshResponse: components["schemas"]["SessionInfo"];
         MeResponse: components["schemas"]["SessionInfo"];
-        /** @enum {string} */
-        Gender: "MALE" | "FEMALE";
         /** @enum {string} */
         TagType: "INTEREST" | "SKILL";
         Tag: {
@@ -1757,7 +1750,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1806,8 +1798,7 @@ export interface operations {
                  *       ],
                  *       "interestedEventIds": [
                  *         "692eb923-518b-4b6a-9c44-71ac6727497e"
-                 *       ],
-                 *       "gender": "FEMALE"
+                 *       ]
                  *     }
                  */
                 "application/json": components["schemas"]["ProfileReplace"];
@@ -1846,7 +1837,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1901,7 +1891,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1987,7 +1976,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -2064,8 +2052,7 @@ export interface operations {
                      *           "scope": "GLOBAL"
                      *         }
                      *       ],
-                     *       "photos": [],
-                     *       "gender": "FEMALE"
+                     *       "photos": []
                      *     }
                      */
                     "application/json": components["schemas"]["PublicProfile"];
@@ -2224,7 +2211,7 @@ export interface operations {
                 /** @description INTEREST или SKILL. */
                 type?: components["schemas"]["TagType"];
                 /**
-                 * @description Поиск по названию.
+                 * @description Поиск по названию. Сначала точные совпадения, затем начало и часть названия. Для запроса от четырёх символов добавляются похожие названия с учётом опечаток.
                  * @example Go
                  */
                 q?: string;
@@ -2470,7 +2457,6 @@ export interface operations {
                  * @example TEAM
                  */
                 mode?: components["schemas"]["DiscoveryMode"];
-                gender?: components["schemas"]["Gender"];
                 /**
                  * @description Институты.
                  * @example [
@@ -2561,8 +2547,7 @@ export interface operations {
                      *           ],
                      *           "sharedTagIds": [
                      *             "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
-                     *           ],
-                     *           "gender": "FEMALE"
+                     *           ]
                      *         }
                      *       ],
                      *       "nextCursor": null

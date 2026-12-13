@@ -12,7 +12,6 @@ export const universityFields = [
 
 type FormValues = Pick<ProfileReplace, 'tagIds' | 'goalIds'> & {
   bio: string
-  gender: ProfileReplace['gender'] | ''
   telegram: string
   portfolioUrl: string
 }
@@ -21,7 +20,6 @@ export type ProfileFormErrors = Partial<Record<keyof FormValues, string>>
 export function toForm(profile: OwnProfile | null): FormValues {
   return {
     bio: profile?.bio ?? '',
-    gender: profile?.gender ?? '',
     telegram: profile?.telegram ?? '',
     portfolioUrl: profile?.portfolioUrl ?? '',
     tagIds: profile?.tagIds ?? [],
@@ -29,10 +27,8 @@ export function toForm(profile: OwnProfile | null): FormValues {
   }
 }
 
-export function toReplace(values: FormValues): ProfileReplace | undefined {
-  if (!values.gender) return
+export function toReplace(values: FormValues): ProfileReplace {
   return {
-    gender: values.gender,
     bio: values.bio.trim(),
     telegram: values.telegram.trim() || null,
     portfolioUrl: values.portfolioUrl.trim() || null,
@@ -45,7 +41,6 @@ export function toPatch(values: FormValues, profile: OwnProfile): ProfilePatch {
   const previous = toForm(profile)
   const patch: ProfilePatch = {}
   if (values.bio.trim() !== previous.bio.trim()) patch.bio = values.bio.trim()
-  if (values.gender && values.gender !== previous.gender) patch.gender = values.gender
   for (const name of ['telegram', 'portfolioUrl'] as const) {
     if (values[name].trim() !== previous[name].trim()) patch[name] = values[name].trim() || null
   }

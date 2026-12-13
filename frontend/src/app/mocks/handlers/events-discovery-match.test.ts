@@ -68,20 +68,26 @@ it('combines different filters, pages through swipe removals and excludes hidden
   const interestIds = mockCatalog.tags
     .filter(({ title }) => ['Музыка', 'Дизайн'].includes(title))
     .map(({ id }) => id)
-  const filters = { ...getDefaultFilters(), interests: interestIds, gender: 'FEMALE' as const }
+  const filters = { ...getDefaultFilters(), interests: interestIds, institutes: ['ИИТ'] }
   expect((await discoveryApi.getList(filters)).items.map(({ userId }) => userId)).toEqual([
     maria,
     anna,
   ])
   const first = await apiClient.get('/discovery', {
     headers: { 'X-Demo-Role': 'student' },
-    params: { mode: 'FRIENDS', gender: 'FEMALE', limit: 1 },
+    params: { mode: 'FRIENDS', tagId: interestIds, institute: ['ИИТ'], limit: 1 },
   })
   expect(first.data.items).toMatchObject([{ userId: maria }])
   await matchApi.swipe(maria, { decision: 'DISLIKE' })
   const next = await apiClient.get('/discovery', {
     headers: { 'X-Demo-Role': 'student' },
-    params: { mode: 'FRIENDS', gender: 'FEMALE', limit: 1, cursor: first.data.nextCursor },
+    params: {
+      mode: 'FRIENDS',
+      tagId: interestIds,
+      institute: ['ИИТ'],
+      limit: 1,
+      cursor: first.data.nextCursor,
+    },
   })
   expect(next.data.items).toMatchObject([{ userId: anna }])
   const candidate = mockCandidates.find(({ profile }) => profile.userId === anna)

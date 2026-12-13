@@ -22,7 +22,7 @@ export const discoveryHandlers = [
     const url = new URL(request.url)
     const query = url.searchParams
     const filters = readSearchParams(query)
-    const { mode, eventId, gender } = filters
+    const { mode, eventId } = filters
     if (mode === 'EVENTS') {
       if (!eventId) return mockProfileError(422, 'VALIDATION_FAILED', 'Выберите мероприятие')
       if (!findActiveEvent(eventId))
@@ -36,7 +36,6 @@ export const discoveryHandlers = [
     if (
       tagIds.some((id) => !mockCatalog.tags.some((tag) => tag.id === id && tag.type === tagType)) ||
       goalIds.some((id) => !mockCatalog.goals.some((goal) => goal.id === id)) ||
-      (query.has('gender') && !gender) ||
       ['tagId', 'goalId', 'course', 'institute'].some((key) => {
         const values = query.getAll(key)
         return values.length > 20 || new Set(values).size !== values.length || values.includes('')
@@ -53,7 +52,7 @@ export const discoveryHandlers = [
           candidate.discoveryEnabled !== false &&
           candidate.profile.userId !== own.userId,
       )
-      .map(({ profile, gender: candidateGender }) => {
+      .map(({ profile }) => {
         const tags = mockCatalog.tags.filter(
           (tag) =>
             tag.scope === 'GLOBAL' &&
@@ -68,7 +67,6 @@ export const discoveryHandlers = [
           institute: profile.institute,
           ...(profile.course === null ? {} : { course: profile.course }),
           bio: profile.bio,
-          gender: candidateGender,
           tags,
           goals: mockCatalog.goals.filter(
             (goal) => goal.scope === 'GLOBAL' && profile.goals.includes(goal.title),
@@ -78,7 +76,6 @@ export const discoveryHandlers = [
       })
       .filter(
         (profile) =>
-          (!gender || profile.gender === gender) &&
           (!tagIds.length || profile.tags.some(({ id }) => tagIds.includes(id))) &&
           (!goalIds.length || profile.goals.some(({ id }) => goalIds.includes(id))) &&
           (!filters.institutes.length || filters.institutes.includes(profile.institute)) &&

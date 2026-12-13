@@ -10,7 +10,7 @@ import {
   writeSearchParams,
 } from '@/entities/discovery'
 
-import type { Gender, SearchFilters } from '@/entities/discovery'
+import type { SearchFilters } from '@/entities/discovery'
 
 import { useCatalog, useCatalogTitles } from '@/entities/catalog'
 import { useDemoSessionStore, useSessionStore } from '@/entities/session'
@@ -18,21 +18,10 @@ import { Input } from '@/shared/ui/input'
 
 import { EventSelect } from '@/features/search-filters'
 
-import { cn } from '@/shared/lib/cn'
-
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
 import { TagEditor } from '@/shared/ui/tag-editor'
-
-const genderOptions: {
-  value: Gender | ''
-  label: string
-}[] = [
-  { value: '', label: 'Любой' },
-  { value: 'MALE', label: 'Мужской' },
-  { value: 'FEMALE', label: 'Женский' },
-]
 
 function CatalogFilter({
   label,
@@ -127,42 +116,14 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
 
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           {draft.mode === 'FRIENDS' && (
-            <>
-              <Card className="space-y-4">
-                <fieldset className="space-y-3">
-                  <legend className="text-sm font-extrabold">Пол</legend>
-
-                  <div className="flex flex-wrap gap-2">
-                    {genderOptions.map(({ value, label }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={draft.gender === value}
-                        onClick={() => update('gender', value)}
-                        className={cn(
-                          'min-h-9 rounded-pill border px-3 py-1.5 text-sm font-medium',
-
-                          draft.gender === value
-                            ? 'border-primary bg-selected text-primary'
-                            : 'border-input-border bg-background text-secondary',
-                        )}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              </Card>
-
-              <Card>
-                <CatalogFilter
-                  label="Интересы"
-                  type="INTEREST"
-                  value={draft.interests}
-                  onChange={(value) => update('interests', value)}
-                />
-              </Card>
-            </>
+            <Card>
+              <CatalogFilter
+                label="Интересы"
+                type="INTEREST"
+                value={draft.interests}
+                onChange={(value) => update('interests', value)}
+              />
+            </Card>
           )}
 
           {draft.mode === 'TEAM' && (

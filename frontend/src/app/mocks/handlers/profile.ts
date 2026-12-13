@@ -23,15 +23,7 @@ const universityFields: OwnProfile['universityManagedFields'] = [
   'course',
   'academicGroup',
 ]
-const editable = [
-  'bio',
-  'tagIds',
-  'goalIds',
-  'interestedEventIds',
-  'gender',
-  'telegram',
-  'portfolioUrl',
-]
+const editable = ['bio', 'tagIds', 'goalIds', 'interestedEventIds', 'telegram', 'portfolioUrl']
 const unauthorized = () => mockProfileError(401, 'UNAUTHENTICATED', 'Необходимо войти в аккаунт')
 const invalid = () => mockProfileError(422, 'VALIDATION_FAILED', 'Некорректные данные анкеты')
 
@@ -73,7 +65,6 @@ export function demoProfile(role: Role): OwnProfile {
   const { isComplete } = getProfileCompletion({
     photos,
     bio: profile.bio,
-    gender: profile.gender,
     tags,
   })
   return {
@@ -84,7 +75,6 @@ export function demoProfile(role: Role): OwnProfile {
     ...(profile.course === null ? {} : { course: profile.course }),
     ...(profile.academicGroup === null ? {} : { academicGroup: profile.academicGroup }),
     universityManagedFields: universityFields.filter((field) => profile[field] !== null),
-    gender: profile.gender,
     bio: profile.bio,
     ...ids,
     interestedEventIds: profile.interestedEventIds ?? [],
@@ -124,7 +114,6 @@ async function save(request: Request, replace: boolean) {
   const previous = demoProfile(role)
   const next = {
     bio: 'bio' in raw ? raw.bio : replace ? '' : previous.bio,
-    gender: 'gender' in raw ? raw.gender : replace ? undefined : previous.gender,
     tagIds: 'tagIds' in raw ? raw.tagIds : replace ? undefined : previous.tagIds,
     goalIds: 'goalIds' in raw ? raw.goalIds : replace ? undefined : previous.goalIds,
     telegram: 'telegram' in raw ? raw.telegram : replace ? null : previous.telegram,
@@ -139,9 +128,6 @@ async function save(request: Request, replace: boolean) {
   if (
     typeof next.bio !== 'string' ||
     [...next.bio].length > 1000 ||
-    (next.gender !== 'MALE' &&
-      next.gender !== 'FEMALE' &&
-      (replace || 'gender' in raw || next.gender !== null)) ||
     !validIds(
       next.interestedEventIds,
       mockEvents.items.map(({ eventId }) => ({ id: eventId })),
@@ -165,7 +151,6 @@ async function save(request: Request, replace: boolean) {
     goalIds: next.goalIds,
     interestedEventIds: next.interestedEventIds,
     bio: next.bio,
-    gender: next.gender,
     telegram: next.telegram ?? '',
     github: next.portfolioUrl ?? '',
     interests: tags.filter((tag) => tag.type === 'INTEREST').map(({ title }) => title),
@@ -216,7 +201,7 @@ const publicProfileHandler = http.get('/api/v1/profiles/:userId', ({ request, pa
   }
   const candidate = mockCandidates.find(({ profile }) => profile.userId === params.userId)
   if (!candidate) return mockProfileError(404, 'NOT_FOUND', 'Анкета не найдена')
-  const { profile, gender } = candidate
+  const { profile } = candidate
   const matched =
     role === 'student' &&
     [...mockMatches.values()].some(
@@ -239,7 +224,6 @@ const publicProfileHandler = http.get('/api/v1/profiles/:userId', ({ request, pa
     institute: profile.institute,
     ...(profile.course === null ? {} : { course: profile.course }),
     bio: profile.bio,
-    gender,
     tags: mockCatalog.tags.filter(
       (tag) =>
         tag.scope === 'GLOBAL' &&

@@ -7,11 +7,11 @@ const b = 'cbd8e3dc-22a3-4f48-a0b5-000000000002'
 
 it.each([
   [
-    `mode=invalid&gender=other&tagId=${b}&tagId=+${a}+&tagId=${a}&tagId=old-label`,
+    `mode=invalid&tagId=${b}&tagId=+${a}+&tagId=${a}&tagId=old-label`,
     `mode=FRIENDS&tagId=${a}&tagId=${b}`,
     2,
   ],
-  ['mode=FRIENDS&gender=FEMALE&eventId=1', 'mode=FRIENDS&gender=FEMALE', 1],
+  ['mode=FRIENDS&eventId=1', 'mode=FRIENDS', 0],
   [`mode=TEAM&tagId=${a}&tagId=${a}&tagId=${b}`, `mode=TEAM&tagId=${a}&tagId=${b}`, 2],
   [`mode=EVENTS&eventId=${a}&tagId=${b}`, `mode=EVENTS&eventId=${a}`, 1],
   [

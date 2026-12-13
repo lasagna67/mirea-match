@@ -184,7 +184,7 @@ it('shows catalog request errors and retries without losing the onboarding draft
   await user.click(tags.getByRole('button', { name: 'Повторить' }))
   expect(await tags.findByRole('button', { name: testTag.title })).toBeVisible()
   expect(field).toHaveValue('Ищу команду.')
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25')
 })
 
 const roleCases: [components['schemas']['Role'], string, string][] = [
@@ -278,7 +278,6 @@ it('preserves form values after write errors and retries /me without resending t
         ])
       expect(await request.clone().json()).toEqual({
         bio: 'Ищу команду.',
-        gender: 'FEMALE',
         telegram: null,
         portfolioUrl: null,
         tagIds: [testInterest.id, testTag.id],
@@ -294,7 +293,6 @@ it('preserves form values after write errors and retries /me without resending t
   expect(screen.getByLabelText('Имя')).toHaveAttribute('readonly')
   expect(screen.getByLabelText('Имя')).toHaveValue('Анна')
   await user.type(screen.getByLabelText('О себе'), 'Ищу команду.')
-  await user.selectOptions(screen.getByLabelText('Пол'), 'FEMALE')
   await user.click(await screen.findByRole('button', { name: testInterest.title }))
   await user.click(await screen.findByRole('button', { name: testTag.title }))
   await user.click(await screen.findByRole('button', { name: testGoal.title }))
@@ -365,7 +363,6 @@ it('preserves partial onboarding after a 401 and uses the rotated CSRF only on m
     lastName: 'Петрова',
     course: 2,
     institute: 'ИИТ',
-    gender: 'FEMALE',
     photos: [{ id: session.account.userId, position: 1, url: '/Scream.jpg' }],
     tagIds: [testTag.id, testInterest.id],
     privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
