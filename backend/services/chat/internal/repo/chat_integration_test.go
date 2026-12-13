@@ -76,22 +76,22 @@ func TestChatRepository(t *testing.T) {
 	const sender = "d48b72dd-f191-4d2a-abb8-13213955e996"
 	const otherUser = "16d9d59d-b262-4aaa-8256-012f477cf109"
 	store := repo.NewRepository(pool)
-	if _, _, err := store.CreateChat(ctx, sender, "invalid-uuid", dto.ChatTypeDirect, nil); err == nil {
+	if _, _, err := store.CreateChat(ctx, sender, "invalid-uuid", dto.ChatTypeDirect, nil, nil); err == nil {
 		t.Fatal("expected invalid member to fail chat creation")
 	}
 	var count int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM chats").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("chats after failed creation = %d, error = %v", count, err)
 	}
-	if _, _, err := store.CreateChat(ctx, sender, otherUser, dto.ChatType("INVALID"), nil); err == nil {
+	if _, _, err := store.CreateChat(ctx, sender, otherUser, dto.ChatType("INVALID"), nil, nil); err == nil {
 		t.Fatal("expected PostgreSQL to reject an invalid chat type")
 	}
-	groupID, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeGroup, nil)
+	groupID, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeGroup, nil, nil)
 	if err != nil || !created || groupID == "" {
 		t.Fatalf("create group = %q, created = %t, error = %v", groupID, created, err)
 	}
 	matchID := "30acdbfb-d816-43c7-8baa-ed3e75a573f4"
-	id, created, err := store.CreateChat(ctx, otherUser, sender, dto.ChatTypeDirect, &matchID)
+	id, created, err := store.CreateChat(ctx, otherUser, sender, dto.ChatTypeDirect, &matchID, nil)
 	if err != nil || !created || id == groupID {
 		t.Fatalf("create direct next to group = %q, created = %t, error = %v", id, created, err)
 	}
@@ -101,6 +101,15 @@ func TestChatRepository(t *testing.T) {
 	}
 	if chat.MatchID == nil || *chat.MatchID != matchID {
 		t.Fatalf("chat = %+v, want match ID %s", chat, matchID)
+	}
+	eventID := "692eb923-518b-4b6a-9c44-71ac6727497e"
+	eventChat, created, err := service.NewDialogs(store).CreateChat(ctx, dto.CreateChatInput{
+		UserID: sender, FirstUserID: sender, SecondUserID: otherUser,
+		Type: dto.ChatTypeDirect, EventID: &eventID,
+	})
+	if err != nil || created || eventChat.ID != id || eventChat.EventID == nil || *eventChat.EventID != eventID ||
+		eventChat.MatchID == nil || *eventChat.MatchID != matchID {
+		t.Fatalf("attach event to an existing dialog: chat = %+v, created = %t, error = %v", eventChat, created, err)
 	}
 
 	input := dto.Message{
@@ -306,24 +315,29 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClient, store *repo.PostgresRepository, chatID, sender, latestID string) {
 	t.Helper()
 	const third = "21d51ef1-66ab-4c0a-a855-6ac43a29d50d"
+	const eventID = "7e3ddde1-57c4-48b2-a0ac-68ac8bc70b17"
 	viewer := metadata.AppendToOutgoingContext(ctx, "x-user-id", sender)
 	outsider := metadata.AppendToOutgoingContext(ctx, "x-user-id", third)
 	createdChat, err := client.CreateChat(ctx, &pb.CreateChatRequest{
 		FirstUserId:  sender,
 		SecondUserId: third,
+		EventId:      new(eventID),
 	})
-	if err != nil || !createdChat.GetCreated() || createdChat.GetChatId() == "" {
+	if err != nil || !createdChat.GetCreated() || createdChat.GetChatId() == "" ||
+		createdChat.GetChat().GetEventId() != eventID {
 		t.Fatalf("create chat = %v, error = %v", createdChat, err)
 	}
 	direct, err := client.GetChat(outsider, &pb.GetChatRequest{ChatId: createdChat.GetChatId()})
-	if err != nil || len(direct.GetChat().GetMemberIds()) != 2 || direct.GetChat().MatchId != nil {
+	if err != nil || len(direct.GetChat().GetMemberIds()) != 2 ||
+		direct.GetChat().MatchId != nil || direct.GetChat().GetEventId() != eventID {
 		t.Fatalf("direct chat = %v, error = %v", direct, err)
 	}
 	replayed, err := client.CreateChat(ctx, &pb.CreateChatRequest{
 		FirstUserId:  strings.ToUpper(third),
 		SecondUserId: sender,
 	})
-	if err != nil || replayed.GetCreated() || replayed.GetChatId() != createdChat.GetChatId() {
+	if err != nil || replayed.GetCreated() || replayed.GetChatId() != createdChat.GetChatId() ||
+		replayed.GetChat().GetEventId() != eventID {
 		t.Fatalf("repeat create chat = %v, error = %v", replayed, err)
 	}
 	for _, invalidID := range []string{"", "not-a-uuid", strings.ToUpper(sender)} {
@@ -340,7 +354,8 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 		Type:         dto.ChatTypeDirect,
 		MatchID:      new(matchID),
 	})
-	if err != nil || created || matched.ID != createdChat.GetChatId() || matched.MatchID == nil || *matched.MatchID != matchID {
+	if err != nil || created || matched.ID != createdChat.GetChatId() || matched.MatchID == nil || *matched.MatchID != matchID ||
+		matched.EventID == nil || *matched.EventID != eventID {
 		t.Fatalf("attach match = %+v, created = %t, error = %v", matched, created, err)
 	}
 	page, err := client.ListChats(viewer, &pb.ListChatsRequest{Limit: 1})

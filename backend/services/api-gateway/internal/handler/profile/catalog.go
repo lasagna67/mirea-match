@@ -103,8 +103,13 @@ func readCatalogQuery(raw string, kind CatalogKind) (CatalogQuery, error) {
 	if !utf8.ValidString(query.Query) || utf8.RuneCountInString(query.Query) > 80 {
 		return CatalogQuery{}, errors.New("q должен содержать не больше 80 символов UTF-8.")
 	}
-	if query.EventID != "" && !httpinput.IsUUID(query.EventID) {
-		return CatalogQuery{}, errors.New("eventId должен быть UUID.")
+	if query.EventID != "" {
+		if kind == CatalogGoals {
+			return CatalogQuery{}, errors.New("Параметр eventId недоступен для целей.")
+		}
+		if !httpinput.IsUUID(query.EventID) {
+			return CatalogQuery{}, errors.New("eventId должен быть UUID.")
+		}
 	}
 	if !utf8.ValidString(query.Cursor) || utf8.RuneCountInString(query.Cursor) > 2048 {
 		return CatalogQuery{}, errors.New("Курсор должен содержать не больше 2048 символов UTF-8.")
@@ -145,17 +150,21 @@ func readCatalogTerm(w http.ResponseWriter, r *http.Request, kind CatalogKind) (
 	if kind == CatalogTags && (term.Type == nil || (*term.Type != "INTEREST" && *term.Type != "SKILL")) {
 		invalid = append(invalid, "type")
 	}
-	switch term.Scope {
-	case "GLOBAL":
-		if _, ok := fields["eventId"]; ok {
+	_, hasEventID := fields["eventId"]
+	switch {
+	case term.Scope == "GLOBAL":
+		if hasEventID {
 			invalid = append(invalid, "eventId")
 		}
-	case "EVENT":
+	case term.Scope == "EVENT" && kind == CatalogTags:
 		if term.EventID == nil || !httpinput.IsUUID(*term.EventID) {
 			invalid = append(invalid, "eventId")
 		}
 	default:
 		invalid = append(invalid, "scope")
+		if kind == CatalogGoals && hasEventID {
+			invalid = append(invalid, "eventId")
+		}
 	}
 	if len(invalid) != 0 {
 		httpresponse.ValidationError(w, r, invalid...)

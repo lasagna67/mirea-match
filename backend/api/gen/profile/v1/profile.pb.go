@@ -72,30 +72,32 @@ func (CatalogKind) EnumDescriptor() ([]byte, []int) {
 	return file_profile_v1_profile_proto_rawDescGZIP(), []int{0}
 }
 
-type GenerateAvatarUploadURLRequest struct {
+type GeneratePhotoUploadURLRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	UserId   string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	FileSize int64                  `protobuf:"varint,2,opt,name=file_size,json=fileSize,proto3" json:"file_size,omitempty"`
 	// The trusted gateway supplies the limit in bytes.
-	MaxSize       int64 `protobuf:"varint,3,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	MaxSize int64 `protobuf:"varint,3,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	// When omitted, this is the legacy avatar operation for slot 1.
+	Position      *int32 `protobuf:"varint,4,opt,name=position,proto3,oneof" json:"position,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GenerateAvatarUploadURLRequest) Reset() {
-	*x = GenerateAvatarUploadURLRequest{}
+func (x *GeneratePhotoUploadURLRequest) Reset() {
+	*x = GeneratePhotoUploadURLRequest{}
 	mi := &file_profile_v1_profile_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GenerateAvatarUploadURLRequest) String() string {
+func (x *GeneratePhotoUploadURLRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GenerateAvatarUploadURLRequest) ProtoMessage() {}
+func (*GeneratePhotoUploadURLRequest) ProtoMessage() {}
 
-func (x *GenerateAvatarUploadURLRequest) ProtoReflect() protoreflect.Message {
+func (x *GeneratePhotoUploadURLRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_profile_v1_profile_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -107,33 +109,40 @@ func (x *GenerateAvatarUploadURLRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GenerateAvatarUploadURLRequest.ProtoReflect.Descriptor instead.
-func (*GenerateAvatarUploadURLRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GeneratePhotoUploadURLRequest.ProtoReflect.Descriptor instead.
+func (*GeneratePhotoUploadURLRequest) Descriptor() ([]byte, []int) {
 	return file_profile_v1_profile_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetUserId() string {
+func (x *GeneratePhotoUploadURLRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
 	}
 	return ""
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetFileSize() int64 {
+func (x *GeneratePhotoUploadURLRequest) GetFileSize() int64 {
 	if x != nil {
 		return x.FileSize
 	}
 	return 0
 }
 
-func (x *GenerateAvatarUploadURLRequest) GetMaxSize() int64 {
+func (x *GeneratePhotoUploadURLRequest) GetMaxSize() int64 {
 	if x != nil {
 		return x.MaxSize
 	}
 	return 0
 }
 
-type GenerateAvatarUploadURLResponse struct {
+func (x *GeneratePhotoUploadURLRequest) GetPosition() int32 {
+	if x != nil && x.Position != nil {
+		return *x.Position
+	}
+	return 0
+}
+
+type GeneratePhotoUploadURLResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ObjectKey     string                 `protobuf:"bytes,1,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	UploadUrl     string                 `protobuf:"bytes,2,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
@@ -141,20 +150,20 @@ type GenerateAvatarUploadURLResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GenerateAvatarUploadURLResponse) Reset() {
-	*x = GenerateAvatarUploadURLResponse{}
+func (x *GeneratePhotoUploadURLResponse) Reset() {
+	*x = GeneratePhotoUploadURLResponse{}
 	mi := &file_profile_v1_profile_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GenerateAvatarUploadURLResponse) String() string {
+func (x *GeneratePhotoUploadURLResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GenerateAvatarUploadURLResponse) ProtoMessage() {}
+func (*GeneratePhotoUploadURLResponse) ProtoMessage() {}
 
-func (x *GenerateAvatarUploadURLResponse) ProtoReflect() protoreflect.Message {
+func (x *GeneratePhotoUploadURLResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_profile_v1_profile_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -166,19 +175,19 @@ func (x *GenerateAvatarUploadURLResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GenerateAvatarUploadURLResponse.ProtoReflect.Descriptor instead.
-func (*GenerateAvatarUploadURLResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GeneratePhotoUploadURLResponse.ProtoReflect.Descriptor instead.
+func (*GeneratePhotoUploadURLResponse) Descriptor() ([]byte, []int) {
 	return file_profile_v1_profile_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GenerateAvatarUploadURLResponse) GetObjectKey() string {
+func (x *GeneratePhotoUploadURLResponse) GetObjectKey() string {
 	if x != nil {
 		return x.ObjectKey
 	}
 	return ""
 }
 
-func (x *GenerateAvatarUploadURLResponse) GetUploadUrl() string {
+func (x *GeneratePhotoUploadURLResponse) GetUploadUrl() string {
 	if x != nil {
 		return x.UploadUrl
 	}
@@ -1167,8 +1176,9 @@ func (x *UpdatePrivacyResponse) GetPrivacy() *Privacy {
 type UploadAvatarRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// Object key returned by GenerateAvatarUploadURL.
+	// Object key returned by GeneratePhotoUploadURL.
 	ObjectKey     string `protobuf:"bytes,2,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
+	Position      *int32 `protobuf:"varint,3,opt,name=position,proto3,oneof" json:"position,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1215,6 +1225,13 @@ func (x *UploadAvatarRequest) GetObjectKey() string {
 		return x.ObjectKey
 	}
 	return ""
+}
+
+func (x *UploadAvatarRequest) GetPosition() int32 {
+	if x != nil && x.Position != nil {
+		return *x.Position
+	}
+	return 0
 }
 
 type UploadAvatarResponse struct {
@@ -1264,6 +1281,7 @@ func (x *UploadAvatarResponse) GetObjectKey() string {
 type RemoveAvatarRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Position      *int32                 `protobuf:"varint,2,opt,name=position,proto3,oneof" json:"position,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1303,6 +1321,13 @@ func (x *RemoveAvatarRequest) GetUserId() string {
 		return x.UserId
 	}
 	return ""
+}
+
+func (x *RemoveAvatarRequest) GetPosition() int32 {
+	if x != nil && x.Position != nil {
+		return *x.Position
+	}
+	return 0
 }
 
 type RemoveAvatarResponse struct {
@@ -1825,12 +1850,13 @@ type OwnProfile struct {
 	InterestedEventIds []string               `protobuf:"bytes,10,rep,name=interested_event_ids,json=interestedEventIds,proto3" json:"interested_event_ids,omitempty"`
 	AvatarUrl          *string                `protobuf:"bytes,11,opt,name=avatar_url,json=avatarUrl,proto3,oneof" json:"avatar_url,omitempty"`
 	// INCOMPLETE or COMPLETE.
-	State                   string   `protobuf:"bytes,12,opt,name=state,proto3" json:"state,omitempty"`
-	Privacy                 *Privacy `protobuf:"bytes,13,opt,name=privacy,proto3" json:"privacy,omitempty"`
-	UniversityManagedFields []string `protobuf:"bytes,14,rep,name=university_managed_fields,json=universityManagedFields,proto3" json:"university_managed_fields,omitempty"`
-	ResumeUrl               *string  `protobuf:"bytes,15,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
-	Telegram                *string  `protobuf:"bytes,16,opt,name=telegram,proto3,oneof" json:"telegram,omitempty"`
-	PortfolioUrl            *string  `protobuf:"bytes,17,opt,name=portfolio_url,json=portfolioUrl,proto3,oneof" json:"portfolio_url,omitempty"`
+	State                   string          `protobuf:"bytes,12,opt,name=state,proto3" json:"state,omitempty"`
+	Privacy                 *Privacy        `protobuf:"bytes,13,opt,name=privacy,proto3" json:"privacy,omitempty"`
+	UniversityManagedFields []string        `protobuf:"bytes,14,rep,name=university_managed_fields,json=universityManagedFields,proto3" json:"university_managed_fields,omitempty"`
+	ResumeUrl               *string         `protobuf:"bytes,15,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
+	Telegram                *string         `protobuf:"bytes,16,opt,name=telegram,proto3,oneof" json:"telegram,omitempty"`
+	PortfolioUrl            *string         `protobuf:"bytes,17,opt,name=portfolio_url,json=portfolioUrl,proto3,oneof" json:"portfolio_url,omitempty"`
+	Photos                  []*ProfilePhoto `protobuf:"bytes,18,rep,name=photos,proto3" json:"photos,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -1984,6 +2010,13 @@ func (x *OwnProfile) GetPortfolioUrl() string {
 	return ""
 }
 
+func (x *OwnProfile) GetPhotos() []*ProfilePhoto {
+	if x != nil {
+		return x.Photos
+	}
+	return nil
+}
+
 type PublicProfile struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	UserId             string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -1999,6 +2032,7 @@ type PublicProfile struct {
 	ResumeUrl          *string                `protobuf:"bytes,11,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
 	Telegram           *string                `protobuf:"bytes,12,opt,name=telegram,proto3,oneof" json:"telegram,omitempty"`
 	PortfolioUrl       *string                `protobuf:"bytes,13,opt,name=portfolio_url,json=portfolioUrl,proto3,oneof" json:"portfolio_url,omitempty"`
+	Photos             []*ProfilePhoto        `protobuf:"bytes,14,rep,name=photos,proto3" json:"photos,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -2124,6 +2158,73 @@ func (x *PublicProfile) GetPortfolioUrl() string {
 	return ""
 }
 
+func (x *PublicProfile) GetPhotos() []*ProfilePhoto {
+	if x != nil {
+		return x.Photos
+	}
+	return nil
+}
+
+type ProfilePhoto struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Position      int32                  `protobuf:"varint,3,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProfilePhoto) Reset() {
+	*x = ProfilePhoto{}
+	mi := &file_profile_v1_profile_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProfilePhoto) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProfilePhoto) ProtoMessage() {}
+
+func (x *ProfilePhoto) ProtoReflect() protoreflect.Message {
+	mi := &file_profile_v1_profile_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProfilePhoto.ProtoReflect.Descriptor instead.
+func (*ProfilePhoto) Descriptor() ([]byte, []int) {
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ProfilePhoto) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProfilePhoto) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *ProfilePhoto) GetPosition() int32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
 type ProfileChanges struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	FirstName     *string                `protobuf:"bytes,1,opt,name=first_name,json=firstName,proto3,oneof" json:"first_name,omitempty"`
@@ -2144,7 +2245,7 @@ type ProfileChanges struct {
 
 func (x *ProfileChanges) Reset() {
 	*x = ProfileChanges{}
-	mi := &file_profile_v1_profile_proto_msgTypes[36]
+	mi := &file_profile_v1_profile_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2156,7 +2257,7 @@ func (x *ProfileChanges) String() string {
 func (*ProfileChanges) ProtoMessage() {}
 
 func (x *ProfileChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[36]
+	mi := &file_profile_v1_profile_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2169,7 +2270,7 @@ func (x *ProfileChanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileChanges.ProtoReflect.Descriptor instead.
 func (*ProfileChanges) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{36}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ProfileChanges) GetFirstName() string {
@@ -2259,7 +2360,7 @@ type ContactChange struct {
 
 func (x *ContactChange) Reset() {
 	*x = ContactChange{}
-	mi := &file_profile_v1_profile_proto_msgTypes[37]
+	mi := &file_profile_v1_profile_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2271,7 +2372,7 @@ func (x *ContactChange) String() string {
 func (*ContactChange) ProtoMessage() {}
 
 func (x *ContactChange) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[37]
+	mi := &file_profile_v1_profile_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2284,7 +2385,7 @@ func (x *ContactChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactChange.ProtoReflect.Descriptor instead.
 func (*ContactChange) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{37}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ContactChange) GetValue() string {
@@ -2303,7 +2404,7 @@ type IdList struct {
 
 func (x *IdList) Reset() {
 	*x = IdList{}
-	mi := &file_profile_v1_profile_proto_msgTypes[38]
+	mi := &file_profile_v1_profile_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2315,7 +2416,7 @@ func (x *IdList) String() string {
 func (*IdList) ProtoMessage() {}
 
 func (x *IdList) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[38]
+	mi := &file_profile_v1_profile_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2328,7 +2429,7 @@ func (x *IdList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdList.ProtoReflect.Descriptor instead.
 func (*IdList) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{38}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *IdList) GetIds() []string {
@@ -2350,7 +2451,7 @@ type Privacy struct {
 
 func (x *Privacy) Reset() {
 	*x = Privacy{}
-	mi := &file_profile_v1_profile_proto_msgTypes[39]
+	mi := &file_profile_v1_profile_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2362,7 +2463,7 @@ func (x *Privacy) String() string {
 func (*Privacy) ProtoMessage() {}
 
 func (x *Privacy) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[39]
+	mi := &file_profile_v1_profile_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2375,7 +2476,7 @@ func (x *Privacy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Privacy.ProtoReflect.Descriptor instead.
 func (*Privacy) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{39}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *Privacy) GetDiscoveryEnabled() bool {
@@ -2411,7 +2512,7 @@ type PrivacyChanges struct {
 
 func (x *PrivacyChanges) Reset() {
 	*x = PrivacyChanges{}
-	mi := &file_profile_v1_profile_proto_msgTypes[40]
+	mi := &file_profile_v1_profile_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2524,7 @@ func (x *PrivacyChanges) String() string {
 func (*PrivacyChanges) ProtoMessage() {}
 
 func (x *PrivacyChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[40]
+	mi := &file_profile_v1_profile_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2537,7 @@ func (x *PrivacyChanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrivacyChanges.ProtoReflect.Descriptor instead.
 func (*PrivacyChanges) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{40}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PrivacyChanges) GetDiscoveryEnabled() bool {
@@ -2475,7 +2576,7 @@ type CatalogTerm struct {
 
 func (x *CatalogTerm) Reset() {
 	*x = CatalogTerm{}
-	mi := &file_profile_v1_profile_proto_msgTypes[41]
+	mi := &file_profile_v1_profile_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +2588,7 @@ func (x *CatalogTerm) String() string {
 func (*CatalogTerm) ProtoMessage() {}
 
 func (x *CatalogTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[41]
+	mi := &file_profile_v1_profile_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +2601,7 @@ func (x *CatalogTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogTerm.ProtoReflect.Descriptor instead.
 func (*CatalogTerm) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{41}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CatalogTerm) GetId() string {
@@ -2556,7 +2657,7 @@ type BatchGetPublicProfilesRequest struct {
 
 func (x *BatchGetPublicProfilesRequest) Reset() {
 	*x = BatchGetPublicProfilesRequest{}
-	mi := &file_profile_v1_profile_proto_msgTypes[42]
+	mi := &file_profile_v1_profile_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2568,7 +2669,7 @@ func (x *BatchGetPublicProfilesRequest) String() string {
 func (*BatchGetPublicProfilesRequest) ProtoMessage() {}
 
 func (x *BatchGetPublicProfilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[42]
+	mi := &file_profile_v1_profile_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2581,7 +2682,7 @@ func (x *BatchGetPublicProfilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchGetPublicProfilesRequest.ProtoReflect.Descriptor instead.
 func (*BatchGetPublicProfilesRequest) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{42}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *BatchGetPublicProfilesRequest) GetViewerId() string {
@@ -2607,7 +2708,7 @@ type BatchGetPublicProfilesResponse struct {
 
 func (x *BatchGetPublicProfilesResponse) Reset() {
 	*x = BatchGetPublicProfilesResponse{}
-	mi := &file_profile_v1_profile_proto_msgTypes[43]
+	mi := &file_profile_v1_profile_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2619,7 +2720,7 @@ func (x *BatchGetPublicProfilesResponse) String() string {
 func (*BatchGetPublicProfilesResponse) ProtoMessage() {}
 
 func (x *BatchGetPublicProfilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[43]
+	mi := &file_profile_v1_profile_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2632,7 +2733,7 @@ func (x *BatchGetPublicProfilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchGetPublicProfilesResponse.ProtoReflect.Descriptor instead.
 func (*BatchGetPublicProfilesResponse) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{43}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *BatchGetPublicProfilesResponse) GetProfiles() []*BatchPublicProfile {
@@ -2653,7 +2754,7 @@ type BatchPublicProfile struct {
 
 func (x *BatchPublicProfile) Reset() {
 	*x = BatchPublicProfile{}
-	mi := &file_profile_v1_profile_proto_msgTypes[44]
+	mi := &file_profile_v1_profile_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2665,7 +2766,7 @@ func (x *BatchPublicProfile) String() string {
 func (*BatchPublicProfile) ProtoMessage() {}
 
 func (x *BatchPublicProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_profile_v1_profile_proto_msgTypes[44]
+	mi := &file_profile_v1_profile_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2678,7 +2779,7 @@ func (x *BatchPublicProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchPublicProfile.ProtoReflect.Descriptor instead.
 func (*BatchPublicProfile) Descriptor() ([]byte, []int) {
-	return file_profile_v1_profile_proto_rawDescGZIP(), []int{44}
+	return file_profile_v1_profile_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *BatchPublicProfile) GetUserId() string {
@@ -2707,12 +2808,14 @@ var File_profile_v1_profile_proto protoreflect.FileDescriptor
 const file_profile_v1_profile_proto_rawDesc = "" +
 	"\n" +
 	"\x18profile/v1/profile.proto\x12\n" +
-	"profile.v1\"q\n" +
-	"\x1eGenerateAvatarUploadURLRequest\x12\x17\n" +
+	"profile.v1\"\x9e\x01\n" +
+	"\x1dGeneratePhotoUploadURLRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\tfile_size\x18\x02 \x01(\x03R\bfileSize\x12\x19\n" +
-	"\bmax_size\x18\x03 \x01(\x03R\amaxSize\"_\n" +
-	"\x1fGenerateAvatarUploadURLResponse\x12\x1d\n" +
+	"\bmax_size\x18\x03 \x01(\x03R\amaxSize\x12\x1f\n" +
+	"\bposition\x18\x04 \x01(\x05H\x00R\bposition\x88\x01\x01B\v\n" +
+	"\t_position\"^\n" +
+	"\x1eGeneratePhotoUploadURLResponse\x12\x1d\n" +
 	"\n" +
 	"object_key\x18\x01 \x01(\tR\tobjectKey\x12\x1d\n" +
 	"\n" +
@@ -2774,16 +2877,20 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x124\n" +
 	"\achanges\x18\x02 \x01(\v2\x1a.profile.v1.PrivacyChangesR\achanges\"F\n" +
 	"\x15UpdatePrivacyResponse\x12-\n" +
-	"\aprivacy\x18\x01 \x01(\v2\x13.profile.v1.PrivacyR\aprivacy\"M\n" +
+	"\aprivacy\x18\x01 \x01(\v2\x13.profile.v1.PrivacyR\aprivacy\"{\n" +
 	"\x13UploadAvatarRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
-	"object_key\x18\x02 \x01(\tR\tobjectKey\"5\n" +
+	"object_key\x18\x02 \x01(\tR\tobjectKey\x12\x1f\n" +
+	"\bposition\x18\x03 \x01(\x05H\x00R\bposition\x88\x01\x01B\v\n" +
+	"\t_position\"5\n" +
 	"\x14UploadAvatarResponse\x12\x1d\n" +
 	"\n" +
-	"object_key\x18\x01 \x01(\tR\tobjectKey\".\n" +
+	"object_key\x18\x01 \x01(\tR\tobjectKey\"\\\n" +
 	"\x13RemoveAvatarRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x16\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1f\n" +
+	"\bposition\x18\x02 \x01(\x05H\x00R\bposition\x88\x01\x01B\v\n" +
+	"\t_position\"\x16\n" +
 	"\x14RemoveAvatarResponse\"M\n" +
 	"\x13UploadResumeRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
@@ -2821,7 +2928,7 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\t_tag_type\"b\n" +
 	"\x19CreateCatalogTermResponse\x12+\n" +
 	"\x04term\x18\x01 \x01(\v2\x17.profile.v1.CatalogTermR\x04term\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated\"\x94\x05\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"\xc6\x05\n" +
 	"\n" +
 	"OwnProfile\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
@@ -2844,12 +2951,13 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\n" +
 	"resume_url\x18\x0f \x01(\tH\x02R\tresumeUrl\x88\x01\x01\x12\x1f\n" +
 	"\btelegram\x18\x10 \x01(\tH\x03R\btelegram\x88\x01\x01\x12(\n" +
-	"\rportfolio_url\x18\x11 \x01(\tH\x04R\fportfolioUrl\x88\x01\x01B\x06\n" +
+	"\rportfolio_url\x18\x11 \x01(\tH\x04R\fportfolioUrl\x88\x01\x01\x120\n" +
+	"\x06photos\x18\x12 \x03(\v2\x18.profile.v1.ProfilePhotoR\x06photosB\x06\n" +
 	"\x04_bioB\r\n" +
 	"\v_avatar_urlB\r\n" +
 	"\v_resume_urlB\v\n" +
 	"\t_telegramB\x10\n" +
-	"\x0e_portfolio_url\"\xc1\x04\n" +
+	"\x0e_portfolio_url\"\xf3\x04\n" +
 	"\rPublicProfile\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\"\n" +
@@ -2866,13 +2974,18 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\n" +
 	"resume_url\x18\v \x01(\tH\x03R\tresumeUrl\x88\x01\x01\x12\x1f\n" +
 	"\btelegram\x18\f \x01(\tH\x04R\btelegram\x88\x01\x01\x12(\n" +
-	"\rportfolio_url\x18\r \x01(\tH\x05R\fportfolioUrl\x88\x01\x01B\r\n" +
+	"\rportfolio_url\x18\r \x01(\tH\x05R\fportfolioUrl\x88\x01\x01\x120\n" +
+	"\x06photos\x18\x0e \x03(\v2\x18.profile.v1.ProfilePhotoR\x06photosB\r\n" +
 	"\v_avatar_urlB\x16\n" +
 	"\x14_university_verifiedB\x06\n" +
 	"\x04_bioB\r\n" +
 	"\v_resume_urlB\v\n" +
 	"\t_telegramB\x10\n" +
-	"\x0e_portfolio_url\"\xc3\x04\n" +
+	"\x0e_portfolio_url\"L\n" +
+	"\fProfilePhoto\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1a\n" +
+	"\bposition\x18\x03 \x01(\x05R\bposition\"\xc3\x04\n" +
 	"\x0eProfileChanges\x12\"\n" +
 	"\n" +
 	"first_name\x18\x01 \x01(\tH\x00R\tfirstName\x88\x01\x01\x12 \n" +
@@ -2933,7 +3046,7 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\vCatalogKind\x12\x1c\n" +
 	"\x18CATALOG_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CATALOG_KIND_TAGS\x10\x01\x12\x16\n" +
-	"\x12CATALOG_KIND_GOALS\x10\x022\x8f\x0e\n" +
+	"\x12CATALOG_KIND_GOALS\x10\x022\x8c\x0e\n" +
 	"\x0eProfileService\x12T\n" +
 	"\rGetOwnProfile\x12 .profile.v1.GetOwnProfileRequest\x1a!.profile.v1.GetOwnProfileResponse\x12]\n" +
 	"\x10GetPublicProfile\x12#.profile.v1.GetPublicProfileRequest\x1a$.profile.v1.GetPublicProfileResponse\x12`\n" +
@@ -2943,8 +3056,8 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\fUploadAvatar\x12\x1f.profile.v1.UploadAvatarRequest\x1a .profile.v1.UploadAvatarResponse\x12Q\n" +
 	"\fRemoveAvatar\x12\x1f.profile.v1.RemoveAvatarRequest\x1a .profile.v1.RemoveAvatarResponse\x12Q\n" +
 	"\fUploadResume\x12\x1f.profile.v1.UploadResumeRequest\x1a .profile.v1.UploadResumeResponse\x12Q\n" +
-	"\fRemoveResume\x12\x1f.profile.v1.RemoveResumeRequest\x1a .profile.v1.RemoveResumeResponse\x12r\n" +
-	"\x17GenerateAvatarUploadURL\x12*.profile.v1.GenerateAvatarUploadURLRequest\x1a+.profile.v1.GenerateAvatarUploadURLResponse\x12x\n" +
+	"\fRemoveResume\x12\x1f.profile.v1.RemoveResumeRequest\x1a .profile.v1.RemoveResumeResponse\x12o\n" +
+	"\x16GeneratePhotoUploadURL\x12).profile.v1.GeneratePhotoUploadURLRequest\x1a*.profile.v1.GeneratePhotoUploadURLResponse\x12x\n" +
 	"\x19GenerateAvatarDownloadURL\x12,.profile.v1.GenerateAvatarDownloadURLRequest\x1a-.profile.v1.GenerateAvatarDownloadURLResponse\x12r\n" +
 	"\x17GenerateAvatarDeleteURL\x12*.profile.v1.GenerateAvatarDeleteURLRequest\x1a+.profile.v1.GenerateAvatarDeleteURLResponse\x12r\n" +
 	"\x17GenerateResumeUploadURL\x12*.profile.v1.GenerateResumeUploadURLRequest\x1a+.profile.v1.GenerateResumeUploadURLResponse\x12x\n" +
@@ -2967,11 +3080,11 @@ func file_profile_v1_profile_proto_rawDescGZIP() []byte {
 }
 
 var file_profile_v1_profile_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_profile_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_profile_v1_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_profile_v1_profile_proto_goTypes = []any{
 	(CatalogKind)(0),                          // 0: profile.v1.CatalogKind
-	(*GenerateAvatarUploadURLRequest)(nil),    // 1: profile.v1.GenerateAvatarUploadURLRequest
-	(*GenerateAvatarUploadURLResponse)(nil),   // 2: profile.v1.GenerateAvatarUploadURLResponse
+	(*GeneratePhotoUploadURLRequest)(nil),     // 1: profile.v1.GeneratePhotoUploadURLRequest
+	(*GeneratePhotoUploadURLResponse)(nil),    // 2: profile.v1.GeneratePhotoUploadURLResponse
 	(*GenerateAvatarDownloadURLRequest)(nil),  // 3: profile.v1.GenerateAvatarDownloadURLRequest
 	(*GenerateAvatarDownloadURLResponse)(nil), // 4: profile.v1.GenerateAvatarDownloadURLResponse
 	(*GenerateAvatarDeleteURLRequest)(nil),    // 5: profile.v1.GenerateAvatarDeleteURLRequest
@@ -3006,79 +3119,82 @@ var file_profile_v1_profile_proto_goTypes = []any{
 	(*CreateCatalogTermResponse)(nil),         // 34: profile.v1.CreateCatalogTermResponse
 	(*OwnProfile)(nil),                        // 35: profile.v1.OwnProfile
 	(*PublicProfile)(nil),                     // 36: profile.v1.PublicProfile
-	(*ProfileChanges)(nil),                    // 37: profile.v1.ProfileChanges
-	(*ContactChange)(nil),                     // 38: profile.v1.ContactChange
-	(*IdList)(nil),                            // 39: profile.v1.IdList
-	(*Privacy)(nil),                           // 40: profile.v1.Privacy
-	(*PrivacyChanges)(nil),                    // 41: profile.v1.PrivacyChanges
-	(*CatalogTerm)(nil),                       // 42: profile.v1.CatalogTerm
-	(*BatchGetPublicProfilesRequest)(nil),     // 43: profile.v1.BatchGetPublicProfilesRequest
-	(*BatchGetPublicProfilesResponse)(nil),    // 44: profile.v1.BatchGetPublicProfilesResponse
-	(*BatchPublicProfile)(nil),                // 45: profile.v1.BatchPublicProfile
+	(*ProfilePhoto)(nil),                      // 37: profile.v1.ProfilePhoto
+	(*ProfileChanges)(nil),                    // 38: profile.v1.ProfileChanges
+	(*ContactChange)(nil),                     // 39: profile.v1.ContactChange
+	(*IdList)(nil),                            // 40: profile.v1.IdList
+	(*Privacy)(nil),                           // 41: profile.v1.Privacy
+	(*PrivacyChanges)(nil),                    // 42: profile.v1.PrivacyChanges
+	(*CatalogTerm)(nil),                       // 43: profile.v1.CatalogTerm
+	(*BatchGetPublicProfilesRequest)(nil),     // 44: profile.v1.BatchGetPublicProfilesRequest
+	(*BatchGetPublicProfilesResponse)(nil),    // 45: profile.v1.BatchGetPublicProfilesResponse
+	(*BatchPublicProfile)(nil),                // 46: profile.v1.BatchPublicProfile
 }
 var file_profile_v1_profile_proto_depIdxs = []int32{
 	35, // 0: profile.v1.GetOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
 	36, // 1: profile.v1.GetPublicProfileResponse.profile:type_name -> profile.v1.PublicProfile
-	37, // 2: profile.v1.ReplaceOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
+	38, // 2: profile.v1.ReplaceOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
 	35, // 3: profile.v1.ReplaceOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
-	37, // 4: profile.v1.UpdateOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
+	38, // 4: profile.v1.UpdateOwnProfileRequest.changes:type_name -> profile.v1.ProfileChanges
 	35, // 5: profile.v1.UpdateOwnProfileResponse.profile:type_name -> profile.v1.OwnProfile
-	41, // 6: profile.v1.UpdatePrivacyRequest.changes:type_name -> profile.v1.PrivacyChanges
-	40, // 7: profile.v1.UpdatePrivacyResponse.privacy:type_name -> profile.v1.Privacy
+	42, // 6: profile.v1.UpdatePrivacyRequest.changes:type_name -> profile.v1.PrivacyChanges
+	41, // 7: profile.v1.UpdatePrivacyResponse.privacy:type_name -> profile.v1.Privacy
 	0,  // 8: profile.v1.ListCatalogRequest.kind:type_name -> profile.v1.CatalogKind
-	42, // 9: profile.v1.ListCatalogResponse.items:type_name -> profile.v1.CatalogTerm
+	43, // 9: profile.v1.ListCatalogResponse.items:type_name -> profile.v1.CatalogTerm
 	0,  // 10: profile.v1.CreateCatalogTermRequest.kind:type_name -> profile.v1.CatalogKind
-	42, // 11: profile.v1.CreateCatalogTermResponse.term:type_name -> profile.v1.CatalogTerm
-	40, // 12: profile.v1.OwnProfile.privacy:type_name -> profile.v1.Privacy
-	42, // 13: profile.v1.PublicProfile.tags:type_name -> profile.v1.CatalogTerm
-	42, // 14: profile.v1.PublicProfile.goals:type_name -> profile.v1.CatalogTerm
-	39, // 15: profile.v1.ProfileChanges.tag_ids:type_name -> profile.v1.IdList
-	39, // 16: profile.v1.ProfileChanges.goal_ids:type_name -> profile.v1.IdList
-	39, // 17: profile.v1.ProfileChanges.interested_event_ids:type_name -> profile.v1.IdList
-	38, // 18: profile.v1.ProfileChanges.telegram:type_name -> profile.v1.ContactChange
-	38, // 19: profile.v1.ProfileChanges.portfolio_url:type_name -> profile.v1.ContactChange
-	45, // 20: profile.v1.BatchGetPublicProfilesResponse.profiles:type_name -> profile.v1.BatchPublicProfile
-	13, // 21: profile.v1.ProfileService.GetOwnProfile:input_type -> profile.v1.GetOwnProfileRequest
-	15, // 22: profile.v1.ProfileService.GetPublicProfile:input_type -> profile.v1.GetPublicProfileRequest
-	17, // 23: profile.v1.ProfileService.ReplaceOwnProfile:input_type -> profile.v1.ReplaceOwnProfileRequest
-	19, // 24: profile.v1.ProfileService.UpdateOwnProfile:input_type -> profile.v1.UpdateOwnProfileRequest
-	21, // 25: profile.v1.ProfileService.UpdatePrivacy:input_type -> profile.v1.UpdatePrivacyRequest
-	23, // 26: profile.v1.ProfileService.UploadAvatar:input_type -> profile.v1.UploadAvatarRequest
-	25, // 27: profile.v1.ProfileService.RemoveAvatar:input_type -> profile.v1.RemoveAvatarRequest
-	27, // 28: profile.v1.ProfileService.UploadResume:input_type -> profile.v1.UploadResumeRequest
-	29, // 29: profile.v1.ProfileService.RemoveResume:input_type -> profile.v1.RemoveResumeRequest
-	1,  // 30: profile.v1.ProfileService.GenerateAvatarUploadURL:input_type -> profile.v1.GenerateAvatarUploadURLRequest
-	3,  // 31: profile.v1.ProfileService.GenerateAvatarDownloadURL:input_type -> profile.v1.GenerateAvatarDownloadURLRequest
-	5,  // 32: profile.v1.ProfileService.GenerateAvatarDeleteURL:input_type -> profile.v1.GenerateAvatarDeleteURLRequest
-	7,  // 33: profile.v1.ProfileService.GenerateResumeUploadURL:input_type -> profile.v1.GenerateResumeUploadURLRequest
-	9,  // 34: profile.v1.ProfileService.GenerateResumeDownloadURL:input_type -> profile.v1.GenerateResumeDownloadURLRequest
-	11, // 35: profile.v1.ProfileService.GenerateResumeDeleteURL:input_type -> profile.v1.GenerateResumeDeleteURLRequest
-	31, // 36: profile.v1.ProfileService.ListCatalog:input_type -> profile.v1.ListCatalogRequest
-	33, // 37: profile.v1.ProfileService.CreateCatalogTerm:input_type -> profile.v1.CreateCatalogTermRequest
-	43, // 38: profile.v1.ProfileService.BatchGetPublicProfiles:input_type -> profile.v1.BatchGetPublicProfilesRequest
-	14, // 39: profile.v1.ProfileService.GetOwnProfile:output_type -> profile.v1.GetOwnProfileResponse
-	16, // 40: profile.v1.ProfileService.GetPublicProfile:output_type -> profile.v1.GetPublicProfileResponse
-	18, // 41: profile.v1.ProfileService.ReplaceOwnProfile:output_type -> profile.v1.ReplaceOwnProfileResponse
-	20, // 42: profile.v1.ProfileService.UpdateOwnProfile:output_type -> profile.v1.UpdateOwnProfileResponse
-	22, // 43: profile.v1.ProfileService.UpdatePrivacy:output_type -> profile.v1.UpdatePrivacyResponse
-	24, // 44: profile.v1.ProfileService.UploadAvatar:output_type -> profile.v1.UploadAvatarResponse
-	26, // 45: profile.v1.ProfileService.RemoveAvatar:output_type -> profile.v1.RemoveAvatarResponse
-	28, // 46: profile.v1.ProfileService.UploadResume:output_type -> profile.v1.UploadResumeResponse
-	30, // 47: profile.v1.ProfileService.RemoveResume:output_type -> profile.v1.RemoveResumeResponse
-	2,  // 48: profile.v1.ProfileService.GenerateAvatarUploadURL:output_type -> profile.v1.GenerateAvatarUploadURLResponse
-	4,  // 49: profile.v1.ProfileService.GenerateAvatarDownloadURL:output_type -> profile.v1.GenerateAvatarDownloadURLResponse
-	6,  // 50: profile.v1.ProfileService.GenerateAvatarDeleteURL:output_type -> profile.v1.GenerateAvatarDeleteURLResponse
-	8,  // 51: profile.v1.ProfileService.GenerateResumeUploadURL:output_type -> profile.v1.GenerateResumeUploadURLResponse
-	10, // 52: profile.v1.ProfileService.GenerateResumeDownloadURL:output_type -> profile.v1.GenerateResumeDownloadURLResponse
-	12, // 53: profile.v1.ProfileService.GenerateResumeDeleteURL:output_type -> profile.v1.GenerateResumeDeleteURLResponse
-	32, // 54: profile.v1.ProfileService.ListCatalog:output_type -> profile.v1.ListCatalogResponse
-	34, // 55: profile.v1.ProfileService.CreateCatalogTerm:output_type -> profile.v1.CreateCatalogTermResponse
-	44, // 56: profile.v1.ProfileService.BatchGetPublicProfiles:output_type -> profile.v1.BatchGetPublicProfilesResponse
-	39, // [39:57] is the sub-list for method output_type
-	21, // [21:39] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	43, // 11: profile.v1.CreateCatalogTermResponse.term:type_name -> profile.v1.CatalogTerm
+	41, // 12: profile.v1.OwnProfile.privacy:type_name -> profile.v1.Privacy
+	37, // 13: profile.v1.OwnProfile.photos:type_name -> profile.v1.ProfilePhoto
+	43, // 14: profile.v1.PublicProfile.tags:type_name -> profile.v1.CatalogTerm
+	43, // 15: profile.v1.PublicProfile.goals:type_name -> profile.v1.CatalogTerm
+	37, // 16: profile.v1.PublicProfile.photos:type_name -> profile.v1.ProfilePhoto
+	40, // 17: profile.v1.ProfileChanges.tag_ids:type_name -> profile.v1.IdList
+	40, // 18: profile.v1.ProfileChanges.goal_ids:type_name -> profile.v1.IdList
+	40, // 19: profile.v1.ProfileChanges.interested_event_ids:type_name -> profile.v1.IdList
+	39, // 20: profile.v1.ProfileChanges.telegram:type_name -> profile.v1.ContactChange
+	39, // 21: profile.v1.ProfileChanges.portfolio_url:type_name -> profile.v1.ContactChange
+	46, // 22: profile.v1.BatchGetPublicProfilesResponse.profiles:type_name -> profile.v1.BatchPublicProfile
+	13, // 23: profile.v1.ProfileService.GetOwnProfile:input_type -> profile.v1.GetOwnProfileRequest
+	15, // 24: profile.v1.ProfileService.GetPublicProfile:input_type -> profile.v1.GetPublicProfileRequest
+	17, // 25: profile.v1.ProfileService.ReplaceOwnProfile:input_type -> profile.v1.ReplaceOwnProfileRequest
+	19, // 26: profile.v1.ProfileService.UpdateOwnProfile:input_type -> profile.v1.UpdateOwnProfileRequest
+	21, // 27: profile.v1.ProfileService.UpdatePrivacy:input_type -> profile.v1.UpdatePrivacyRequest
+	23, // 28: profile.v1.ProfileService.UploadAvatar:input_type -> profile.v1.UploadAvatarRequest
+	25, // 29: profile.v1.ProfileService.RemoveAvatar:input_type -> profile.v1.RemoveAvatarRequest
+	27, // 30: profile.v1.ProfileService.UploadResume:input_type -> profile.v1.UploadResumeRequest
+	29, // 31: profile.v1.ProfileService.RemoveResume:input_type -> profile.v1.RemoveResumeRequest
+	1,  // 32: profile.v1.ProfileService.GeneratePhotoUploadURL:input_type -> profile.v1.GeneratePhotoUploadURLRequest
+	3,  // 33: profile.v1.ProfileService.GenerateAvatarDownloadURL:input_type -> profile.v1.GenerateAvatarDownloadURLRequest
+	5,  // 34: profile.v1.ProfileService.GenerateAvatarDeleteURL:input_type -> profile.v1.GenerateAvatarDeleteURLRequest
+	7,  // 35: profile.v1.ProfileService.GenerateResumeUploadURL:input_type -> profile.v1.GenerateResumeUploadURLRequest
+	9,  // 36: profile.v1.ProfileService.GenerateResumeDownloadURL:input_type -> profile.v1.GenerateResumeDownloadURLRequest
+	11, // 37: profile.v1.ProfileService.GenerateResumeDeleteURL:input_type -> profile.v1.GenerateResumeDeleteURLRequest
+	31, // 38: profile.v1.ProfileService.ListCatalog:input_type -> profile.v1.ListCatalogRequest
+	33, // 39: profile.v1.ProfileService.CreateCatalogTerm:input_type -> profile.v1.CreateCatalogTermRequest
+	44, // 40: profile.v1.ProfileService.BatchGetPublicProfiles:input_type -> profile.v1.BatchGetPublicProfilesRequest
+	14, // 41: profile.v1.ProfileService.GetOwnProfile:output_type -> profile.v1.GetOwnProfileResponse
+	16, // 42: profile.v1.ProfileService.GetPublicProfile:output_type -> profile.v1.GetPublicProfileResponse
+	18, // 43: profile.v1.ProfileService.ReplaceOwnProfile:output_type -> profile.v1.ReplaceOwnProfileResponse
+	20, // 44: profile.v1.ProfileService.UpdateOwnProfile:output_type -> profile.v1.UpdateOwnProfileResponse
+	22, // 45: profile.v1.ProfileService.UpdatePrivacy:output_type -> profile.v1.UpdatePrivacyResponse
+	24, // 46: profile.v1.ProfileService.UploadAvatar:output_type -> profile.v1.UploadAvatarResponse
+	26, // 47: profile.v1.ProfileService.RemoveAvatar:output_type -> profile.v1.RemoveAvatarResponse
+	28, // 48: profile.v1.ProfileService.UploadResume:output_type -> profile.v1.UploadResumeResponse
+	30, // 49: profile.v1.ProfileService.RemoveResume:output_type -> profile.v1.RemoveResumeResponse
+	2,  // 50: profile.v1.ProfileService.GeneratePhotoUploadURL:output_type -> profile.v1.GeneratePhotoUploadURLResponse
+	4,  // 51: profile.v1.ProfileService.GenerateAvatarDownloadURL:output_type -> profile.v1.GenerateAvatarDownloadURLResponse
+	6,  // 52: profile.v1.ProfileService.GenerateAvatarDeleteURL:output_type -> profile.v1.GenerateAvatarDeleteURLResponse
+	8,  // 53: profile.v1.ProfileService.GenerateResumeUploadURL:output_type -> profile.v1.GenerateResumeUploadURLResponse
+	10, // 54: profile.v1.ProfileService.GenerateResumeDownloadURL:output_type -> profile.v1.GenerateResumeDownloadURLResponse
+	12, // 55: profile.v1.ProfileService.GenerateResumeDeleteURL:output_type -> profile.v1.GenerateResumeDeleteURLResponse
+	32, // 56: profile.v1.ProfileService.ListCatalog:output_type -> profile.v1.ListCatalogResponse
+	34, // 57: profile.v1.ProfileService.CreateCatalogTerm:output_type -> profile.v1.CreateCatalogTermResponse
+	45, // 58: profile.v1.ProfileService.BatchGetPublicProfiles:output_type -> profile.v1.BatchGetPublicProfilesResponse
+	41, // [41:59] is the sub-list for method output_type
+	23, // [23:41] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_profile_v1_profile_proto_init() }
@@ -3086,23 +3202,26 @@ func file_profile_v1_profile_proto_init() {
 	if File_profile_v1_profile_proto != nil {
 		return
 	}
+	file_profile_v1_profile_proto_msgTypes[0].OneofWrappers = []any{}
+	file_profile_v1_profile_proto_msgTypes[22].OneofWrappers = []any{}
+	file_profile_v1_profile_proto_msgTypes[24].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[30].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[31].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[32].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[34].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[35].OneofWrappers = []any{}
-	file_profile_v1_profile_proto_msgTypes[36].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[37].OneofWrappers = []any{}
-	file_profile_v1_profile_proto_msgTypes[40].OneofWrappers = []any{}
+	file_profile_v1_profile_proto_msgTypes[38].OneofWrappers = []any{}
 	file_profile_v1_profile_proto_msgTypes[41].OneofWrappers = []any{}
-	file_profile_v1_profile_proto_msgTypes[44].OneofWrappers = []any{}
+	file_profile_v1_profile_proto_msgTypes[42].OneofWrappers = []any{}
+	file_profile_v1_profile_proto_msgTypes[45].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_profile_v1_profile_proto_rawDesc), len(file_profile_v1_profile_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   45,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

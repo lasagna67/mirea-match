@@ -61,6 +61,12 @@ func writeOwnProfile(w http.ResponseWriter, r *http.Request, userID string, stat
 		httpresponse.Unavailable(w, r)
 		return
 	}
+	if result.Photos == nil {
+		result.Photos = []Photo{}
+	}
+	if result.UniversityManagedFields == nil {
+		result.UniversityManagedFields = []string{}
+	}
 	httpresponse.JSON(w, status, result)
 }
 

@@ -48,5 +48,8 @@ func (h Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 	if result.Goals == nil {
 		result.Goals = []CatalogTerm{}
 	}
+	if result.Photos == nil {
+		result.Photos = []Photo{}
+	}
 	httpresponse.JSON(w, http.StatusOK, result)
 }

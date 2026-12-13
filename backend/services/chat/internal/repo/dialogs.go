@@ -14,7 +14,7 @@ import (
 var ErrChatNotFound = errors.New("chat not found")
 
 // CreateChat returns the existing chat or inserts it together with its members.
-func (r *PostgresRepository) CreateChat(ctx context.Context, first, second string, chatType dto.ChatType, matchID *string) (string, bool, error) {
+func (r *PostgresRepository) CreateChat(ctx context.Context, first, second string, chatType dto.ChatType, matchID, eventID *string) (string, bool, error) {
 	first, second = strings.ToLower(first), strings.ToLower(second)
 	if first > second {
 		first, second = second, first
@@ -27,7 +27,7 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, first, second strin
 		ORDER BY c.created_at, c.id LIMIT 1`
 	const insert = `
 		WITH new_chat AS (
-			INSERT INTO chats (type, match_id) VALUES ($3::text::chat_type, $4::text::uuid)
+			INSERT INTO chats (type, match_id, event_id) VALUES ($3::text::chat_type, $4::text::uuid, $5::text::uuid)
 			RETURNING id
 		), new_members AS (
 			INSERT INTO chat_members (chat_id, user_id)
@@ -45,17 +45,19 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, first, second strin
 		}
 		err := tx.QueryRow(ctx, find, first, second, chatType).Scan(&id)
 		if err == nil {
-			// A later match can complete a chat that was originally created without one.
-			if matchID != nil {
-				const attachMatch = `UPDATE chats SET match_id = $2::text::uuid WHERE id = $1::text::uuid AND match_id IS NULL`
-				_, err = tx.Exec(ctx, attachMatch, id, matchID)
+			if matchID != nil || eventID != nil {
+				const attachOrigin = `
+					UPDATE chats SET match_id = COALESCE(match_id, $2::text::uuid),
+						event_id = COALESCE(event_id, $3::text::uuid)
+					WHERE id = $1::text::uuid`
+				_, err = tx.Exec(ctx, attachOrigin, id, matchID, eventID)
 			}
 			return err
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if err := tx.QueryRow(ctx, insert, first, second, chatType, matchID).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, insert, first, second, chatType, matchID, eventID).Scan(&id); err != nil {
 			return err
 		}
 		created = true
@@ -68,7 +70,7 @@ func (r *PostgresRepository) CreateChat(ctx context.Context, first, second strin
 }
 
 const selectChatDetails = `
-	SELECT c.id::text, c.type::text, c.created_at, c.match_id::text,
+	SELECT c.id::text, c.type::text, c.created_at, c.match_id::text, c.event_id::text,
 		ARRAY(SELECT m.user_id::text FROM chat_members m WHERE m.chat_id = c.id ORDER BY m.user_id),
 		last.id::text, last.sender_id::text, last.text, last.created_at
 	FROM chats c JOIN chat_members viewer ON viewer.chat_id = c.id
@@ -111,7 +113,7 @@ func scanChatDetails(row pgx.Row) (dto.ChatDetails, error) {
 	var chat dto.ChatDetails
 	var id, sender, text *string
 	var createdAt *time.Time
-	err := row.Scan(&chat.ID, &chat.Type, &chat.CreatedAt, &chat.MatchID, &chat.MemberIDs, &id, &sender, &text, &createdAt)
+	err := row.Scan(&chat.ID, &chat.Type, &chat.CreatedAt, &chat.MatchID, &chat.EventID, &chat.MemberIDs, &id, &sender, &text, &createdAt)
 	if err == nil && id != nil {
 		chat.LastMessage = &dto.MessagePreview{ID: *id, SenderID: *sender, Text: *text, CreatedAt: *createdAt}
 	}

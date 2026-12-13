@@ -16,12 +16,14 @@ type CreateChatInput struct {
 	SecondUserID string
 	Type         ChatType
 	MatchID      *string
+	EventID      *string
 }
 
 type Chat struct {
 	ID        string
 	Type      ChatType
 	MatchID   *string
+	EventID   *string
 	CreatedAt time.Time
 }
 

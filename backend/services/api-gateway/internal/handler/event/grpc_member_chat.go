@@ -10,10 +10,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-type MemberChatOpener interface {
-	// OpenEventChat verifies the target's student role and opens or reuses the Chat conversation.
-	OpenEventChat(ctx context.Context, authorID, eventID, studentID string) (result httpdto.Chat, created bool, err error)
-}
+type MemberChatOpener func(ctx context.Context, authorID, eventID, studentID string) (result httpdto.Chat, created bool, err error)
 
 type grpcMemberChat struct {
 	client eventv1.EventServiceClient
@@ -32,5 +29,5 @@ func (b grpcMemberChat) OpenMemberChat(ctx context.Context, authorID, eventID, s
 	if b.chat == nil {
 		return httpdto.Chat{}, false, status.Error(codes.Unavailable, "Event member chat opener unavailable")
 	}
-	return b.chat.OpenEventChat(ctx, authorID, eventID, studentID)
+	return b.chat(ctx, authorID, eventID, studentID)
 }
