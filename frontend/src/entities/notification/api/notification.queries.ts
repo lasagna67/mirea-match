@@ -8,10 +8,21 @@ export const notificationKeys = {
   list: (accountId?: string, demoRole?: string) =>
     [...notificationKeys.all, 'list', accountId ?? null, demoRole ?? null] as const,
 
+  unreadCount: (accountId?: string, demoRole?: string) =>
+    [...notificationKeys.all, 'unread-count', accountId ?? null, demoRole ?? null] as const,
+
   settings: (role: string | null) => [...notificationKeys.all, 'settings', role] as const,
 }
 
 export const notificationQueries = {
+  unreadCount: (accountId?: string, demoRole?: string) =>
+    queryOptions({
+      queryKey: notificationKeys.unreadCount(accountId, demoRole),
+      queryFn: async ({ signal }) =>
+        (await notificationApi.getList({ limit: 1 }, signal, demoRole)).unreadCount,
+      enabled: Boolean(accountId || demoRole),
+    }),
+
   pages: (accountId?: string, demoRole?: string) =>
     infiniteQueryOptions({
       queryKey: notificationKeys.list(accountId, demoRole),

@@ -1,7 +1,9 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import { mockNotifications } from '@/app/mocks/data/notifications'
+import { notificationKeys } from '@/entities/notification'
 import { mockCatalog } from '@/app/mocks/data/catalog'
 import { eventApi } from '@/entities/event'
 import { mockEvents } from '@/app/mocks/data/events'
@@ -134,4 +136,30 @@ it('keeps the candidate and shows the rate limit message after a rejected swipe'
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Слишком много запросов')
   expect(card).toBeVisible()
+})
+
+it.each([0, 1, 120])('shows the server unread total %s on Bell', async (count) => {
+  server.use(
+    http.get('/api/v1/notifications', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('limit')).toBe('1')
+      return HttpResponse.json({
+        items: [{ ...mockNotifications[0], readAt: count ? null : mockNotifications[0].createdAt }],
+        nextCursor: null,
+        unreadCount: count,
+      })
+    }),
+  )
+  const { queryClient } = renderWithProviders(null, { routes, path: '/search' })
+  const bell = await screen.findByRole('link', { name: 'Уведомления' })
+  await waitFor(() =>
+    expect(queryClient.getQueryData(notificationKeys.unreadCount(undefined, 'student'))).toBe(
+      count,
+    ),
+  )
+  if (count) {
+    expect(await within(bell).findByText(count > 99 ? '99+' : String(count))).toBeVisible()
+  } else {
+    await waitFor(() => expect(bell.querySelector('span')).toBeNull())
+  }
+  expect(bell).toHaveAttribute('href', '/notifications')
 })

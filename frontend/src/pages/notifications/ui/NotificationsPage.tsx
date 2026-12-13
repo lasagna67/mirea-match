@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { notificationQueries } from '@/entities/notification'
 import type { NotificationCategoryCode } from '@/entities/notification'
 import { useDemoSessionStore, useSessionStore } from '@/entities/session'
+import { useReadNotification } from '@/features/read-notification'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -21,15 +22,28 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeS
 export function NotificationsPage() {
   const accountId = useSessionStore((state) => state.account?.userId)
   const demoRole = useDemoSessionStore((state) => state.role)
-  const notifications = useInfiniteQuery(
-    notificationQueries.pages(accountId, accountId ? undefined : (demoRole ?? undefined)),
-  )
+  const role = accountId ? undefined : (demoRole ?? undefined)
+  const read = useReadNotification(accountId, role)
+  const notifications = useInfiniteQuery(notificationQueries.pages(accountId, role))
   const items = notifications.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Уведомления"
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!notifications.data?.pages[0]?.unreadCount || read.isPending}
+            loading={read.isPending && read.variables === undefined}
+            onClick={() => {
+              if (!read.isPending) read.mutate(undefined)
+            }}
+          >
+            Прочитать все
+          </Button>
+        }
         className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
       />
       <div className="mx-auto w-full max-w-content space-y-4 px-4 pb-8 md:px-8">
@@ -65,6 +79,19 @@ export function NotificationsPage() {
                       {notification.content}
                     </p>
                   )}
+                  {!notification.readAt && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={read.isPending}
+                      loading={read.isPending && read.variables === notification.notificationId}
+                      onClick={() => {
+                        if (!read.isPending) read.mutate(notification.notificationId)
+                      }}
+                    >
+                      Прочитать
+                    </Button>
+                  )}
                   <time dateTime={notification.createdAt} className="block text-xs text-muted">
                     {dateFormat.format(new Date(notification.createdAt))}
                   </time>
@@ -73,6 +100,16 @@ export function NotificationsPage() {
             ))}
           </ul>
         ) : null}
+        {read.isError && (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-error">
+              {read.error.message}
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => read.mutate(read.variables)}>
+              Повторить отметку
+            </Button>
+          </div>
+        )}
         {notifications.isError && (
           <div className="space-y-3">
             <p role="alert" className="text-sm text-error">

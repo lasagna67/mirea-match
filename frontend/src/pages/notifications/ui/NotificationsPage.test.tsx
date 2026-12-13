@@ -1,4 +1,5 @@
-import { act, screen, within } from '@testing-library/react'
+import type { InfiniteData } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, it, vi } from 'vitest'
 
@@ -7,7 +8,7 @@ import { SearchPage } from '@/pages/search'
 import { routes } from '@/app/router/routes'
 import { renderWithProviders } from '@/app/testing/render-with-providers'
 import { server } from '@/app/testing/server'
-import { notificationApi } from '@/entities/notification'
+import { notificationApi, notificationKeys, notificationQueries } from '@/entities/notification'
 import type { NotificationPage } from '@/entities/notification'
 import { useDemoSessionStore, useSessionStore } from '@/entities/session'
 
@@ -200,4 +201,151 @@ it('serves cursor pages and unread filtering through the mock API', async () => 
   ).rejects.toMatchObject({ status: 400 })
   await expect(notificationApi.getList()).rejects.toMatchObject({ status: 401 })
   expect(unread.unreadCount).toBe(1)
+})
+
+it('synchronizes all loaded pages and the exact total after individual and bulk reads', async () => {
+  const reads = new Set<string>()
+  let allRead = false
+  const writes: string[] = []
+  server.use(
+    http.get(endpoint, ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const index = params.get('cursor') ? 1 : 0
+      return HttpResponse.json<NotificationPage>({
+        items: [
+          {
+            ...mockNotifications[index],
+            readAt:
+              allRead || reads.has(mockNotifications[index].notificationId)
+                ? '2026-12-10T10:00:00Z'
+                : null,
+          },
+        ],
+        nextCursor: index ? null : 'next',
+        unreadCount: allRead ? 0 : 120 - reads.size,
+      })
+    }),
+    http.put(`${endpoint}/:id/read`, ({ params, request }) => {
+      expect(request.headers.get('X-Demo-Role')).toBe('student')
+      writes.push(String(params.id))
+      reads.add(String(params.id))
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.put(`${endpoint}/read-all`, () => {
+      writes.push('all')
+      allRead = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, queryClient } = renderPage()
+  await queryClient.fetchQuery(notificationQueries.unreadCount(undefined, 'student'))
+  await user.click(await screen.findByRole('button', { name: 'Ещё уведомления' }))
+  expect(await screen.findByRole('heading', { name: mockNotifications[1].title })).toBeVisible()
+  const first = screen.getByRole('heading', { name: mockNotifications[0].title }).closest('li')!
+  await user.click(within(first).getByRole('button', { name: 'Прочитать' }))
+  await waitFor(() =>
+    expect(queryClient.getQueryData(notificationKeys.unreadCount(undefined, 'student'))).toBe(119),
+  )
+  await waitFor(() => expect(within(first).getByText('Прочитано', { exact: true })).toBeVisible())
+  const readAll = screen.getByRole('button', { name: 'Прочитать все' })
+  await waitFor(() => expect(readAll).toBeEnabled())
+  await user.click(readAll)
+  await waitFor(() =>
+    expect(queryClient.getQueryData(notificationKeys.unreadCount(undefined, 'student'))).toBe(0),
+  )
+  await waitFor(() => expect(screen.getAllByText('Прочитано', { exact: true })).toHaveLength(2))
+  const cached = queryClient.getQueryData<InfiniteData<NotificationPage>>(
+    notificationKeys.list(undefined, 'student'),
+  )!
+  expect(cached.pages).toHaveLength(2)
+  expect(
+    cached.pages.every(
+      (page) => page.unreadCount === 0 && page.items.every((item) => item.readAt !== null),
+    ),
+  ).toBe(true)
+  expect(screen.getAllByText('Прочитано', { exact: true })).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Прочитать все' })).toBeDisabled()
+  expect(writes).toEqual([mockNotifications[0].notificationId, 'all'])
+})
+
+it.each(['single', 'all'] as const)(
+  'preserves unread state on a failed %s read and retries the same action',
+  async (action) => {
+    let fail = true
+    const write = vi.fn()
+    const path =
+      action === 'all'
+        ? `${endpoint}/read-all`
+        : `${endpoint}/${mockNotifications[0].notificationId}/read`
+    server.use(
+      http.put(path, () => {
+        write()
+        if (fail) return error()
+      }),
+    )
+    const { user } = renderPage()
+    const button = await screen.findByRole('button', {
+      name: action === 'all' ? 'Прочитать все' : 'Прочитать',
+    })
+    if (action === 'all') await waitFor(() => expect(button).toBeEnabled())
+    await user.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Лента недоступна')
+    expect(screen.getByText('Не прочитано', { exact: true })).toBeVisible()
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Повторить отметку' }))
+    await waitFor(() =>
+      expect(screen.queryByText('Не прочитано', { exact: true })).not.toBeInTheDocument(),
+    )
+    expect(write).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('mock reads are idempotent and isolated between accounts', async () => {
+  const id = mockNotifications[0].notificationId
+  await notificationApi.markRead(id, undefined, 'student')
+  const read = await notificationApi.getList({}, undefined, 'student')
+  await notificationApi.markRead(id, undefined, 'student')
+  expect(await notificationApi.getList({}, undefined, 'student')).toEqual(read)
+  expect(read.unreadCount).toBe(0)
+  expect((await notificationApi.getList({}, undefined, 'teacher')).unreadCount).toBe(1)
+  await notificationApi.markRead(undefined, undefined, 'teacher')
+  expect((await notificationApi.getList({}, undefined, 'teacher')).unreadCount).toBe(0)
+  await expect(notificationApi.markRead('missing', undefined, 'student')).rejects.toMatchObject({
+    status: 404,
+  })
+})
+
+it('ignores a late read response after switching accounts', async () => {
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const write = vi.fn()
+  server.use(
+    http.get(endpoint, ({ request }) =>
+      HttpResponse.json<NotificationPage>({
+        items: [{ ...mockNotifications[0], title: request.headers.get('X-Demo-Role')! }],
+        nextCursor: null,
+        unreadCount: request.headers.get('X-Demo-Role') === 'teacher' ? 7 : 1,
+      }),
+    ),
+    http.put(`${endpoint}/:id/read`, async () => {
+      write()
+      await pending
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, queryClient } = renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Прочитать' }))
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+  act(() => useDemoSessionStore.getState().login('teacher'))
+  expect(await screen.findByRole('heading', { name: 'teacher' })).toBeVisible()
+  await act(async () => release())
+  const cached = queryClient.getQueryData<InfiniteData<NotificationPage>>(
+    notificationKeys.list(undefined, 'teacher'),
+  )!
+  expect(cached.pages[0].unreadCount).toBe(7)
+  expect(cached.pages[0].items[0].readAt).toBeNull()
+  expect(screen.getByText('Не прочитано', { exact: true })).toBeVisible()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

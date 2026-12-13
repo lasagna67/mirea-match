@@ -20,3 +20,5 @@ export const mockNotifications: Notification[] = [
     readAt: '2026-12-08T11:00:00Z',
   },
 ]
+
+export const mockNotificationReads = new Map<string, Record<string, string>>()

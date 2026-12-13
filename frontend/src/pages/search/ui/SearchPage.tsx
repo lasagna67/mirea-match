@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 import { Link, useSearchParams } from 'react-router'
 
@@ -12,6 +12,9 @@ import {
   searchModes,
   writeSearchParams,
 } from '@/entities/discovery'
+
+import { notificationQueries } from '@/entities/notification'
+import { useDemoSessionStore, useSessionStore } from '@/entities/session'
 
 import { EventSelect, SearchModes } from '@/features/search-filters'
 
@@ -27,6 +30,11 @@ import { CandidateSwiper } from '@/features/swipe-candidate'
 
 export function SearchPage({ real = false }: { real?: boolean }) {
   const navigate = useNavigate()
+  const accountId = useSessionStore((state) => state.account?.userId)
+  const demoRole = useDemoSessionStore((state) => state.role)
+  const { data: unreadCount = 0 } = useQuery(
+    notificationQueries.unreadCount(accountId, accountId ? undefined : (demoRole ?? undefined)),
+  )
 
   const [params, setParams] = useSearchParams()
 
@@ -77,6 +85,11 @@ export function SearchPage({ real = false }: { real?: boolean }) {
               className="relative grid size-11 place-items-center rounded-full border border-border bg-background text-foreground transition-colors"
             >
               <Bell size={20} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </Link>
             <Link
               to={`/search/filters?${search}`}

@@ -32,7 +32,12 @@ let unregister: () => void
 beforeEach(() => {
   vi.spyOn(routing, 'usesMockApi').mockReturnValue(false)
   unregister = registerSessionRecovery(realSessionRecovery)
-  server.use(http.get('/api/v1/chats', () => HttpResponse.json({ items: [], nextCursor: null })))
+  server.use(
+    http.get('/api/v1/chats', () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get('/api/v1/notifications', () =>
+      HttpResponse.json({ items: [], nextCursor: null, unreadCount: 0 }),
+    ),
+  )
 })
 
 afterEach(() => {
