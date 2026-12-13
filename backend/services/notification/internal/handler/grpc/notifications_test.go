@@ -190,3 +190,7 @@ func (notificationServiceStub) UpsertPushSubscription(context.Context, domain.Pu
 func (notificationServiceStub) DeletePushSubscription(context.Context, string, string) error {
 	panic("unexpected push subscription deletion")
 }
+
+func (notificationServiceStub) MarkAllNotificationsRead(context.Context, string) error {
+	panic("unexpected read-all request")
+}

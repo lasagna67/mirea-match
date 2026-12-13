@@ -9,6 +9,7 @@ import (
 )
 
 type notificationService interface {
+	MarkAllNotificationsRead(context.Context, string) error
 	ListNotifications(context.Context, service.ListRequest) (service.NotificationPage, error)
 	MarkNotificationRead(ctx context.Context, userID, notificationID string) error
 	ListNotificationSettings(ctx context.Context, userID string) ([]service.NotificationSetting, error)

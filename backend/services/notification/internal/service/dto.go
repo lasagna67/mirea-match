@@ -10,8 +10,9 @@ type ListRequest struct {
 }
 
 type NotificationPage struct {
-	Items      []domain.Notification
-	NextCursor *string
+	UnreadCount int64
+	Items       []domain.Notification
+	NextCursor  *string
 }
 
 type NotificationSetting struct {

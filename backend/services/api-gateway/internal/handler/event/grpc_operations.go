@@ -81,17 +81,26 @@ func (b grpcBackend) ListEventMembers(ctx context.Context, userID, eventID strin
 func (b grpcBackend) JoinEvent(ctx context.Context, userID, eventID string) error {
 	ctx, cancel := context.WithTimeout(ctx, eventRPCTimeout)
 	defer cancel()
-	_, err := b.client.JoinEvent(ctx, &eventv1.JoinEventRequest{UserId: userID, EventId: eventID})
+	_, err := b.client.JoinEvent(ctx, &eventv1.JoinEventRequest{UserRoles: middleware.Roles(ctx), UserId: userID, EventId: eventID})
 	return err
 }
 
 func (b grpcBackend) LeaveEvent(ctx context.Context, userID, eventID string) error {
 	ctx, cancel := context.WithTimeout(ctx, eventRPCTimeout)
 	defer cancel()
-	_, err := b.client.LeaveEvent(ctx, &eventv1.LeaveEventRequest{UserId: userID, EventId: eventID})
+	_, err := b.client.LeaveEvent(ctx, &eventv1.LeaveEventRequest{UserRoles: middleware.Roles(ctx), UserId: userID, EventId: eventID})
 	return err
 }
 
 func fromGRPCDetail(detail *eventv1.EventDetail) Detail {
 	return Detail{Card: fromGRPCCard(detail.GetCard()), Description: detail.GetDescription()}
+}
+
+func (b grpcBackend) DeleteEvent(ctx context.Context, authorID, eventID string) error {
+	ctx, cancel := context.WithTimeout(ctx, eventRPCTimeout)
+	defer cancel()
+	_, err := b.client.DeleteEvent(ctx, &eventv1.DeleteEventRequest{
+		AuthorId: authorID, EventId: eventID, AuthorRoles: middleware.Roles(ctx),
+	})
+	return err
 }

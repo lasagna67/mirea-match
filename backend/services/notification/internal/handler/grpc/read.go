@@ -22,3 +22,13 @@ func (h *Handler) MarkNotificationRead(ctx context.Context, req *notificationv1.
 	}
 	return &notificationv1.MarkNotificationReadResponse{}, nil
 }
+
+func (h *Handler) MarkAllNotificationsRead(ctx context.Context, req *notificationv1.MarkAllNotificationsReadRequest) (*notificationv1.MarkAllNotificationsReadResponse, error) {
+	if !domain.ValidID(req.GetUserId()) {
+		return nil, status.Error(codes.Unauthenticated, "verified user ID is required")
+	}
+	if err := h.notifications.MarkAllNotificationsRead(ctx, req.GetUserId()); err != nil {
+		return nil, toGRPCError(err)
+	}
+	return &notificationv1.MarkAllNotificationsReadResponse{}, nil
+}

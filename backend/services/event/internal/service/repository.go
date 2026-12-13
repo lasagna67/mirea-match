@@ -14,12 +14,14 @@ type Repository interface {
 	LeaveEvent(ctx context.Context, userID, eventID string) error
 	FindCreateResult(ctx context.Context, authorID, key string, payloadHash []byte) (domain.EventDetail, bool, error)
 	CreateEvent(ctx context.Context, params CreateParams) (domain.EventDetail, error)
+	DeleteEvent(ctx context.Context, authorID, eventID string) error
 	UpdateEvent(ctx context.Context, authorID, eventID string, changes domain.EventChanges) (domain.EventDetail, error)
 	ListMemberships(ctx context.Context, eventID string, query MemberQuery) ([]domain.Membership, error)
 	GetMemberChatState(ctx context.Context, eventID, studentID string) (MemberChatState, error)
 }
 
 type ListQuery struct {
+	TagIDs   []string
 	UserID   string
 	Relation Relation
 	DateFrom string
@@ -47,8 +49,9 @@ type MemberPosition struct {
 }
 
 type MemberQuery struct {
-	After MemberPosition
-	Limit int
+	ExcludeUserID string
+	After         MemberPosition
+	Limit         int
 }
 
 type MemberChatState struct {

@@ -1,6 +1,9 @@
 package config
 
 import (
+	"errors"
+	"strings"
+
 	shared "github.com/lasagna67/mirea-match/backend/pkg/config"
 	"github.com/lasagna67/mirea-match/backend/pkg/envfile"
 )
@@ -10,11 +13,13 @@ type LoggingConfig = shared.LoggingConfig
 type PostgresConfig = shared.PostgresConfig
 
 type Config struct {
-	AppName     string
-	Environment string
-	GRPC        GRPCConfig
-	Logging     LoggingConfig
-	Postgres    PostgresConfig
+	KafkaBrokers []string
+	KafkaGroupID string
+	AppName      string
+	Environment  string
+	GRPC         GRPCConfig
+	Logging      LoggingConfig
+	Postgres     PostgresConfig
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -33,7 +38,18 @@ func ParseEnvConfig() (*Config, error) {
 		return nil, err
 	}
 
+	var brokers []string
+	for broker := range strings.SplitSeq(values.Get("KAFKA_BROKERS", "kafka:19092"), ",") {
+		if broker = strings.TrimSpace(broker); broker != "" {
+			brokers = append(brokers, broker)
+		}
+	}
+	groupID := strings.TrimSpace(values.Get("KAFKA_GROUP_ID", "notification-events"))
+	if len(brokers) == 0 || groupID == "" {
+		return nil, errors.New("NOTIFICATION_KAFKA_BROKERS and NOTIFICATION_KAFKA_GROUP_ID must not be empty")
+	}
 	return &Config{
+		KafkaBrokers: brokers, KafkaGroupID: groupID,
 		AppName:     service,
 		Environment: values.Get("ENVIRONMENT", "development"),
 		GRPC:        transport,
