@@ -155,4 +155,63 @@ func TestEventToFeedWithPostgres(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM push_deliveries").Scan(&pushes); err != nil || pushes != 1 {
 		t.Fatalf("push tasks: %d %v", pushes, err)
 	}
+	sender := &testPushSender{status: 429}
+	push := service.PushWorker{Store: store, Sender: sender, Log: slog.Default()}
+	process := func() {
+		t.Helper()
+		if found, err := push.ProcessNext(ctx); !found || err != nil {
+			t.Fatalf("push: %v %v", found, err)
+		}
+	}
+	process()
+	var waiting bool
+	if err := pool.QueryRow(ctx, "SELECT status='pending' AND next_attempt_at>now()+interval '1 minute' FROM push_deliveries").Scan(&waiting); err != nil || !waiting {
+		t.Fatalf("retry-after: %v %v", waiting, err)
+	}
+	exec := func(query string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE push_deliveries SET next_attempt_at=now()")
+	if _, err := svc.SetNotificationEnabled(ctx, domain.CategorySetting{UserID: user, CategoryCode: "new_event", Enabled: false}); err != nil {
+		t.Fatal(err)
+	}
+	process()
+	if sender.calls != 1 {
+		t.Fatal("disabled category sent a push")
+	}
+	if _, err := svc.SetNotificationEnabled(ctx, domain.CategorySetting{UserID: user, CategoryCode: "new_event", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	exec("UPDATE push_deliveries SET status='pending',next_attempt_at=now()")
+	sender.status = 201
+	process()
+	var sent bool
+	if err := pool.QueryRow(ctx, "SELECT status='sent' AND sent_at IS NOT NULL FROM push_deliveries").Scan(&sent); err != nil || !sent {
+		t.Fatal("successful delivery missing")
+	}
+	exec("UPDATE push_deliveries SET status='pending',next_attempt_at=now()")
+	sender.status = 410
+	process()
+	var count int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM push_subscriptions WHERE user_id=$1::text::uuid", user).Scan(&count); err != nil || count != 0 {
+		t.Fatal("expired subscription retained")
+	}
+	page, err = svc.ListNotifications(ctx, service.ListRequest{UserID: user})
+	if err != nil || page.UnreadCount != 1 {
+		t.Fatal("push changed feed read state")
+	}
+
+}
+
+type testPushSender struct{ status, calls int }
+
+func (s *testPushSender) Send(_ context.Context, sub domain.PushSubscription, msg domain.PushMessage) (int, time.Duration, error) {
+	s.calls++
+	if msg.CategoryCode != "new_event" || msg.Payload.EventID == nil || sub.Endpoint == "" {
+		return 0, 0, domain.ErrInvalidPush
+	}
+	return s.status, 90 * time.Second, nil
 }

@@ -13,13 +13,16 @@ type LoggingConfig = shared.LoggingConfig
 type PostgresConfig = shared.PostgresConfig
 
 type Config struct {
-	KafkaBrokers []string
-	KafkaGroupID string
-	AppName      string
-	Environment  string
-	GRPC         GRPCConfig
-	Logging      LoggingConfig
-	Postgres     PostgresConfig
+	VAPIDPublicKey  string
+	VAPIDPrivateKey string
+	VAPIDSubject    string
+	KafkaBrokers    []string
+	KafkaGroupID    string
+	AppName         string
+	Environment     string
+	GRPC            GRPCConfig
+	Logging         LoggingConfig
+	Postgres        PostgresConfig
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -49,7 +52,10 @@ func ParseEnvConfig() (*Config, error) {
 		return nil, errors.New("NOTIFICATION_KAFKA_BROKERS and NOTIFICATION_KAFKA_GROUP_ID must not be empty")
 	}
 	return &Config{
-		KafkaBrokers: brokers, KafkaGroupID: groupID,
+		VAPIDPublicKey:  strings.TrimSpace(values.Get("VAPID_PUBLIC_KEY", "")),
+		VAPIDPrivateKey: strings.TrimSpace(values.Get("VAPID_PRIVATE_KEY", "")),
+		VAPIDSubject:    strings.TrimSpace(values.Get("VAPID_SUBJECT", "")),
+		KafkaBrokers:    brokers, KafkaGroupID: groupID,
 		AppName:     service,
 		Environment: values.Get("ENVIRONMENT", "development"),
 		GRPC:        transport,
