@@ -1,4 +1,5 @@
 import type { components } from '@/shared/api'
+import type { DemoGender } from '../api/own-profile.api'
 
 type Tag = components['schemas']['Tag']
 type OwnProfile = components['schemas']['OwnProfile']
@@ -11,7 +12,7 @@ export function getProfileCompletion({
 }: {
   photos: OwnProfile['photos']
   bio?: string
-  gender?: OwnProfile['gender'] | ''
+  gender?: DemoGender | '' | null
   tags: readonly Tag[]
 }) {
   const hasGlobal = (type: Tag['type']) =>
@@ -19,7 +20,7 @@ export function getProfileCompletion({
   const fields = [
     { id: 'photos', label: 'Фотография', completed: photos.length >= 1 && photos.length <= 3 },
     { id: 'bio', label: 'О себе', completed: Boolean(bio?.trim()) },
-    { id: 'gender', label: 'Пол', completed: Boolean(gender) },
+    ...(gender === undefined ? [] : [{ id: 'gender', label: 'Пол', completed: Boolean(gender) }]),
     { id: 'interests', label: 'Интересы', completed: hasGlobal('INTEREST') },
     { id: 'skills', label: 'Hard skills', completed: hasGlobal('SKILL') },
   ]

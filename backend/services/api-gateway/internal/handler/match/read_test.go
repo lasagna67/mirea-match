@@ -142,7 +142,7 @@ func matchRoutes(backend match.Backend) http.Handler {
 	mux := http.NewServeMux()
 	match.Handler{Backend: backend}.RegisterRoutes(mux)
 	return middleware.RequireSession(func(context.Context, string) (middleware.Session, error) {
-		return middleware.Session{UserID: viewerID, CSRFToken: "test-csrf-token"}, nil
+		return middleware.Session{UserID: viewerID, CSRFToken: "test-csrf-token", Roles: []string{"STUDENT"}}, nil
 	}, mux)
 }
 

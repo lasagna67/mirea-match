@@ -42,6 +42,7 @@ export function readSearchParams(params: URLSearchParams): SearchFilters {
 
   if (mode === 'EVENTS') {
     filters.eventId = params.get('eventId') ?? ''
+    filters.interests = normalizeValues(params.getAll('tagId')).filter(isUuid)
   }
 
   filters.goalIds = normalizeValues(params.getAll('goalId')).filter(isUuid)
@@ -57,12 +58,12 @@ export function writeSearchParams(filters: SearchFilters): URLSearchParams {
 
   params.set('mode', filters.mode)
 
-  if (filters.mode === 'FRIENDS') {
+  if (filters.mode !== 'TEAM') {
     normalizeValues(filters.interests).forEach((interest) => {
       params.append('tagId', interest)
     })
 
-    if (filters.gender) {
+    if (filters.mode === 'FRIENDS' && filters.gender) {
       params.set('gender', filters.gender)
     }
   }
@@ -97,7 +98,7 @@ export function getActiveFiltersCount(filters: SearchFilters) {
       return shared + filters.skills.length
 
     case 'EVENTS':
-      return shared + Number(Boolean(filters.eventId))
+      return shared + Number(Boolean(filters.eventId)) + filters.interests.length
   }
 }
 

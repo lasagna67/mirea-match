@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import type { Match, SwipeResult } from '@/entities/match'
 
 import { mockCandidates } from '../data/candidates'
-import { createMockChat, detachMockMatchChat } from '../data/chats'
+import { createMockChat } from '../data/chats'
 import { mockPage } from '../data/page'
 import {
   activeSwipe,
@@ -98,7 +98,6 @@ export const matchHandlers = [
     const { decision } = body
     const previous = activeSwipe(targetUserId)
     const existing = findMatchByUserId(targetUserId)
-    if (existing?.status === 'CANCELED') return conflict()
     if (previous === decision)
       return HttpResponse.json({ targetUserId, decision, match: existing } satisfies SwipeResult)
     if (previous || existing) return conflict()
@@ -121,23 +120,5 @@ export const matchHandlers = [
     if (mockDemoRole(request) !== 'student') return denied()
     const match = mockMatches.get(String(params.matchId))
     return match ? HttpResponse.json(ready(match)) : missing()
-  }),
-  http.patch('/api/v1/matches/:matchId', async ({ request, params }) => {
-    if (mockDemoRole(request) !== 'student') return denied()
-    const match = mockMatches.get(String(params.matchId))
-    if (!match) return missing()
-    const body: unknown = await request.json().catch(() => null)
-    if (
-      !body ||
-      typeof body !== 'object' ||
-      Object.keys(body).length !== 1 ||
-      !('status' in body) ||
-      body.status !== 'CANCELED'
-    ) {
-      return mockProfileError(422, 'VALIDATION_FAILED', 'Некорректный статус мэтча')
-    }
-    if (match.chatId) detachMockMatchChat(match.chatId)
-    Object.assign(match, { status: 'CANCELED', chatStatus: null, chatId: null })
-    return HttpResponse.json(match)
   }),
 ]

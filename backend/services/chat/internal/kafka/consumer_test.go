@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/dto"
+	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 type chatCreatorFunc func(context.Context, dto.CreateChatInput) (dto.ChatDetails, bool, error)
@@ -30,13 +31,22 @@ func TestCreateMatchChat(t *testing.T) {
 	}))
 
 	payload := []byte(`{"match_id":"` + match + `","first_user_id":"` + first + `","second_user_id":"` + second + `"}`)
-	if err := consumer.createMatchChat(t.Context(), payload); !errors.Is(err, createErr) {
+	if err := consumer.handleMatchEvent(t.Context(), &kgo.Record{Value: payload}); !errors.Is(err, createErr) {
 		t.Fatalf("expected chat creation error, got %v", err)
 	}
-	if err := consumer.createMatchChat(t.Context(), []byte(`{}`)); err == nil {
+	if err := consumer.handleMatchEvent(t.Context(), &kgo.Record{Value: []byte(`{}`)}); err == nil {
 		t.Fatal("expected incomplete match event to be rejected")
 	}
 	if calls != 1 {
 		t.Fatalf("expected one chat creation call, got %d", calls)
+	}
+}
+
+func TestOtherMatchEventDoesNotCreateChat(t *testing.T) {
+	consumer := NewConsumer(nil, "chat", nil)
+	if err := consumer.handleMatchEvent(t.Context(), &kgo.Record{
+		Headers: []kgo.RecordHeader{{Key: "event_type", Value: []byte("OTHER_EVENT")}},
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

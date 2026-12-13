@@ -30,8 +30,13 @@ export const discoveryApi = {
         course: profile.course ?? null,
         bio: profile.bio ?? '',
         photos: profile.avatarUrl ? [profile.avatarUrl] : [],
-        interests: profile.tags.filter((tag) => tag.type === 'INTEREST').map(({ title }) => title),
-        skills: profile.tags.filter((tag) => tag.type === 'SKILL').map(({ title }) => title),
+        interests: profile.tags
+          .filter((tag) => 'type' in tag && tag.type === 'INTEREST')
+          .map(({ title }) => title),
+        skills: profile.tags
+          .filter((tag) => 'type' in tag && tag.type === 'SKILL')
+          .map(({ title }) => title),
+        tags: profile.tags.filter((tag) => !('type' in tag)).map(({ title }) => title),
         goals: profile.goals.map(({ title }) => title),
       })),
     }

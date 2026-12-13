@@ -28,7 +28,7 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   await expect(firstName).toHaveAttribute('readonly', '')
   await expect(page.getByLabel('Учебная группа')).toHaveValue('ИКБО-10-25')
   await page.getByLabel('О себе').fill('Ищу команду.')
-  await page.getByLabel('Пол', { exact: true }).selectOption('FEMALE')
+  await expect(page.getByLabel('Пол', { exact: true })).toHaveCount(0)
   await page.getByLabel('Telegram').fill('@anna')
   await page.getByLabel('Портфолио').fill('https://example.test/anna')
   await page.getByLabel('Выбрать фотографию').setInputFiles('public/Scream.jpg')
@@ -65,7 +65,6 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   expect(saved.request().headers()['x-demo-role']).toBeUndefined()
   expect(saved.request().postDataJSON()).toEqual({
     bio: 'Ищу команду.',
-    gender: 'FEMALE',
     telegram: '@anna',
     portfolioUrl: 'https://example.test/anna',
     tagIds: expect.arrayContaining([

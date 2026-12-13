@@ -38,14 +38,4 @@ export const matchApi = {
       >('/matches', { signal, params: { cursor }, headers: headers() })
     ).data
   },
-  async cancel(matchId: string) {
-    const body: operations['cancelMatch']['requestBody']['content']['application/json'] = {
-      status: 'CANCELED',
-    }
-    return (
-      await apiClient.patch<
-        operations['cancelMatch']['responses'][200]['content']['application/json']
-      >(path(matchId), body, { headers: headers() })
-    ).data
-  },
 }

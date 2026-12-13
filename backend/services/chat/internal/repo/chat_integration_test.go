@@ -158,6 +158,20 @@ func TestChatRepository(t *testing.T) {
 		testChatStream(t, store, chat.ID, sender, otherUser, saved.ID)
 	})
 
+	t.Run("match chat lookup and idempotent confirmation", func(t *testing.T) {
+		found, err := store.FindMatchChat(ctx, sender, matchID)
+		if err != nil || found == nil || *found != chat.ID {
+			t.Fatalf("find chat by match = %v, %v", found, err)
+		}
+		const outsider = "00000000-0000-0000-0000-000000000075"
+		if found, err := store.FindMatchChat(ctx, outsider, matchID); err != nil || found != nil {
+			t.Fatalf("outsider found chat = %v, %v", found, err)
+		}
+		if id, created, err := store.CreateChat(ctx, sender, otherUser, dto.ChatTypeDirect, &matchID, nil); err != nil || created || id != chat.ID {
+			t.Fatalf("repeat confirmation = %q, %t, %v", id, created, err)
+		}
+	})
+
 	t.Run("search across profile batches", func(t *testing.T) {
 		const viewer = "01234567-aaaa-4444-8888-012345678901"
 		const seed = `

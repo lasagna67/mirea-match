@@ -5,7 +5,6 @@ import type { ChatCommand, ChatEvent, WireMessage } from '@/entities/chat/model/
 
 import { listenMockChat, publishMockChat } from '../data/chat-events'
 import { mockChatAccess } from '../data/chats'
-import { mockProfiles } from '../data/profiles'
 import { getReadCursor, readMessages, saveMessage, saveReadCursor } from './chats'
 
 const socket = ws.link(chatSocketPath)
@@ -39,10 +38,7 @@ export const chatSocketHandler = socket.addEventListener('connection', ({ client
   const dispose = listenMockChat(({ event, users, exclude }) => {
     if (event.type === 'error' || exclude === client.id || !users.length) return
     const access = mockChatAccess(event.payload.chatId, role)
-    // The relationship has already been removed when a deletion is broadcast.
-    if (event.type === 'chat.deleted') {
-      if (users.includes(mockProfiles[role].userId)) send(event)
-    } else if (access && users.includes(access.userId)) send(event)
+    if (access && users.includes(access.userId)) send(event)
   })
 
   function process(command: ChatCommand) {

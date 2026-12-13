@@ -13,6 +13,8 @@ service AuthService {
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   rpc CurrentSession(CurrentSessionRequest) returns (CurrentSessionResponse);
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // Internal candidate ID lookup for Match, using the verified viewer ID.
+  rpc ListStudentIds(ListStudentIdsRequest) returns (ListStudentIdsResponse);
 }
 
 enum Role {
@@ -94,3 +96,16 @@ message ChangePasswordRequest {
 }
 
 message ChangePasswordResponse {}
+
+message ListStudentIdsRequest {
+  string viewer_id = 1;
+  string after_id = 2;
+  int32 limit = 3;
+  // When set, limit the lookup to this candidate ID.
+  string candidate_id = 4;
+}
+
+message ListStudentIdsResponse {
+  repeated string user_ids = 1;
+  bool has_more = 2;
+}

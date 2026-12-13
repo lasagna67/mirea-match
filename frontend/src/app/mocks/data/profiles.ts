@@ -1,11 +1,10 @@
-import type { Profile } from '@/entities/profile'
-import type { components } from '@/shared/api'
+import type { DemoGender, Profile } from '@/entities/profile'
 import type { Role } from '@/entities/session'
 
 export const mockProfiles: Record<
   Role,
   Omit<Profile, 'state'> & {
-    gender: components['schemas']['Gender'] | null
+    gender: DemoGender | null
     photoIds: string[]
     resumeUrl: string | null
     tagIds?: string[]

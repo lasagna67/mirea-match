@@ -74,7 +74,7 @@ export const discoveryHandlers = [
             (goal) => goal.scope === 'GLOBAL' && profile.goals.includes(goal.title),
           ),
           sharedTagIds: tags.filter((tag) => ownIds.has(tag.id)).map(({ id }) => id),
-        } satisfies components['schemas']['ProfileCard']
+        } satisfies components['schemas']['ProfileCard'] & { gender: typeof candidateGender }
       })
       .filter(
         (profile) =>

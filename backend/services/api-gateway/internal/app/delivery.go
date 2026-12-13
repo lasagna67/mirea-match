@@ -8,6 +8,7 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/auth"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/chat"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/event"
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/match"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/moderation"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/notification"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
@@ -41,10 +42,11 @@ func NewDelivery(infra *Infra, authAllowedOrigins []string) *Delivery {
 		auth:          authHandler,
 		chats:         chats,
 		events:        events,
+		matches:       match.NewGRPCHandler(infra.matches),
 		profiles:      profiles,
 		moderation:    moderation.NewGRPCHandler(infra.moderation),
 		notifications: notification.NewGRPCHandler(infra.notifications),
-		checkReady:    infra.checkEventReady,
+		checkReady:    infra.checkReady,
 	})
 	return &Delivery{server: infra.server}
 }

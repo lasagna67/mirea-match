@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -61,6 +62,38 @@ func TestListEventMembersRejectsInvalidProfileWithoutPartialPage(t *testing.T) {
 	page, err := New(store, profiles).ListEventMembers(t.Context(), viewerID, firstEvent, "", 2)
 	if !errors.Is(err, ErrInvalidProfileResponse) || len(page.Items) != 0 || page.NextCursor != nil {
 		t.Fatalf("invalid member: %+v, %v", page, err)
+	}
+}
+
+func TestListCandidatesRequiresMembershipAndPaginates(t *testing.T) {
+	first := domain.Membership{ID: firstEvent, UserID: firstEvent, JoinedAt: time.Unix(100, 0).UTC()}
+	second := domain.Membership{ID: secondEvent, UserID: "f48b72dd-f191-4d2a-abb8-13213955e996", JoinedAt: first.JoinedAt}
+	if _, _, err := New(memberStore{}, nil).ListCandidates(t.Context(), viewerID, firstEvent, "", 1); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("non-member got %v, want forbidden", err)
+	}
+	store := memberStore{
+		chatState: MemberChatState{Joined: true},
+		list: func(_ context.Context, eventID string, query MemberQuery) ([]domain.Membership, error) {
+			if eventID != firstEvent || query.Limit != 2 || query.ExcludeUserID != viewerID {
+				t.Fatalf("unexpected member query: %q %+v", eventID, query)
+			}
+			if query.After == (MemberPosition{}) {
+				return []domain.Membership{first, second}, nil
+			}
+			if query.After != (MemberPosition{ID: first.ID, JoinedAt: first.JoinedAt}) {
+				t.Fatalf("unexpected position: %+v", query.After)
+			}
+			return []domain.Membership{second}, nil
+		},
+	}
+	events := New(store, nil)
+	ids, next, err := events.ListCandidates(t.Context(), viewerID, firstEvent, "", 1)
+	if err != nil || !slices.Equal(ids, []string{first.UserID}) || next == nil {
+		t.Fatalf("first page: %v %v %v", ids, next, err)
+	}
+	ids, next, err = events.ListCandidates(t.Context(), viewerID, firstEvent, *next, 1)
+	if err != nil || !slices.Equal(ids, []string{second.UserID}) || next != nil {
+		t.Fatalf("second page: %v %v %v", ids, next, err)
 	}
 }
 

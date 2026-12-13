@@ -229,13 +229,13 @@ export interface paths {
         };
         /**
          * Получить цели для анкеты и поиска
-         * @description Без eventId — общие значения; с eventId — общие и значения выбранного события. Курсор привязан к фильтрам.
+         * @description Только глобальные цели. Курсор привязан к поисковому запросу.
          */
         get: operations["listGoals"];
         put?: never;
         /**
          * Добавить пользовательское значение в справочник «цели»
-         * @description Только ADMIN. Тот же нормализованный заголовок в той же области возвращает существующий ID (200); новый — 201. Обычный пользователь не создаёт значения.
+         * @description Только ADMIN. Создаёт глобальную цель. Тот же нормализованный заголовок возвращает существующий ID (200), новый заголовок создаёт цель (201).
          */
         post: operations["createGoal"];
         delete?: never;
@@ -253,7 +253,7 @@ export interface paths {
         };
         /**
          * Получить кандидатов для свайпов
-         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен; отменённые пары пока исключаются (x-open-items).
+         * @description FRIENDS: сортировка по числу общих глобальных тегов; TEAM: порядок по UUID; EVENTS: обязательный eventId, только участники, приоритет по числу общих целей. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. Запрашивающий должен быть студентом с COMPLETE и discoveryEnabled; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен.
          */
         get: operations["listDiscoveryCandidates"];
         put?: never;
@@ -274,7 +274,7 @@ export interface paths {
         get?: never;
         /**
          * Сохранить свайп по анкете
-         * @description Глобальный свайп по направленной паре, только STUDENT с COMPLETE на доступного студента. LIKE бессрочный; отзыв не поддерживается. DISLIKE действует 7 дней; повтор до истечения не продлевает срок. Встречный LIKE создаёт один CONFIRMED мэтч и outbox событие. Повтор без дубликатов; чат создаётся автоматически. Нельзя свайпать себя, активные и отменённые пары.
+         * @description Глобальный свайп по направленной паре, только STUDENT с COMPLETE на доступного студента. LIKE бессрочный; отзыв не поддерживается. DISLIKE действует 7 дней; повтор до истечения не продлевает срок. Встречный LIKE создаёт один CONFIRMED мэтч и outbox событие. Повтор возвращает существующий мэтч; чат создаётся автоматически. Свайп по собственной анкете запрещён.
          */
         put: operations["applySwipe"];
         post?: never;
@@ -293,7 +293,7 @@ export interface paths {
         };
         /**
          * Получить входящие односторонние лайки
-         * @description Доступные входящие LIKE; исключить активные мэтчи, отменённые пары и действующий встречный DISLIKE. Принять встречным LIKE, отклонить DISLIKE.
+         * @description Доступные входящие LIKE. Подтверждённые мэтчи и действующий встречный DISLIKE исключаются. Принять встречным LIKE, отклонить DISLIKE.
          */
         get: operations["listIncomingLikes"];
         put?: never;
@@ -333,7 +333,7 @@ export interface paths {
         };
         /**
          * Получить мэтч и состояние его чата
-         * @description Только участникам пары. Для CONFIRMED chatStatus PENDING/READY определяется через Chat RPC по matchId; при сбое 503. Для CANCELED chatStatus и chatId null. Чат автоматически создаётся через Kafka.
+         * @description Только участникам пары. Состояние PENDING или READY определяется через Chat RPC по matchId. При сбое Chat возвращается 503. Чат автоматически создаётся через Kafka.
          */
         get: operations["getMatch"];
         put?: never;
@@ -341,11 +341,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Отменить мэтч
-         * @description Любой участник может установить CANCELED; повтор идемпотентен. Контакты закрываются сразу; Chat получает событие отмены и удаляет связанный чат и историю, если нет независимого основания мероприятия. Ответ не означает завершения асинхронного удаления.
-         */
-        patch: operations["cancelMatch"];
+        patch?: never;
         trace?: never;
     };
     "/chats": {
@@ -417,7 +413,7 @@ export interface paths {
         };
         /**
          * Открыть WebSocket для всех диалогов сессии
-         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error. После отмены мэтча доступ проверяется при каждой команде; переподключение требует действующей сессии.
+         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error. Доступ проверяется при каждой команде. Переподключение требует действующей сессии.
          */
         get: operations["connectChatWebSocket"];
         put?: never;
@@ -760,8 +756,8 @@ export interface paths {
         put: operations["confirmProfilePhoto"];
         post?: never;
         /**
-         * Удалить фотографии
-         * @description Идемпотентно удалить привязку файла. Сдвинуть оставшиеся позиции, обновить аватар.
+         * Удалить фото по позиции
+         * @description Удаляет фото, которое занимает указанную позицию на момент запроса. Следующие фото сдвигаются на одну позицию, аватар обновляется по первой фотографии. Если после сдвига позицию заняло другое фото, повторный запрос удалит его.
          */
         delete: operations["removeProfilePhoto"];
         options?: never;
@@ -894,9 +890,8 @@ export interface components {
         };
         CatalogTermCreate: {
             title: string;
-            /** @description GLOBAL — общий справочник; EVENT — значение в контексте eventId. */
-            scope: components["schemas"]["CatalogScope"];
-            eventId?: components["schemas"]["Id"];
+            /** @constant */
+            scope: "GLOBAL";
         };
         CatalogTermPage: {
             items: components["schemas"]["CatalogTerm"][];
@@ -914,6 +909,13 @@ export interface components {
             /** @enum {string} */
             profileAccess: "LINKS" | "MATCHES_ONLY";
         };
+        /** @description Имя пользователя Telegram с @ и 5–32 латинскими буквами, цифрами или подчёркиваниями. Имена с окончанием bot запрещены без учёта регистра. */
+        ProfileTelegram: string | null;
+        /**
+         * Format: uri
+         * @description HTTP(S)-ссылка на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com, figma.com, kaggle.com, habr.com, linkedin.com или hh.ru. Допускаются варианты с www. Учётные данные и явный порт в адресе запрещены.
+         */
+        ProfilePortfolioURL: string | null;
         ProfileReplace: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
@@ -923,10 +925,8 @@ export interface components {
             goalIds: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            gender: components["schemas"]["Gender"];
-            telegram?: string | null;
-            /** Format: uri */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["ProfileTelegram"];
+            portfolioUrl?: components["schemas"]["ProfilePortfolioURL"];
         };
         ProfilePatch: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
@@ -937,12 +937,10 @@ export interface components {
             goalIds?: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            gender?: components["schemas"]["Gender"];
-            telegram?: string | null;
-            /** Format: uri */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["ProfileTelegram"];
+            portfolioUrl?: components["schemas"]["ProfilePortfolioURL"];
         };
-        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает null gender и пустые фото/описание/теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
+        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает пустые фото, описание и теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
         OwnProfile: {
             userId: components["schemas"]["Id"];
             readonly firstName?: string;
@@ -968,10 +966,8 @@ export interface components {
             privacy: components["schemas"]["ProfilePrivacy"];
             /** @description Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать. */
             universityManagedFields: ("firstName" | "lastName" | "institute" | "academicGroup" | "course")[];
-            gender: components["schemas"]["Gender"] | null;
-            telegram: string | null;
-            /** Format: uri */
-            portfolioUrl: string | null;
+            telegram: components["schemas"]["ProfileTelegram"];
+            portfolioUrl: components["schemas"]["ProfilePortfolioURL"];
             photos: components["schemas"]["ProfilePhoto"][];
             /**
              * Format: uri
@@ -1005,20 +1001,18 @@ export interface components {
             bio?: string;
             tags: components["schemas"]["Tag"][];
             goals: components["schemas"]["CatalogTerm"][];
+            /** @description ID мероприятий, которыми интересуется пользователь. Интерес не означает участие. */
+            interestedEventIds?: components["schemas"]["Id"][];
             photos: components["schemas"]["ProfilePhoto"][];
             /**
              * Format: uri
              * @description Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
              */
             resumeUrl?: string | null;
-            gender?: components["schemas"]["Gender"];
             /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
-            telegram?: string | null;
-            /**
-             * Format: uri
-             * @description Только владелец или активный мэтч; иначе поле отсутствует.
-             */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["ProfileTelegram"];
+            /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
+            portfolioUrl?: components["schemas"]["ProfilePortfolioURL"];
         };
         ProfileCard: {
             userId: components["schemas"]["Id"];
@@ -1034,11 +1028,10 @@ export interface components {
             course?: number;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
-            tags: components["schemas"]["Tag"][];
+            tags: (components["schemas"]["Tag"] | components["schemas"]["CatalogTerm"])[];
             goals: components["schemas"]["CatalogTerm"][];
             sharedTagIds?: components["schemas"]["Id"][];
             sharedGoalIds?: components["schemas"]["Id"][];
-            gender: components["schemas"]["Gender"];
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
             firstName?: string;
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
@@ -1068,15 +1061,14 @@ export interface components {
             decision: components["schemas"]["SwipeDecision"];
         };
         /** @enum {string} */
-        MatchStatus: "CONFIRMED" | "CANCELED";
+        MatchStatus: "CONFIRMED";
         /** @enum {string} */
         ChatStatus: "PENDING" | "READY";
         Match: {
             matchId: components["schemas"]["Id"];
             participant: components["schemas"]["PublicUserPreview"];
             status: components["schemas"]["MatchStatus"];
-            /** @description CONFIRMED: PENDING/READY; CANCELED: null. */
-            chatStatus: components["schemas"]["ChatStatus"] | null;
+            chatStatus: components["schemas"]["ChatStatus"];
             chatId: components["schemas"]["Id"] | null;
             matchedAt: components["schemas"]["Timestamp"];
         } & unknown;
@@ -1096,10 +1088,6 @@ export interface components {
         IncomingLikePage: {
             items: components["schemas"]["IncomingLike"][];
             nextCursor: components["schemas"]["CursorOrNull"];
-        };
-        CancelMatchRequest: {
-            /** @enum {string} */
-            status: "CANCELED";
         };
         ChatMessage: {
             messageId: components["schemas"]["Id"];
@@ -1131,7 +1119,7 @@ export interface components {
             lastMessage: components["schemas"]["LastMessagePreview"] | null;
             unreadCount: number;
             peerLastReadMessageId: components["schemas"]["Id"] | null;
-            /** @description При отмене мэтча чат удаляется, если нет независимого основания. Во время асинхронной очистки отправка запрещена. */
+            /** @description Запрещена отправка сообщений. */
             readOnly?: boolean;
         };
         ChatPage: {
@@ -1316,8 +1304,6 @@ export interface components {
         RefreshResponse: components["schemas"]["SessionInfo"];
         MeResponse: components["schemas"]["SessionInfo"];
         /** @enum {string} */
-        Gender: "MALE" | "FEMALE";
-        /** @enum {string} */
         TagType: "INTEREST" | "SKILL";
         Tag: {
             id: components["schemas"]["Id"];
@@ -1358,7 +1344,7 @@ export interface components {
             sizeBytes: number;
         };
         /** @enum {string} */
-        NotificationCategoryCode: "new_match" | "new_message" | "new_event" | "new_like" | "match_cancelled";
+        NotificationCategoryCode: "new_match" | "new_message" | "new_event" | "new_like";
         /** @enum {string} */
         ReportReasonCode: "spam" | "insult" | "fake_profile" | "inappropriate_content" | "other";
     };
@@ -1757,7 +1743,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1806,8 +1791,7 @@ export interface operations {
                  *       ],
                  *       "interestedEventIds": [
                  *         "692eb923-518b-4b6a-9c44-71ac6727497e"
-                 *       ],
-                 *       "gender": "FEMALE"
+                 *       ]
                  *     }
                  */
                 "application/json": components["schemas"]["ProfileReplace"];
@@ -1846,7 +1830,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1901,7 +1884,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -1987,7 +1969,6 @@ export interface operations {
                      *         "showAcademicGroup": false,
                      *         "profileAccess": "MATCHES_ONLY"
                      *       },
-                     *       "gender": "FEMALE",
                      *       "photos": [
                      *         {
                      *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
@@ -2064,8 +2045,10 @@ export interface operations {
                      *           "scope": "GLOBAL"
                      *         }
                      *       ],
-                     *       "photos": [],
-                     *       "gender": "FEMALE"
+                     *       "interestedEventIds": [
+                     *         "692eb923-518b-4b6a-9c44-71ac6727497e"
+                     *       ],
+                     *       "photos": []
                      *     }
                      */
                     "application/json": components["schemas"]["PublicProfile"];
@@ -2352,11 +2335,6 @@ export interface operations {
                  */
                 q?: string;
                 /**
-                 * @description Необязательный UUID события.
-                 * @example 692eb923-518b-4b6a-9c44-71ac6727497e
-                 */
-                eventId?: components["schemas"]["Id"];
-                /**
                  * @description Непрозрачный курсор из ответа на предыдущий запрос.
                  * @example example-next-cursor
                  */
@@ -2470,7 +2448,6 @@ export interface operations {
                  * @example TEAM
                  */
                 mode?: components["schemas"]["DiscoveryMode"];
-                gender?: components["schemas"]["Gender"];
                 /**
                  * @description Институты.
                  * @example [
@@ -2487,7 +2464,7 @@ export interface operations {
                  */
                 course?: number[];
                 /**
-                 * @description UUID тегов; INTEREST в FRIENDS, SKILL в TEAM.
+                 * @description UUID выбранных тегов. Достаточно совпадения хотя бы с одним из них.
                  * @example [
                  *       "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
                  *     ]
@@ -2561,8 +2538,7 @@ export interface operations {
                      *           ],
                      *           "sharedTagIds": [
                      *             "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
-                     *           ],
-                     *           "gender": "FEMALE"
+                     *           ]
                      *         }
                      *       ],
                      *       "nextCursor": null
@@ -2772,63 +2748,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    cancelMatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description UUID мэтча.
-                 * @example 78823658-a9dd-4f75-b38a-a4309ec0116a
-                 */
-                matchId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "status": "CANCELED"
-                 *     }
-                 */
-                "application/json": components["schemas"]["CancelMatchRequest"];
-            };
-        };
-        responses: {
-            /** @description Текущее состояние отменённого мэтча. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "matchId": "78823658-a9dd-4f75-b38a-a4309ec0116a",
-                     *       "participant": {
-                     *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
-                     *         "displayName": "Анна Петрова",
-                     *         "avatarUrl": null
-                     *       },
-                     *       "status": "CANCELED",
-                     *       "chatStatus": null,
-                     *       "chatId": null,
-                     *       "matchedAt": "2026-12-09T10:00:00Z"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Match"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["UnprocessableContent"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
@@ -4064,7 +3983,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Успешно. */
+            /** @description Фото удалено или указанная позиция уже пуста. */
             204: {
                 headers: {
                     [name: string]: unknown;

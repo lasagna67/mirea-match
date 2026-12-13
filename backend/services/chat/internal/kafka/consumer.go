@@ -57,7 +57,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		}
 		records := fetches.Records()
 		for _, record := range records {
-			if err := c.createMatchChat(ctx, record.Value); err != nil {
+			if err := c.handleMatchEvent(ctx, record); err != nil {
 				return fmt.Errorf("process match event at partition %d offset %d: %w", record.Partition, record.Offset, err)
 			}
 		}
@@ -70,9 +70,15 @@ func (c *Consumer) Run(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (c *Consumer) createMatchChat(ctx context.Context, payload []byte) error {
+func (c *Consumer) handleMatchEvent(ctx context.Context, record *kgo.Record) error {
+	// Older confirmation messages can lack a header. Ignore other event types.
+	for _, header := range record.Headers {
+		if header.Key == "event_type" && string(header.Value) != "MATCH_CONFIRMED" {
+			return nil
+		}
+	}
 	var event dto.MatchEvent
-	if err := json.Unmarshal(payload, &event); err != nil {
+	if err := json.Unmarshal(record.Value, &event); err != nil {
 		return fmt.Errorf("decode match event: %w", err)
 	}
 	if event.MatchID == "" || event.FirstUserID == "" || event.SecondUserID == "" {

@@ -20,13 +20,21 @@ func (h Handler) listDiscovery(w http.ResponseWriter, r *http.Request) {
 		httpresponse.BadRequest(w, r, err.Error())
 		return
 	}
-	if h.Backend == nil {
+	if r.URL.Query().Has("gender") {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	page, err := h.Backend.ListDiscovery(r.Context(), middleware.UserID(r.Context()), query)
+	backend := h.Discovery
+	if backend == nil {
+		backend = h.Backend
+	}
+	if backend == nil {
+		httpresponse.Unavailable(w, r)
+		return
+	}
+	page, err := backend.ListDiscovery(r.Context(), middleware.UserID(r.Context()), query)
 	if err != nil {
-		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity)
+		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity)
 		return
 	}
 	items := make([]ProfileCard, 0, len(page.Items))
