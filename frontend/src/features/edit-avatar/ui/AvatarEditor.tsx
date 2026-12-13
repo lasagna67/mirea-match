@@ -48,40 +48,29 @@ export function AvatarEditor({
 
   return (
     <section aria-label={resume ? 'Резюме' : 'Фотография профиля'} className="min-w-0 space-y-3">
-      {!resume && (avatarUrl || preview) && (
-        <div className="relative aspect-square w-full max-w-64 overflow-hidden rounded-button border border-input-border">
-          <img
-            src={preview?.url ?? avatarUrl ?? undefined}
-            alt={preview ? 'Предпросмотр фотографии' : name}
-            className="size-full object-cover"
-          />
-          <button
-            type="button"
-            aria-label={preview ? 'Убрать предпросмотр' : 'Удалить фотографию'}
-            disabled={busy || confirmRemoval || (!preview && edit.retry === 'refresh')}
-            onClick={() => {
-              if (preview) {
-                setPreview(undefined)
-                edit.reset()
-              } else {
-                setConfirmRemoval(true)
-              }
-            }}
-            className="absolute top-2 right-2 grid size-8 place-items-center rounded-full border border-border bg-background text-foreground disabled:opacity-50"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
       <div
         className={
           resume
             ? 'flex flex-wrap items-center gap-2'
-            : avatarUrl || preview
+            : preview && !avatarUrl
               ? 'hidden'
               : 'group relative w-full max-w-64'
         }
       >
+        {!resume && avatarUrl && (
+          <div className="relative aspect-square w-full max-w-64 overflow-hidden rounded-button border border-input-border">
+            <img src={avatarUrl} alt={name} className="size-full object-cover" />
+            <button
+              type="button"
+              aria-label="Удалить фотографию"
+              disabled={busy || confirmRemoval || edit.retry === 'refresh'}
+              onClick={() => setConfirmRemoval(true)}
+              className="absolute top-2 right-2 z-10 grid size-8 place-items-center rounded-full border border-border bg-background text-foreground disabled:opacity-50"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
         {resume && (
           <Button
             size="sm"
@@ -92,7 +81,7 @@ export function AvatarEditor({
             Загрузить резюме
           </Button>
         )}
-        {!resume && (
+        {!resume && !avatarUrl && (
           <label
             htmlFor={inputId}
             className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-button border border-dashed border-input-border bg-selected p-2 text-center text-sm font-bold text-primary group-focus-within:ring-2 group-focus-within:ring-primary"
@@ -104,7 +93,7 @@ export function AvatarEditor({
         <input
           ref={fileInput}
           id={inputId}
-          aria-label={resume ? 'Загрузить резюме' : undefined}
+          aria-label={resume ? 'Загрузить резюме' : avatarUrl ? 'Заменить фотографию' : undefined}
           type="file"
           accept={
             resume ? (demoRole ? 'application/pdf,.pdf' : undefined) : avatarMimeTypes.join(',')
@@ -161,7 +150,26 @@ export function AvatarEditor({
         </div>
       )}
       {preview && !resume && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="space-y-3">
+          <div className="relative aspect-square w-full max-w-64 overflow-hidden rounded-button border border-input-border">
+            <img
+              src={preview.url}
+              alt="Предпросмотр фотографии"
+              className="size-full object-cover"
+            />
+            <button
+              type="button"
+              aria-label="Убрать предпросмотр"
+              disabled={busy || confirmRemoval}
+              onClick={() => {
+                setPreview(undefined)
+                edit.reset()
+              }}
+              className="absolute top-2 right-2 grid size-8 place-items-center rounded-full border border-border bg-background text-foreground disabled:opacity-50"
+            >
+              <X size={16} />
+            </button>
+          </div>
           <Button
             size="sm"
             disabled={busy || confirmRemoval || Boolean(edit.retry)}

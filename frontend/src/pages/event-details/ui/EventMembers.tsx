@@ -71,10 +71,11 @@ export function EventMembers({
                   <Button
                     size="sm"
                     variant="secondary"
+                    loading={openChat.isPending && openChat.variables === user.userId}
                     disabled={openChat.isPending}
                     onClick={() => openChat.mutate(user.userId)}
                   >
-                    Открыть чат
+                    Написать
                   </Button>
                 )}
               </li>

@@ -132,7 +132,7 @@ test('organizer opens the same member chat twice and removes the event after con
       (response) =>
         response.request().method() === 'POST' && /\/members\/[^/]+\/chat$/.test(response.url()),
     )
-    await page.getByRole('button', { name: 'Открыть чат' }).click()
+    await page.getByRole('button', { name: 'Написать', exact: true }).click()
     const response = await result
     const chat: { chatId: string; matchId: string | null } = await response.json()
     expect(response.status()).toBe(status)

@@ -64,7 +64,16 @@ test('two Mock sessions exchange messages, replies, typing and read receipts wit
       .getByText('Уточним время встречи?', { exact: true }),
   ).toHaveCount(2)
 
-  await student.getByRole('button', { name: 'Назад', exact: true }).last().click()
+  const back = student.getByRole('button', { name: 'Назад', exact: true })
+
+  if (student.viewportSize()!.width < 768) {
+    await expect(back).toBeVisible()
+    await back.click()
+    await expect(student).toHaveURL(/\/chats$/)
+  } else {
+    await expect(back).toBeHidden()
+  }
+
   await student.getByRole('link', { name: 'Профиль' }).click()
   await student.getByRole('link', { name: 'Настройки' }).click()
   student.once('dialog', (dialog) => dialog.accept())
@@ -90,13 +99,18 @@ test('canceling a match closes its chat in another tab', async ({ page, context 
   await login(page, 'student')
   await login(receiver, 'student')
   await page.goto('/matches')
-  const match = page.getByRole('link', { name: /Александр Иванов.*Открыть переписку/ })
-  const chatPath = await match.getAttribute('href')
+  const match = page.getByRole('link', { name: 'Открыть профиль Александр Иванов', exact: true })
+  const chat = match
+    .locator('..')
+    .getByRole('link', { name: 'Открыть переписку', exact: true })
+    .filter({ hasText: 'Открыть переписку' })
+  await expect(chat).toBeVisible()
+  const chatPath = await chat.getAttribute('href')
   if (!chatPath) throw new Error('Missing chat URL')
   await receiver.goto(chatPath)
   await expect(receiver.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
   page.once('dialog', (dialog) => dialog.accept())
-  await match.locator('..').getByRole('button', { name: 'Отменить мэтч' }).click()
+  await match.locator('../..').getByRole('button', { name: 'Отменить мэтч' }).click()
   await expect(receiver).toHaveURL(/\/chats$/)
   await expect(receiver.getByRole('link', { name: /Александр Иванов/ })).toHaveCount(0)
 })

@@ -108,9 +108,12 @@ test('completes the student profile before opening search', async ({ page }) => 
   await expect(page).toHaveURL(/\/onboarding$/)
   const complete = page.getByRole('button', { name: 'Завершить заполнение' })
   await expect(complete).toBeDisabled()
-  await page.getByLabel('Выбрать фотографию').setInputFiles('public/Scream.jpg')
+  await page.getByLabel('Загрузить фото').setInputFiles('public/Scream.jpg')
   await page.getByRole('button', { name: 'Загрузить фотографию' }).click()
-  await expect(page.getByRole('img', { name: 'Фото 1' })).toBeVisible()
+  const photos = page.getByRole('region', { name: 'Фотографии', exact: true })
+  await expect(photos.getByRole('img', { name: 'Предпросмотр фотографии' })).toHaveCount(0)
+  await expect(photos.getByRole('img')).toHaveCount(1)
+  await expect(photos.getByRole('img')).toBeVisible()
   await page.getByLabel('Пол', { exact: true }).selectOption('MALE')
   await page.getByRole('textbox', { name: 'О себе' }).fill('Ищу друзей в университете.')
   await page.getByRole('button', { name: 'IT', exact: true }).click()
@@ -185,7 +188,13 @@ test('accepts an incoming invitation and starts a chat from the match', async ({
     .locator('..')
     .getByRole('button', { name: 'Принять', exact: true })
     .click()
-  await page.getByRole('link', { name: /Анна Петрова.*Открыть переписку/ }).click()
+  const match = page.getByRole('link', { name: 'Открыть профиль Анна Петрова', exact: true })
+  await expect(match).toBeVisible()
+  await match
+    .locator('..')
+    .getByRole('link', { name: 'Открыть переписку', exact: true })
+    .filter({ hasText: 'Открыть переписку' })
+    .click()
   await expect(page).toHaveURL(/\/chats\/[^/]+$/)
   await expect(page.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
 })
@@ -305,30 +314,38 @@ test('uploads three photos, promotes the next avatar and attaches a resume', asy
   await page.getByRole('link', { name: 'Редактировать профиль' }).click()
   const photos = page.getByRole('region', { name: 'Фотографии', exact: true })
   for (const position of [2, 3]) {
-    await photos.getByRole('button', { name: 'Добавить фото' }).click()
-    await photos.getByLabel('Выбрать фотографию').setInputFiles('public/Scream.jpg')
+    await photos.getByLabel('Загрузить фото').setInputFiles('public/Scream.jpg')
     await photos.getByRole('button', { name: 'Загрузить фотографию' }).click()
     await expect(photos.getByRole('img', { name: `Фото ${position}` })).toBeVisible()
   }
-  await expect(photos.getByRole('button', { name: 'Добавить фото' })).toHaveCount(0)
+  await expect(photos.getByLabel('Загрузить фото')).toHaveCount(0)
   const promoted = await photos.getByRole('img', { name: 'Фото 2' }).getAttribute('src')
-  await photos.getByRole('button', { name: 'Фото 1' }).click()
-  await photos.getByRole('button', { name: 'Удалить фотографию' }).click()
-  await photos.getByRole('button', { name: 'Да, удалить' }).click()
-  await expect(photos.getByRole('img', { name: 'Фото 1' })).toHaveAttribute('src', promoted ?? '')
+  const avatarTile = photos.getByRole('region', { name: 'Фотография профиля', exact: true }).first()
+  await avatarTile.getByRole('button', { name: 'Удалить фотографию' }).click()
+  await page
+    .getByRole('dialog', { name: 'Удалить фотографию?' })
+    .getByRole('button', { name: 'Удалить', exact: true })
+    .click()
+  await expect(avatarTile.getByRole('img')).toHaveAttribute('src', promoted ?? '')
   await expect(photos.getByRole('img', { name: 'Фото 3' })).toHaveCount(0)
 
   const resume = page.getByRole('region', { name: 'Резюме' })
-  await resume.getByLabel('Выбрать резюме').setInputFiles({
+  const fileChooser = page.waitForEvent('filechooser')
+  await resume.getByRole('button', { name: 'Загрузить резюме' }).click()
+  await (
+    await fileChooser
+  ).setFiles({
     name: 'resume.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4'),
   })
-  await resume.getByRole('button', { name: 'Загрузить резюме' }).click()
-  await expect(resume.getByRole('link', { name: 'Открыть резюме' })).toBeVisible()
+  await expect(resume.getByRole('link', { name: 'Резюме', exact: true })).toBeVisible()
   await resume.getByRole('button', { name: 'Удалить резюме' }).click()
-  await resume.getByRole('button', { name: 'Да, удалить' }).click()
-  await expect(resume.getByRole('link', { name: 'Открыть резюме' })).toHaveCount(0)
+  await page
+    .getByRole('dialog', { name: 'Удалить резюме?' })
+    .getByRole('button', { name: 'Удалить', exact: true })
+    .click()
+  await expect(resume.getByRole('link', { name: 'Резюме', exact: true })).toHaveCount(0)
 })
 
 test('canceling an active match revokes contacts and removes it from the list', async ({
@@ -348,9 +365,9 @@ test('canceling an active match revokes contacts and removes it from the list', 
     .locator('..')
     .getByRole('button', { name: 'Принять', exact: true })
     .click()
-  const match = page.getByRole('link', { name: /Анна Петрова.*Открыть переписку/ })
+  const match = page.getByRole('link', { name: 'Открыть профиль Анна Петрова', exact: true })
   await expect(match).toBeVisible()
-  await page.goBack()
+  await match.click()
   await expect(page.getByRole('heading', { name: 'Контакты' })).toBeVisible()
   await page.getByRole('link', { name: 'Мэтчи' }).click()
   page.once('dialog', (dialog) => dialog.accept())
@@ -358,7 +375,7 @@ test('canceling an active match revokes contacts and removes it from the list', 
     (response) =>
       response.request().method() === 'PATCH' && /\/matches\/[^/]+$/.test(response.url()),
   )
-  await match.locator('..').getByRole('button', { name: 'Отменить мэтч' }).click()
+  await match.locator('../..').getByRole('button', { name: 'Отменить мэтч' }).click()
   const response = await canceled
   expect(response.request().postDataJSON()).toEqual({ status: 'CANCELED' })
   expect(response.status()).toBe(200)

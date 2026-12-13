@@ -35,7 +35,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
     <section className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background md:grid md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
       {/* Desktop chat list */}
       <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden border-r border-border md:flex">
-        <PageHeader title="Сообщения" onBack={goBack} className="shrink-0 border-b border-border" />
+        <PageHeader title="Сообщения" className="h-16 min-h-16 border-b border-border px-4 py-0" />
 
         <div className="min-h-0 min-w-0 flex-1">
           <ChatList role={role} activeChatId={chatId} />
@@ -54,7 +54,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
               />
             ) : undefined
           }
-          className="shrink-0 border-b border-border"
+          className="h-16 min-h-16 border-b border-border px-4 py-0 [&>button]:size-10 md:[&>button]:hidden"
           title={
             chat.data ? (
               <span className="flex min-w-0 items-center gap-3">

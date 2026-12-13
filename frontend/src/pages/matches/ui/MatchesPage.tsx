@@ -161,6 +161,7 @@ export function MatchesPage() {
                 <div key={match.matchId}>
                   <MatchCard
                     match={match}
+                    profilePath={`/search/${encodeURIComponent(match.participant.userId)}${search}`}
                     to={
                       match.chatStatus === 'READY' && match.chatId
                         ? `/chats/${encodeURIComponent(match.chatId)}`
