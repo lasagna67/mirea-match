@@ -4,7 +4,11 @@ import type { Role } from '@/entities/session'
 
 import { env } from '@/shared/config/env'
 
-import { mockPrivacy, mockNotificationSettings } from '../data/settings'
+import {
+  mockPrivacy,
+  getMockNotificationSettings,
+  saveMockNotificationSetting,
+} from '../data/settings'
 
 const baseUrl = env.apiUrl
 
@@ -104,7 +108,7 @@ export const settingsHandlers = [
       return unavailable()
     }
 
-    return HttpResponse.json(mockNotificationSettings[role])
+    return HttpResponse.json(getMockNotificationSettings(role))
   }),
 
   // Update notification category
@@ -119,7 +123,7 @@ export const settingsHandlers = [
       return unavailable()
     }
 
-    const setting = mockNotificationSettings[role].items.find(
+    const setting = getMockNotificationSettings(role).items.find(
       (item) => item.categoryCode === String(params.categoryCode),
     )
 
@@ -136,6 +140,7 @@ export const settingsHandlers = [
     }
 
     setting.enabled = body.enabled
+    saveMockNotificationSetting(role, setting.categoryCode, body.enabled)
 
     return HttpResponse.json(setting)
   }),

@@ -12,7 +12,7 @@ import {
   mockEventMembers,
   mockEvents,
 } from '@/app/mocks/data/events'
-import { mockNotificationReads } from '@/app/mocks/data/notifications'
+import { mockNotificationReads, mockGeneratedNotifications } from '@/app/mocks/data/notifications'
 import { mockProfiles } from '@/app/mocks/data/profiles'
 import { mockCatalog } from '@/app/mocks/data/catalog'
 import { mockProfileUploads } from '@/app/mocks/handlers/profile-media'
@@ -44,6 +44,7 @@ function restoreObject<T extends object>(target: T) {
 
 const restoreFixtures = [
   restoreMap(mockNotificationReads),
+  restoreMap(mockGeneratedNotifications),
   restoreMap(mockChats),
   restoreMap(mockChatOwners),
   restoreMap(mockEventMembers),

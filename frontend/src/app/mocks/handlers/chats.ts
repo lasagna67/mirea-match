@@ -9,9 +9,12 @@ import {
   listMockChats,
   mockChatAccess,
   mockMessages,
+  mockChatOwners,
   mockReadCursors,
   readMockStorage,
 } from '../data/chats'
+import { mockProfiles } from '../data/profiles'
+import { notifyMockUser } from '../data/notifications'
 import { mockPage } from '../data/page'
 import { mockDemoRole, mockProfileError } from './catalog'
 
@@ -44,6 +47,23 @@ export function saveMessage(message: ChatMessage, wire: string) {
     const stored = readMockStorage(key)
     localStorage.setItem(key, JSON.stringify([...(Array.isArray(stored) ? stored : []), wire]))
   } else mockMessages.set(message.chatId, mergeMessages(readMessages(message.chatId), [message]))
+  const chat = listMockChats().find((item) => item.chatId === message.chatId)
+  const owner = mockChatOwners.get(message.chatId)
+  if (chat && owner) {
+    for (const userId of [mockProfiles[owner].userId, chat.participant.userId]) {
+      if (userId !== message.senderUserId)
+        notifyMockUser(userId, `message:${message.messageId}`, {
+          categoryCode: 'new_message',
+          title: 'Новое сообщение',
+          content: message.text,
+          payload: {
+            chatId: message.chatId,
+            messageId: message.messageId,
+            userId: message.senderUserId,
+          },
+        })
+    }
+  }
 }
 
 export function getReadCursor(chatId: string, userId: string): ReadCursor | undefined {
