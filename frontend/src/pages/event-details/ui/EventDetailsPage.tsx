@@ -86,7 +86,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
       <PageHeader
         title="Мероприятие"
         onBack={goBack}
-        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           canEdit ? (
             <Link
@@ -101,7 +101,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
         }
       />
 
-      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-content px-4 pb-8 md:px-8">
         {event.isPending ? (
           <div role="status" aria-label="Загрузка мероприятия" className="space-y-4">
             <div className="h-56 animate-pulse rounded-card bg-tag" />

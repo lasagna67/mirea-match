@@ -47,7 +47,7 @@ export function ProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мой профиль"
-        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           <Link
             to="/profile/settings"
@@ -59,7 +59,7 @@ export function ProfilePage() {
         }
       />
 
-      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-content space-y-4 px-4 pb-8 md:px-8">
         {isPending ? (
           <div role="status" aria-label="Загрузка профиля" className="space-y-4">
             <div className="h-48 animate-pulse rounded-card bg-tag" />

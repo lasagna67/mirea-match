@@ -68,7 +68,7 @@ export function SearchPage({ real = false }: { real?: boolean }) {
             </>
           )
         }
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
         action={
           <Link
             to={`/search/filters?${search}`}
@@ -92,7 +92,7 @@ export function SearchPage({ real = false }: { real?: boolean }) {
         }
       />
 
-      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:justify-center">
           <div className="mx-auto w-full max-w-[440px] space-y-4">
             <SearchModes

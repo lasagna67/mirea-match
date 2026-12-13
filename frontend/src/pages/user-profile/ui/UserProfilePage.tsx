@@ -78,10 +78,10 @@ export function UserProfilePage() {
         title="Анкета студента"
         onBack={goBack}
         action={<ReportUserButton key={userId} targetUserId={userId ?? ''} />}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
       />
 
-      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8">
         {!userId ? (
           <Card>
             <p>Анкета не найдена</p>
@@ -223,9 +223,9 @@ export function PublicProfilePage() {
       <PageHeader
         title="Анкета пользователя"
         action={data && !profile.isError && <ReportUserButton real targetUserId={data.userId} />}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
       />
-      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8">
         {profile.isPending ? (
           <p role="status" className="text-sm text-muted">
             Загрузка анкеты…

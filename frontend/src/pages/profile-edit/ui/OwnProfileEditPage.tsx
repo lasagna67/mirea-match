@@ -41,9 +41,9 @@ export function OwnProfileEditPage({ onboarding = false }: { onboarding?: boolea
       <PageHeader
         title="Редактирование"
         onBack={() => void navigate('/profile')}
-        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
       />
-      <div className="mx-auto max-w-content px-4 pb-8 md:px-8">{form}</div>
+      <div className="mx-auto w-full max-w-content px-4 pb-8 md:px-8">{form}</div>
     </section>
   )
 }

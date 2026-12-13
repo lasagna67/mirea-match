@@ -149,10 +149,10 @@ export function SettingsPage() {
       <PageHeader
         title="Настройки"
         onBack={() => navigate('/profile')}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[640px] md:bg-transparent md:px-6 md:py-6"
       />
 
-      <div className="mx-auto max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
+      <div className="mx-auto w-full max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
         {/* Appearance */}
         <Card className="space-y-3">
           <h2 className="font-extrabold text-foreground">Внешний вид</h2>

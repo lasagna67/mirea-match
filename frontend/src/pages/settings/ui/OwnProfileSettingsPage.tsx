@@ -24,9 +24,9 @@ export function OwnProfileSettingsPage() {
       <PageHeader
         title="Настройки"
         onBack={() => void navigate('/profile')}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[640px] md:bg-transparent md:px-6 md:py-6"
       />
-      <div className="mx-auto max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
+      <div className="mx-auto w-full max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
         <Card className="flex items-center justify-between gap-4">
           <h2 className="font-extrabold">Тёмная тема</h2>
           <Switch

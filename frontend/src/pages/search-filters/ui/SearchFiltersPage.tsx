@@ -114,9 +114,13 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
 
   return (
     <section className="min-h-full md:bg-surface">
-      <PageHeader title="Фильтры" onBack={cancel} className="md:bg-transparent md:px-8 md:py-6" />
+      <PageHeader
+        title="Фильтры"
+        onBack={cancel}
+        className="mx-auto w-full max-w-[1000px] md:bg-transparent md:px-8 md:py-6"
+      />
 
-      <div className="mx-auto max-w-[1000px] space-y-5 px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1000px] space-y-5 px-4 pb-8 md:px-8">
         <div className="rounded-button bg-selected p-3 text-sm font-bold text-primary">
           Режим: {modeInfo?.label}
         </div>

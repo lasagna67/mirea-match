@@ -50,10 +50,10 @@ export function MatchSuccessPage() {
       <PageHeader
         title="Новое знакомство"
         onBack={continueSearch}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[500px] md:bg-transparent md:py-6"
       />
 
-      <div className="mx-auto max-w-[500px] space-y-5 px-4 pb-8">
+      <div className="mx-auto w-full max-w-[500px] space-y-5 px-4 pb-8">
         {!matchId ? (
           <p className="text-sm text-error">Мэтч не найден</p>
         ) : isPending ? (

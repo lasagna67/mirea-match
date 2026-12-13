@@ -83,7 +83,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мероприятия"
-        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           canManage ? (
             <Link
@@ -97,7 +97,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
         }
       />
 
-      <div className="mx-auto max-w-content space-y-5 px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-content space-y-5 px-4 pb-8 md:px-8">
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">
           {real
             ? 'Здесь можно отметить участие в мероприятии.'
