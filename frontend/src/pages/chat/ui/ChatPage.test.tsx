@@ -50,7 +50,9 @@ it('tracks the visible chat viewport and releases it after navigation', async ()
       path: '/chats/88266dd2-db4f-5e07-9d29-1ecfaf5500fa',
     })
     const shell = (await screen.findByRole('main')).parentElement!
-    expect(shell.style.getPropertyValue('--chat-viewport-height')).toBe('812px')
+    await waitFor(() => {
+      expect(shell.style.getPropertyValue('--chat-viewport-height')).toBe('812px')
+    })
 
     Object.assign(viewport, { height: 440, offsetTop: 18 })
     viewport.dispatchEvent(new Event('resize'))

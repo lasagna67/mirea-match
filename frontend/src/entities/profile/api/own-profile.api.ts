@@ -20,12 +20,23 @@ export const ownProfileApi = {
     return (await apiClient.get<Response>('/me/profile', profileRequest(signal, demoRole))).data
   },
   async replaceOwn(input: ProfileReplace, signal?: AbortSignal, demoRole?: Role) {
-    return (await apiClient.put<OwnProfile>('/me/profile', input, profileRequest(signal, demoRole)))
-      .data
+    const { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl } = input
+    return (
+      await apiClient.put<OwnProfile>(
+        '/me/profile',
+        { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl },
+        profileRequest(signal, demoRole),
+      )
+    ).data
   },
   async updateOwn(input: ProfilePatch, signal?: AbortSignal, demoRole?: Role) {
+    const { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl } = input
     return (
-      await apiClient.patch<OwnProfile>('/me/profile', input, profileRequest(signal, demoRole))
+      await apiClient.patch<OwnProfile>(
+        '/me/profile',
+        { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl },
+        profileRequest(signal, demoRole),
+      )
     ).data
   },
   async updatePrivacy(input: ProfilePrivacyPatch, signal?: AbortSignal, demoRole?: Role) {
