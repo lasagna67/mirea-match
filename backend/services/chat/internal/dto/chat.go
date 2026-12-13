@@ -46,8 +46,17 @@ type Message struct {
 
 type ChatDetails struct {
 	Chat
-	MemberIDs   []string
-	LastMessage *MessagePreview
+	MemberIDs             []string
+	Participant           *Participant
+	LastMessage           *MessagePreview
+	UnreadCount           int64
+	PeerLastReadMessageID *string
+}
+
+type Participant struct {
+	UserID      string
+	DisplayName string
+	AvatarURL   *string
 }
 
 type MessagePreview struct {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -103,7 +104,7 @@ func TestChatRepository(t *testing.T) {
 		t.Fatalf("chat = %+v, want match ID %s", chat, matchID)
 	}
 	eventID := "692eb923-518b-4b6a-9c44-71ac6727497e"
-	eventChat, created, err := service.NewDialogs(store).CreateChat(ctx, dto.CreateChatInput{
+	eventChat, created, err := service.NewDialogs(store, nil, nil).CreateChat(ctx, dto.CreateChatInput{
 		UserID: sender, FirstUserID: sender, SecondUserID: otherUser,
 		Type: dto.ChatTypeDirect, EventID: &eventID,
 	})
@@ -135,9 +136,90 @@ func TestChatRepository(t *testing.T) {
 		t.Fatalf("save reply = %+v, created = %t, error = %v", reply, created, err)
 	}
 
+	t.Run("chat pages follow latest message time", func(t *testing.T) {
+		older := reply.CreatedAt.Add(-time.Hour)
+		newer := reply.CreatedAt.Add(-time.Minute)
+		if _, err := pool.Exec(ctx, `UPDATE chats SET created_at = CASE WHEN id = $1::uuid THEN $2::timestamptz ELSE $3::timestamptz END
+			WHERE id IN ($1::uuid, $4::uuid)`, chat.ID, older, newer, groupID); err != nil {
+			t.Fatal(err)
+		}
+		dialogs := service.NewDialogs(store, nil, testProfiles{})
+		first, next, err := dialogs.ListChats(ctx, sender, "", 1, "")
+		if err != nil || len(first) != 1 || first[0].ID != chat.ID || !first[0].CreatedAt.Equal(older) || next == nil {
+			t.Fatalf("first chat page = %+v, next = %v, error = %v", first, next, err)
+		}
+		second, next, err := dialogs.ListChats(ctx, sender, *next, 1, "")
+		if err != nil || len(second) != 1 || second[0].ID != groupID || next != nil {
+			t.Fatalf("second chat page = %+v, next = %v, error = %v", second, next, err)
+		}
+	})
+
 	t.Run("stream sends ack and delivers saved reply", func(t *testing.T) {
 		testChatStream(t, store, chat.ID, sender, otherUser, saved.ID)
 	})
+
+	t.Run("search across profile batches", func(t *testing.T) {
+		const viewer = "01234567-aaaa-4444-8888-012345678901"
+		const seed = `
+			WITH dialogs AS (
+				INSERT INTO chats (id, type, created_at)
+				SELECT md5('chat' || n)::uuid, 'DIRECT', now() - n * interval '1 minute'
+				FROM generate_series(1, 103) n
+			)
+			INSERT INTO chat_members (chat_id, user_id)
+			SELECT md5('chat' || n)::uuid, $1::text::uuid FROM generate_series(1, 103) n
+			UNION ALL
+			SELECT md5('chat' || n)::uuid, ('10000000-aaaa-4444-8888-' || lpad(n::text, 12, '0'))::uuid
+			FROM generate_series(1, 103) n`
+		if _, err := pool.Exec(ctx, seed, viewer); err != nil {
+			t.Fatal(err)
+		}
+		var batches []int
+		profiles := testProfiles{batches: &batches, names: map[string]string{
+			"10000000-aaaa-4444-8888-000000000001": "Иван",
+			"10000000-aaaa-4444-8888-000000000101": "Анна",
+			"10000000-aaaa-4444-8888-000000000103": "Жанна",
+		}}
+		dialogs := service.NewDialogs(store, nil, profiles)
+		normal, _, err := dialogs.ListChats(ctx, viewer, "", 20, "")
+		if err != nil || len(normal) != 20 || normal[0].Participant == nil || normal[1].Participant != nil || len(batches) != 1 || batches[0] != 20 {
+			t.Fatalf("ordinary page size = %d, batches = %v, error = %v", len(normal), batches, err)
+		}
+		batches = nil
+		first, next, err := dialogs.ListChats(ctx, viewer, "", 1, "аНН")
+		if err != nil || len(first) != 1 || first[0].Participant == nil || first[0].Participant.DisplayName != "Анна" ||
+			next == nil || len(batches) != 2 || batches[0] != 100 || batches[1] != 3 {
+			t.Fatalf("first page = %+v, batches = %v, error = %v", first, batches, err)
+		}
+		if _, _, err := dialogs.ListChats(ctx, viewer, *next, 1, "Иван"); !errors.Is(err, service.ErrInvalidDialogRequest) {
+			t.Fatalf("changed query error = %v", err)
+		}
+		second, next, err := dialogs.ListChats(ctx, viewer, *next, 1, "аНН")
+		if err != nil || len(second) != 1 || second[0].Participant == nil || second[0].Participant.DisplayName != "Жанна" || next != nil {
+			t.Fatalf("second page = %+v, next = %v, error = %v", second, next, err)
+		}
+	})
+}
+
+type testProfiles struct {
+	batches *[]int
+	names   map[string]string
+}
+
+func (p testProfiles) VisibleProfiles(_ context.Context, _ string, ids []string) (map[string]dto.Participant, error) {
+	if len(ids) > 100 {
+		return nil, fmt.Errorf("profile batch too large: %d", len(ids))
+	}
+	if p.batches != nil {
+		*p.batches = append(*p.batches, len(ids))
+	}
+	visible := make(map[string]dto.Participant)
+	for _, id := range ids {
+		if name, ok := p.names[id]; ok {
+			visible[id] = dto.Participant{UserID: id, DisplayName: name}
+		}
+	}
+	return visible, nil
 }
 
 type messagePublisherFunc func(context.Context, dto.Message) error
@@ -166,7 +248,8 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 		}
 		return errors.New("test Kafka failure")
 	}), log)
-	pb.RegisterChatServiceServer(server, handler.NewChat(hub.New(), messages, service.NewDialogs(store)))
+	sessions := hub.New()
+	pb.RegisterChatServiceServer(server, handler.NewChat(sessions, messages, service.NewDialogs(store, sessions, testProfiles{})))
 	go func() { _ = server.Serve(listener) }()
 	defer server.Stop()
 
@@ -247,6 +330,11 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 			t.Fatalf("observer registration response = %v, error = %v", response, err)
 		}
 		lastID := ack.GetMessageAck().GetMessageId()
+		recipientCtx := metadata.AppendToOutgoingContext(ctx, "x-user-id", recipientID)
+		details, err := client.GetChat(recipientCtx, &pb.GetChatRequest{ChatId: chatID})
+		if err != nil || details.GetChat().GetUnreadCount() != 2 || details.GetChat().PeerLastReadMessageId != nil {
+			t.Fatalf("recipient chat before reading = %v, error = %v", details, err)
+		}
 		read := func(id string) {
 			t.Helper()
 			if err := recipient.Send(&pb.ConnectRequest{
@@ -276,6 +364,10 @@ func testChatStream(t *testing.T, store *repo.PostgresRepository, chatID, sender
 		if notice.GetLastReadMessageId() != lastID || notice.GetChatId() != chatID ||
 			notice.GetUserId() != recipientID || notice.GetUpdatedAt() == nil {
 			t.Fatalf("unexpected read notification: %v", notice)
+		}
+		details, err = client.GetChat(recipientCtx, &pb.GetChatRequest{ChatId: chatID})
+		if err != nil || details.GetChat().GetUnreadCount() != 0 {
+			t.Fatalf("recipient chat after reading = %v, error = %v", details, err)
 		}
 
 		read(lastID)
@@ -318,6 +410,13 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 	const eventID = "7e3ddde1-57c4-48b2-a0ac-68ac8bc70b17"
 	viewer := metadata.AppendToOutgoingContext(ctx, "x-user-id", sender)
 	outsider := metadata.AppendToOutgoingContext(ctx, "x-user-id", third)
+	peerStream, err := client.Connect(outsider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := peerStream.Header(); err != nil {
+		t.Fatal(err)
+	}
 	createdChat, err := client.CreateChat(ctx, &pb.CreateChatRequest{
 		FirstUserId:  sender,
 		SecondUserId: third,
@@ -326,6 +425,10 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 	if err != nil || !createdChat.GetCreated() || createdChat.GetChatId() == "" ||
 		createdChat.GetChat().GetEventId() != eventID {
 		t.Fatalf("create chat = %v, error = %v", createdChat, err)
+	}
+	notice, err := peerStream.Recv()
+	if err != nil || notice.GetChatCreated().GetChatId() != createdChat.GetChatId() || notice.RequestId != nil {
+		t.Fatalf("chat created event = %v, error = %v", notice, err)
 	}
 	direct, err := client.GetChat(outsider, &pb.GetChatRequest{ChatId: createdChat.GetChatId()})
 	if err != nil || len(direct.GetChat().GetMemberIds()) != 2 ||
@@ -347,7 +450,7 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 		}
 	}
 	const matchID = "9a27aac8-5cc1-4f07-9860-604a74605c0e"
-	matched, created, err := service.NewDialogs(store).CreateChat(ctx, dto.CreateChatInput{
+	matched, created, err := service.NewDialogs(store, nil, nil).CreateChat(ctx, dto.CreateChatInput{
 		UserID:       sender,
 		FirstUserID:  sender,
 		SecondUserID: third,
@@ -368,7 +471,8 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 		t.Fatalf("next chat page = %v, error = %v", next, err)
 	}
 	details, err := client.GetChat(viewer, &pb.GetChatRequest{ChatId: chatID})
-	if err != nil || details.GetChat().GetLastMessage().GetMessageId() != latestID {
+	if err != nil || details.GetChat().GetLastMessage().GetMessageId() != latestID ||
+		details.GetChat().GetUnreadCount() != 1 || details.GetChat().GetPeerLastReadMessageId() != latestID {
 		t.Fatalf("chat details = %v, error = %v", details, err)
 	}
 	if _, err := client.GetChat(outsider, &pb.GetChatRequest{ChatId: chatID}); status.Code(err) != codes.NotFound {
@@ -383,13 +487,29 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 		history.GetNextCursor() == "" || history.GetSyncCursor() == "" {
 		t.Fatalf("latest history = %v, error = %v", history, err)
 	}
-	older, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, Before: history.GetNextCursor()})
-	if err != nil || len(older.GetItems()) != 2 || older.GetItems()[0].GetText() != "hello" ||
-		older.GetItems()[1].GetText() != "changed" {
+	newMessage, created, err := store.SaveMessage(ctx, dto.Message{
+		ChatID: chatID, SenderID: sender, ClientMessageID: "87ac64c8-1c45-461f-af98-83238dc34ab7", Text: "new since first page",
+	})
+	if err != nil || !created {
+		t.Fatalf("save new message = %v, error = %v", newMessage, err)
+	}
+	older, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, Before: history.GetNextCursor(), Limit: 1})
+	if err != nil || len(older.GetItems()) != 1 || older.GetItems()[0].GetText() != "changed" ||
+		older.GetNextCursor() == "" || older.GetSyncCursor() != history.GetSyncCursor() {
 		t.Fatalf("older history = %v, error = %v", older, err)
 	}
-	missed, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, After: older.GetSyncCursor()})
-	if err != nil || len(missed.GetItems()) != 1 || missed.GetItems()[0].GetMessageId() != latestID {
+	oldest, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, Before: older.GetNextCursor(), Limit: 1})
+	if err != nil || len(oldest.GetItems()) != 1 || oldest.GetItems()[0].GetText() != "hello" ||
+		oldest.GetNextCursor() != "" || oldest.GetSyncCursor() != history.GetSyncCursor() {
+		t.Fatalf("oldest history = %v, error = %v", oldest, err)
+	}
+	missed, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, After: oldest.GetSyncCursor()})
+	if err != nil || len(missed.GetItems()) != 1 || missed.GetItems()[0].GetMessageId() != newMessage.ID ||
+		missed.GetSyncCursor() == oldest.GetSyncCursor() {
 		t.Fatalf("history after cursor = %v, error = %v", missed, err)
+	}
+	upToDate, err := client.ListChatMessages(viewer, &pb.ListChatMessagesRequest{ChatId: chatID, After: missed.GetSyncCursor()})
+	if err != nil || len(upToDate.GetItems()) != 0 || upToDate.GetSyncCursor() != missed.GetSyncCursor() {
+		t.Fatalf("up-to-date history = %v, error = %v", upToDate, err)
 	}
 }

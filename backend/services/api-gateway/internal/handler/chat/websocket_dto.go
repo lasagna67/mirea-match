@@ -23,6 +23,10 @@ type socketTyping struct {
 	UserID string `json:"userId"`
 }
 
+type socketChatLifecycle struct {
+	ChatID string `json:"chatId"`
+}
+
 type socketRead struct {
 	ChatID            string    `json:"chatId"`
 	UserID            string    `json:"userId"`

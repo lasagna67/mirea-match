@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 
+	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/config"
+	"github.com/lasagna67/mirea-match/backend/services/chat/internal/hub"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/kafka"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/chat/internal/service"
@@ -29,6 +31,7 @@ func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
 
 	var messages *service.Messages
 	var dialogs *service.Dialogs
+	sessions := hub.New()
 	if db := infra.Postgres(); db != nil {
 		repository := repo.NewRepository(db.Pool())
 		if infra.producer != nil {
@@ -36,11 +39,12 @@ func NewApp(cfg config.Config, log *logger.Logger) (*App, error) {
 		} else {
 			messages = service.NewMessages(repository)
 		}
-		dialogs = service.NewDialogs(repository)
+		profiles := profileClient{client: profilev1.NewProfileServiceClient(infra.profileConn)}
+		dialogs = service.NewDialogs(repository, sessions, profiles)
 	}
 	app := &App{
 		infra:    infra,
-		delivery: NewDelivery(infra, messages, dialogs),
+		delivery: NewDelivery(infra, sessions, messages, dialogs),
 	}
 	if len(cfg.KafkaBrokers) > 0 {
 		app.consumer = kafka.NewConsumer(cfg.KafkaBrokers, cfg.KafkaGroupID, dialogs)

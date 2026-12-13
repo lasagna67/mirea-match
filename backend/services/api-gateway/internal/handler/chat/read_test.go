@@ -70,8 +70,7 @@ func TestGetChat(t *testing.T) {
 		Text: "Привет!", SentAt: fromEvent.CreatedAt,
 	}
 	invalidReadCount := matched
-	negative := -1
-	invalidReadCount.UnreadCount = &negative
+	invalidReadCount.UnreadCount = -1
 	tests := []struct {
 		name, id string
 		item     chat.Chat
