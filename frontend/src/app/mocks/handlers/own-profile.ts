@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
+import { createCatalogHandlers } from './catalog'
+
 import type { components } from '@/shared/api'
 
 type OwnProfile = components['schemas']['OwnProfile']
@@ -7,13 +9,20 @@ type CatalogTerm = components['schemas']['CatalogTerm']
 type ProfileReplace = components['schemas']['ProfileReplace']
 type ProfilePatch = components['schemas']['ProfilePatch']
 type ProfilePrivacyPatch = components['schemas']['ProfilePrivacyPatch']
-type CatalogTermCreate = components['schemas']['CatalogTermCreate']
 
-export const testTag: CatalogTerm = {
+export const testTag: components['schemas']['Tag'] = {
   id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92',
   title: 'Go',
+  type: 'SKILL',
   scope: 'GLOBAL',
 }
+export const testInterest: components['schemas']['Tag'] = {
+  id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc91',
+  title: 'IT',
+  scope: 'GLOBAL',
+  type: 'INTEREST',
+}
+
 export const testGoal: CatalogTerm = {
   id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93',
   title: 'Найти команду',
@@ -35,9 +44,13 @@ export function profileFailure(status: number, fields?: components['schemas']['E
 }
 
 // Contract fixtures for real-mode tests. Demo handlers keep the demo DTO.
-export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
+export function testOwnProfileHandlers(
+  userId: string,
+  initial?: Partial<OwnProfile>,
+  photos: OwnProfile['photos'] = [],
+) {
   const endpoint = '/api/v1/me/profile'
-  let stored = initial
+
   const uploads = new Map<string, { bytes: number; uploaded: boolean }>()
   const storage = 'http://storage.example.test/profile-media'
   type UploadRequest = components['schemas']['AvatarUploadURLRequest']
@@ -47,19 +60,38 @@ export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
     userId,
     state: 'INCOMPLETE',
     avatarUrl: null,
+    photos: [],
+    gender: null,
+    telegram: null,
+    portfolioUrl: null,
+    resumeUrl: null,
+    universityManagedFields: ['firstName', 'lastName', 'institute', 'course', 'academicGroup'],
+    firstName: 'Анна',
+    lastName: 'Петрова',
+    institute: 'ИИТ',
+    course: 2,
+    academicGroup: 'ИКБО-10-25',
     privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
   }
 
-  function write(changes: ProfilePatch) {
-    const next = { ...empty, ...stored, ...changes }
+  let stored: OwnProfile | undefined = initial ? { ...empty, ...initial } : undefined
+  let stagedPhotos = stored?.photos ?? photos
+
+  function write(changes: ProfilePatch, replace = false) {
+    const next = {
+      ...empty,
+      ...stored,
+      ...(replace ? { bio: '', telegram: null, portfolioUrl: null, interestedEventIds: [] } : {}),
+      photos: stagedPhotos,
+      avatarUrl: stagedPhotos[0]?.url ?? stored?.avatarUrl ?? null,
+      ...changes,
+    }
     next.state =
-      next.firstName?.trim() &&
-      next.lastName?.trim() &&
-      next.institute?.trim() &&
-      next.academicGroup?.trim() &&
-      next.course &&
-      next.course >= 1 &&
-      next.course <= 6
+      next.gender &&
+      next.bio?.trim() &&
+      next.photos.length &&
+      next.tagIds?.includes(testInterest.id) &&
+      next.tagIds.includes(testTag.id)
         ? 'COMPLETE'
         : 'INCOMPLETE'
     stored = next
@@ -68,7 +100,7 @@ export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
 
   return {
     get profile() {
-      return stored ?? empty
+      return stored ?? { ...empty, photos: stagedPhotos, avatarUrl: stagedPhotos[0]?.url ?? null }
     },
     handlers: [
       http.post<never, UploadRequest>(`${endpoint}/avatar/upload-url`, async ({ request }) => {
@@ -95,18 +127,27 @@ export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
       http.put<never, Confirmation>(`${endpoint}/avatar`, async ({ request }) => {
         const { objectKey } = await request.json()
         if (!stored || !uploads.get(objectKey)?.uploaded) return profileFailure(404)
-        stored = { ...stored, avatarUrl: `${storage}/${objectKey}` }
+        const url = `${storage}/${objectKey}`
+        stagedPhotos = [{ id: crypto.randomUUID(), position: 1, url }, ...stagedPhotos.slice(1)]
+        stored = { ...stored, avatarUrl: url, photos: stagedPhotos }
         return new HttpResponse(null, { status: 204 })
       }),
       http.delete(`${endpoint}/avatar`, () => {
         if (!stored) return profileFailure(404)
-        stored = { ...stored, avatarUrl: null }
+        stagedPhotos = stagedPhotos
+          .slice(1)
+          .map((photo, index) => ({ ...photo, position: index + 1 }))
+        stored = { ...stored, avatarUrl: stagedPhotos[0]?.url ?? null, photos: stagedPhotos }
         return new HttpResponse(null, { status: 204 })
       }),
-      http.get(endpoint, () => HttpResponse.json(stored ?? empty)),
+      http.get(endpoint, () =>
+        HttpResponse.json(
+          stored ?? { ...empty, photos: stagedPhotos, avatarUrl: stagedPhotos[0]?.url ?? null },
+        ),
+      ),
       http.put<never, ProfileReplace>(endpoint, async ({ request }) => {
         const status = stored ? 200 : 201
-        return HttpResponse.json(write(await request.json()), { status })
+        return HttpResponse.json(write(await request.json(), true), { status })
       }),
       http.patch<never, ProfilePatch>(endpoint, async ({ request }) =>
         stored ? HttpResponse.json(write(await request.json())) : profileFailure(404),
@@ -116,36 +157,10 @@ export function testOwnProfileHandlers(userId: string, initial?: OwnProfile) {
         stored = { ...stored, privacy: { ...stored.privacy, ...(await request.json()) } }
         return HttpResponse.json(stored.privacy)
       }),
-      ...(['tags', 'goals'] as const).flatMap((kind) => {
-        const items = [kind === 'tags' ? testTag : testGoal]
-        return [
-          http.get(`/api/v1/${kind}`, ({ request }) => {
-            const { searchParams } = new URL(request.url)
-            if (searchParams.get('q') === '' || searchParams.get('cursor') === '') {
-              return profileFailure(400)
-            }
-            const q = searchParams.get('q')?.toLowerCase() ?? ''
-            const start = Number(searchParams.get('cursor') ?? 0)
-            const limit = Number(searchParams.get('limit') ?? 20)
-            const matching = items.filter(({ title }) => title.toLowerCase().includes(q))
-            const end = start + limit
-            return HttpResponse.json({
-              items: matching.slice(start, end),
-              nextCursor: end < matching.length ? String(end) : null,
-            } satisfies components['schemas']['CatalogTermPage'])
-          }),
-          http.post<never, CatalogTermCreate>(`/api/v1/${kind}`, async ({ request }) => {
-            const input = await request.json()
-            const existing = items.find(
-              ({ title }) => title.toLowerCase() === input.title.toLowerCase(),
-            )
-            if (existing) return HttpResponse.json(existing)
-            const item: CatalogTerm = { ...input, id: crypto.randomUUID(), origin: 'USER' }
-            items.push(item)
-            return HttpResponse.json(item, { status: 201 })
-          }),
-        ]
-      }),
+      ...createCatalogHandlers(
+        { tags: [testInterest, testTag], goals: [testGoal] },
+        () => 'student',
+      ),
     ],
   }
 }

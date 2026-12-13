@@ -67,12 +67,12 @@ export function ReportsPage({ real = false }: { real?: boolean }) {
 
   if (!real) {
     return role === 'admin' ? (
-      <ReportsDashboard accountId="demo-admin" demoRole={role} />
+      <ReportsDashboard accountId="d48b72dd-f191-4d2a-abb8-13213955e998" demoRole={role} />
     ) : (
       <Navigate to="/events" replace />
     )
   }
-  if (!account?.roles.includes('ADMIN') || loggingOut) return null
+  if (account?.role !== 'ADMIN' || loggingOut) return null
   return <ReportsDashboard key={account.userId} accountId={account.userId} demoRole={null} />
 }
 
@@ -95,7 +95,7 @@ function ReportsDashboard({ accountId, demoRole }: { accountId: string; demoRole
   function sessionIsCurrent(signal?: AbortSignal) {
     if (demoRole) return useDemoSessionStore.getState().role === demoRole
     const account = useSessionStore.getState().account
-    return !signal?.aborted && account?.userId === accountId && account.roles.includes('ADMIN')
+    return !signal?.aborted && account?.userId === accountId && account.role === 'ADMIN'
   }
 
   const updateStatus = useMutation({
@@ -166,9 +166,12 @@ function ReportsDashboard({ accountId, demoRole }: { accountId: string; demoRole
 
   return (
     <section className="min-h-full md:bg-surface">
-      <PageHeader title="Модерация жалоб" className="md:bg-transparent md:px-8 md:py-6" />
+      <PageHeader
+        title="Модерация жалоб"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+      />
 
-      <div className="mx-auto max-w-[1200px] space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
         <div className={cn('flex flex-wrap items-center gap-3', selectedId && 'hidden lg:flex')}>
           <select
             aria-label="Фильтр по статусу"

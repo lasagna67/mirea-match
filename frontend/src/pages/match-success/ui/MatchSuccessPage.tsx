@@ -6,13 +6,13 @@ import { Blend } from 'lucide-react'
 
 import { useNavigate, useParams } from 'react-router'
 
-import { matchQueries } from '@/entities/match'
+import { CancelMatchButton, matchQueries } from '@/entities/match'
 
 import { profileQueries } from '@/entities/profile'
 
 import { useSearchNavigationStore } from '@/entities/discovery'
 
-import { useDemoSessionStore } from '@/entities/session'
+import { useDemoSessionStore, useSessionStore } from '@/entities/session'
 
 import { Avatar } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
@@ -27,13 +27,17 @@ export function MatchSuccessPage() {
 
   const role = useDemoSessionStore((state) => state.role)
 
+  const account = useSessionStore((state) => state.account)
+
   const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
 
   const { data: match, isPending, isError, error, refetch } = useQuery(matchQueries.detail(matchId))
 
   const { data: ownProfile } = useQuery(profileQueries.own(role))
 
-  const ownName = ownProfile ? `${ownProfile.firstName} ${ownProfile.lastName}` : 'Вы'
+  const ownName = ownProfile
+    ? `${ownProfile.firstName} ${ownProfile.lastName}`
+    : (account?.email ?? 'Вы')
 
   function continueSearch() {
     navigate(lastSearchPath, {
@@ -124,16 +128,22 @@ export function MatchSuccessPage() {
 
               <div className="space-y-3">
                 <h1 className="text-4xl font-extrabold tracking-tight text-foreground">
-                  У вас мэтч!
+                  {match.status === 'CANCELED' ? 'Мэтч отменён' : 'У вас мэтч!'}
                 </h1>
 
                 <p className="text-sm leading-relaxed text-secondary">
-                  Вы и {match.participant.displayName} проявили взаимный интерес.
+                  {match.status === 'CANCELED'
+                    ? 'Контакты недоступны.'
+                    : `Вы и ${match.participant.displayName} проявили взаимный интерес.`}
                 </p>
               </div>
             </motion.section>
 
-            <StartChatButton role={role ?? ''} match={match} />
+            <StartChatButton
+              role={role ?? (account?.role === 'STUDENT' ? 'student' : '')}
+              match={match}
+            />
+            <CancelMatchButton match={match} />
           </>
         )}
 

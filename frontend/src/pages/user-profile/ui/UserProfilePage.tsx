@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { discoveryQueries, getSearchPath, readSearchParams } from '@/entities/discovery'
+import { getSearchPath, readSearchParams } from '@/entities/discovery'
 
 import { getPublicProfile } from '@/entities/profile'
-import { useSessionStore } from '@/entities/session'
+import { useDemoSessionStore, useSessionStore } from '@/entities/session'
 import { normalizeApiError } from '@/shared/api'
 
 import { Avatar } from '@/shared/ui/avatar'
@@ -43,14 +43,22 @@ export function UserProfilePage() {
   const { userId = '' } = useParams()
 
   const [params] = useSearchParams()
+  const demoRole = useDemoSessionStore((state) => state.role)
 
   const {
     data: candidate,
     isPending,
+    isFetching,
     isError,
     error,
     refetch,
-  } = useQuery(discoveryQueries.detail(userId))
+  } = useQuery({
+    queryKey: ['public-profile', demoRole, userId],
+    queryFn: ({ signal }) => getPublicProfile(userId, signal, demoRole ?? undefined),
+    enabled: Boolean(demoRole && userId),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
 
   function goBack() {
     if (location.state?.from === 'matches') {
@@ -96,15 +104,15 @@ export function UserProfilePage() {
               <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-card bg-selected">
                 {candidate.photos[0] ? (
                   <img
-                    src={candidate.photos[0]}
-                    alt={`${candidate.firstName} ${candidate.lastName}`}
+                    src={candidate.photos[0].url}
+                    alt={`${candidate.displayName}`}
                     loading="eager"
                     decoding="async"
                     className="size-full object-cover"
                   />
                 ) : (
                   <Avatar
-                    name={`${candidate.firstName} ${candidate.lastName}`}
+                    name={`${candidate.displayName}`}
                     size="xl"
                     className="size-32 bg-background text-5xl"
                   />
@@ -113,10 +121,10 @@ export function UserProfilePage() {
 
               {candidate.photos.length > 1 && (
                 <div className="grid grid-cols-2 gap-3">
-                  {candidate.photos.slice(1).map((photo, index) => (
+                  {candidate.photos.slice(1).map(({ id, url }, index) => (
                     <img
-                      key={index}
-                      src={photo}
+                      key={id}
+                      src={url}
                       alt={`Фотография ${index + 2}`}
                       loading="lazy"
                       decoding="async"
@@ -130,11 +138,15 @@ export function UserProfilePage() {
             <Card className="space-y-5">
               <div className="space-y-2">
                 <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">
-                  {candidate.firstName} {candidate.lastName}
+                  {candidate.displayName}
                 </h2>
 
                 <p className="text-sm text-secondary">
-                  {[candidate.institute, candidate.course && `${candidate.course} курс`]
+                  {[
+                    candidate.institute,
+                    candidate.course && `${candidate.course} курс`,
+                    candidate.academicGroup,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
@@ -148,17 +160,49 @@ export function UserProfilePage() {
                 </p>
               </section>
 
-              <ProfileTags title="Интересы" tags={candidate.interests} />
+              <ProfileTags
+                title="Интересы"
+                tags={candidate.tags
+                  .filter((tag) => tag.type === 'INTEREST')
+                  .map(({ title }) => title)}
+              />
 
-              <ProfileTags title="Hard skills" tags={candidate.skills} />
+              <ProfileTags
+                title="Hard skills"
+                tags={candidate.tags
+                  .filter((tag) => tag.type === 'SKILL')
+                  .map(({ title }) => title)}
+              />
 
-              <ProfileTags title="Цели" tags={candidate.goals} />
+              <ProfileTags title="Цели" tags={candidate.goals.map(({ title }) => title)} />
+              {!isFetching && <ProfileContacts profile={candidate} />}
             </Card>
           </div>
         )}
       </div>
     </section>
   )
+}
+
+function ProfileContacts({ profile }: { profile: Awaited<ReturnType<typeof getPublicProfile>> }) {
+  const portfolio =
+    profile.portfolioUrl && /^https?:\/\//.test(profile.portfolioUrl) ? profile.portfolioUrl : null
+  return profile.telegram || portfolio ? (
+    <section className="space-y-2 border-t border-border pt-4">
+      <h2 className="font-extrabold">Контакты</h2>
+      {profile.telegram && <p className="text-sm break-all">Telegram: {profile.telegram}</p>}
+      {portfolio && (
+        <a
+          className="text-sm font-bold text-primary underline"
+          href={portfolio}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Портфолио
+        </a>
+      )}
+    </section>
+  ) : null
 }
 
 export function PublicProfilePage() {
@@ -168,6 +212,8 @@ export function PublicProfilePage() {
     queryKey: ['public-profile', accountId, userId],
     queryFn: ({ signal }) => getPublicProfile(userId, signal),
     enabled: Boolean(accountId && userId),
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
   const data = profile.data
   const notFound = normalizeApiError(profile.error).status === 404
@@ -206,8 +252,32 @@ export function PublicProfilePage() {
             </div>
             {data.bio && <p className="text-sm wrap-anywhere whitespace-pre-wrap">{data.bio}</p>}
             {data.tags?.length ? (
-              <ProfileTags title="Теги" tags={data.tags.map(({ title }) => title)} />
+              <>
+                <ProfileTags
+                  title="Интересы"
+                  tags={data.tags
+                    .filter((tag) => tag.type === 'INTEREST')
+                    .map(({ title }) => title)}
+                />
+                <ProfileTags
+                  title="Hard skills"
+                  tags={data.tags.filter((tag) => tag.type === 'SKILL').map(({ title }) => title)}
+                />
+              </>
             ) : null}
+            {data.photos?.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {data.photos.map(({ id, url, position }) => (
+                  <img
+                    key={id}
+                    src={url}
+                    alt={`Фото ${position}`}
+                    className="aspect-square w-full rounded-button object-cover"
+                  />
+                ))}
+              </div>
+            )}
+            {!profile.isFetching && <ProfileContacts profile={data} />}
             {data.goals?.length ? (
               <ProfileTags title="Цели" tags={data.goals.map(({ title }) => title)} />
             ) : null}

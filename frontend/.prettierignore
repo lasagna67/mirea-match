@@ -6,3 +6,4 @@ src/shared/api/generated/
 public/mockServiceWorker.js
 playwright-report
 test-results
+artifacts

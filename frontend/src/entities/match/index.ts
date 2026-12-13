@@ -14,3 +14,4 @@ export type {
 } from './model/types'
 
 export { MatchCard } from './ui/MatchCard'
+export { CancelMatchButton } from './ui/CancelMatchButton'

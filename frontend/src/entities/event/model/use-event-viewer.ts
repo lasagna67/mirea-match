@@ -9,8 +9,8 @@ export function useEventViewer(real: boolean) {
     accountId: activeAccount?.userId,
     demoRole: real ? undefined : (demoRole ?? undefined),
     canManage: real
-      ? Boolean(activeAccount?.roles.some((role) => role === 'TEACHER' || role === 'ADMIN'))
-      : demoRole === 'admin',
-    canJoin: real ? Boolean(activeAccount) : demoRole === 'student',
+      ? activeAccount?.role === 'TEACHER' || activeAccount?.role === 'ADMIN'
+      : demoRole === 'admin' || demoRole === 'teacher',
+    canJoin: real ? activeAccount?.role === 'STUDENT' : demoRole === 'student',
   }
 }

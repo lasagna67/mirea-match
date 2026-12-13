@@ -20,13 +20,13 @@ export function PageHeader({ title, onBack, action, className }: PageHeaderProps
           type="button"
           onClick={onBack}
           aria-label="Назад"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground lg:size-11"
         >
           <ChevronLeft size={20} />
         </button>
       )}
 
-      <h1 className="min-w-0 flex-1 text-lg font-bold text-foreground">{title}</h1>
+      <h1 className="min-w-0 flex-1 text-lg font-bold text-foreground lg:text-page">{title}</h1>
 
       {action && <div className="flex shrink-0 items-center">{action}</div>}
     </header>

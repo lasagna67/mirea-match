@@ -26,7 +26,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
   const { accountId, canManage } = useEventViewer(real)
   const relationParam = params.get('relation')
   const relation =
-    real && (relationParam === 'created' || relationParam === 'joined') ? relationParam : undefined
+    relationParam === 'created' || relationParam === 'joined' ? relationParam : undefined
 
   const view = params.get('view') === 'calendar' ? 'calendar' : 'list'
 
@@ -83,7 +83,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мероприятия"
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           canManage ? (
             <Link
@@ -97,14 +97,14 @@ export function EventsPage({ real = false }: { real?: boolean }) {
         }
       />
 
-      <div className="mx-auto max-w-[1400px] space-y-5 px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content space-y-5 px-4 pb-8 md:px-8">
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">
           {real
             ? 'Здесь можно отметить участие в мероприятии.'
             : 'Отметь мероприятие, чтобы найти людей, которые тоже собираются его посетить.'}
         </p>
 
-        {real && (
+        {
           <div className="space-y-2">
             <label className="block max-w-sm space-y-1 text-sm font-semibold">
               <span>Показывать мероприятия</span>
@@ -125,7 +125,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
             </label>
             <p className="text-xs text-muted">Фильтрация по тегам пока недоступна.</p>
           </div>
-        )}
+        }
 
         <div
           role="group"
@@ -186,7 +186,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
             onDateSelect={selectDate}
           />
         ) : items.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((event) => (
               <EventCardView key={event.eventId} event={event} />
             ))}

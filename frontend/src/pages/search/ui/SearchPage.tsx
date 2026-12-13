@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { Link, useSearchParams } from 'react-router'
 
@@ -25,7 +25,7 @@ import { useNavigate } from 'react-router'
 
 import { CandidateSwiper } from '@/features/swipe-candidate'
 
-export function SearchPage() {
+export function SearchPage({ real = false }: { real?: boolean }) {
   const navigate = useNavigate()
 
   const [params, setParams] = useSearchParams()
@@ -38,7 +38,19 @@ export function SearchPage() {
 
   const modeInfo = searchModes.find((mode) => mode.value === filters.mode)
 
-  const { data, isPending, isError, error, refetch } = useQuery(discoveryQueries.list(filters))
+  const {
+    data,
+    isPending,
+    isError,
+    error,
+    refetch,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useInfiniteQuery(discoveryQueries.list(filters))
+
+  const candidates = data?.pages.flatMap((page) => page.items) ?? []
 
   const requiresEvent = filters.mode === 'EVENTS' && !filters.eventId
 
@@ -46,11 +58,15 @@ export function SearchPage() {
     <section className="min-h-full overflow-x-clip md:bg-surface">
       <PageHeader
         title={
-          <>
-            <Brand className="md:hidden" />
+          real ? (
+            'Поиск'
+          ) : (
+            <>
+              <Brand className="md:hidden" />
 
-            <span className="hidden md:inline">Поиск студентов</span>
-          </>
+              <span className="hidden md:inline">Поиск студентов</span>
+            </>
+          )
         }
         className="md:bg-transparent md:px-8 md:py-6"
         action={
@@ -124,7 +140,7 @@ export function SearchPage() {
 
                 <div className="h-12 animate-pulse rounded bg-tag" />
               </div>
-            ) : isError ? (
+            ) : isError && !data ? (
               <Card className="space-y-4">
                 <h2 className="font-bold">Не удалось загрузить анкеты</h2>
 
@@ -135,7 +151,7 @@ export function SearchPage() {
             ) : (
               <CandidateSwiper
                 key={search}
-                candidates={data?.items ?? []}
+                candidates={candidates}
                 mode={filters.mode}
                 onOpenProfile={(userId) =>
                   navigate(`/search/${encodeURIComponent(userId)}?${search}`)
@@ -145,8 +161,18 @@ export function SearchPage() {
               />
             )}
 
+            {hasNextPage && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                loading={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+              >
+                {isFetchNextPageError ? 'Повторить загрузку' : 'Загрузить ещё анкеты'}
+              </Button>
+            )}
             <p className="text-center text-xs text-muted">
-              {!requiresEvent && data ? `Найдено анкет: ${data.items.length}` : null}
+              {!requiresEvent && data ? `Найдено анкет: ${candidates.length}` : null}
             </p>
           </div>
 

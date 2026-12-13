@@ -1,11 +1,42 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { eventQueries } from '@/entities/event'
+import { useNavigate } from 'react-router'
+import { chatKeys } from '@/entities/chat'
+import type { Role } from '@/entities/session'
+import { getProfileSession } from '@/entities/profile'
+
+import { eventApi, eventQueries } from '@/entities/event'
 import { ReportUserButton } from '@/features/report-user'
 import { Avatar } from '@/shared/ui/avatar'
 import { Button } from '@/shared/ui/button'
 
-export function EventMembers({ eventId, accountId }: { eventId: string; accountId: string }) {
+export function EventMembers({
+  eventId,
+  accountId,
+  demoRole,
+  canOpenChat,
+}: {
+  eventId: string
+  accountId?: string
+  demoRole?: Role
+  canOpenChat: boolean
+}) {
+  const navigate = useNavigate()
+  const cache = useQueryClient()
+  const openChat = useMutation({
+    mutationFn: (id: string) => {
+      const session = getProfileSession(accountId ?? '', demoRole)
+      if (!session) throw new DOMException('Session changed', 'AbortError')
+      return eventApi.openMemberChat(eventId, id, session.signal).then((chat) => {
+        session.signal.throwIfAborted()
+        return chat
+      })
+    },
+    onSuccess: (chat) => {
+      void cache.invalidateQueries({ queryKey: chatKeys.lists() })
+      navigate(`/chats/${encodeURIComponent(chat.chatId)}`)
+    },
+  })
   const members = useInfiniteQuery(eventQueries.members(eventId, accountId))
   const items = members.data?.pages.flatMap((page) => page.items) ?? []
 
@@ -35,7 +66,17 @@ export function EventMembers({ eventId, accountId }: { eventId: string; accountI
                 <span className="min-w-0 flex-1 text-sm font-bold wrap-anywhere">
                   {user.displayName}
                 </span>
-                <ReportUserButton real targetUserId={user.userId} />
+                {accountId && <ReportUserButton real targetUserId={user.userId} />}
+                {canOpenChat && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={openChat.isPending}
+                    onClick={() => openChat.mutate(user.userId)}
+                  >
+                    Открыть чат
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -44,6 +85,11 @@ export function EventMembers({ eventId, accountId }: { eventId: string; accountI
             <p className="text-sm text-muted">Нет участников с доступным профилем.</p>
           )
         ))}
+      {openChat.error && (
+        <p role="alert" className="text-sm text-error">
+          {openChat.error.message}
+        </p>
+      )}
       {members.hasNextPage && (
         <Button
           variant="secondary"

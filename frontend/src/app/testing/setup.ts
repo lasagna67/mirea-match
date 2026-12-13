@@ -3,9 +3,16 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 
-import { mockChats, mockMessages, mockReadCursors } from '@/app/mocks/data/chats'
-import { mockEvents } from '@/app/mocks/data/events'
+import { mockChatOwners, mockChats, mockMessages, mockReadCursors } from '@/app/mocks/data/chats'
+import {
+  mockAutomaticEventTags,
+  mockEventCreates,
+  mockEventMembers,
+  mockEvents,
+} from '@/app/mocks/data/events'
 import { mockProfiles } from '@/app/mocks/data/profiles'
+import { mockCatalog } from '@/app/mocks/data/catalog'
+import { mockProfileUploads } from '@/app/mocks/handlers/profile-media'
 import { mockReportAttempts, mockReports } from '@/app/mocks/data/reports'
 import { mockNotificationSettings, mockPrivacy } from '@/app/mocks/data/settings'
 import { mockMatches, mockSwipes } from '@/app/mocks/data/swipes'
@@ -34,14 +41,20 @@ function restoreObject<T extends object>(target: T) {
 
 const restoreFixtures = [
   restoreMap(mockChats),
+  restoreMap(mockChatOwners),
+  restoreMap(mockEventMembers),
+  restoreMap(mockEventCreates),
+  restoreMap(mockAutomaticEventTags),
   restoreMap(mockMessages),
   restoreMap(mockReadCursors),
   restoreMap(mockReports),
   restoreMap(mockReportAttempts),
   restoreMap(mockMatches),
   restoreMap(mockSwipes),
+  restoreMap(mockProfileUploads),
   restoreObject(mockEvents),
   restoreObject(mockProfiles),
+  restoreObject(mockCatalog),
   restoreObject(mockPrivacy),
   restoreObject(mockNotificationSettings),
 ]

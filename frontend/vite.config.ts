@@ -5,9 +5,10 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiTarget = env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
+  const enableProxy = isPreview || env.VITE_API_MODE === 'real' || env.VITE_API_MODE === 'hybrid'
 
   return {
     define: command === 'build' ? { 'import.meta.env.VITE_API_MODE': JSON.stringify('real') } : {},
@@ -52,20 +53,19 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       strictPort: true,
 
-      proxy:
-        mode === 'e2e'
-          ? undefined
-          : {
-              '/api/v1/ws/chat': {
-                target: apiTarget,
-                changeOrigin: true,
-                ws: true,
-              },
-              '/api': {
-                target: apiTarget,
-                changeOrigin: true,
-              },
+      proxy: enableProxy
+        ? {
+            '/api/v1/ws/chat': {
+              target: apiTarget,
+              changeOrigin: true,
+              ws: true,
             },
+            '/api': {
+              target: apiTarget,
+              changeOrigin: true,
+            },
+          }
+        : undefined,
     },
   }
 })

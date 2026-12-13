@@ -15,7 +15,7 @@ export const testSession: SessionInfo = {
   account: {
     userId: 'd48b72dd-f191-4d2a-abb8-13213955e996',
     email: 'account@example.test',
-    roles: ['STUDENT'],
+    role: 'STUDENT',
     profileState: 'COMPLETE',
   },
   csrfToken: 'test-csrf',
@@ -29,7 +29,18 @@ export function testAuthHandlers(initialSession?: SessionInfo) {
   return [
     http.get('/api/v1/me', () => (session ? HttpResponse.json(session) : authFailure(401))),
     http.post('/api/v1/auth/login', async ({ request }) => {
-      const credentials = (await request.json()) as components['schemas']['LoginRequest']
+      const credentials: unknown = await request.json().catch(() => null)
+      if (
+        !credentials ||
+        typeof credentials !== 'object' ||
+        !('email' in credentials) ||
+        !('password' in credentials) ||
+        typeof credentials.email !== 'string' ||
+        typeof credentials.password !== 'string' ||
+        Object.keys(credentials).length !== 2
+      ) {
+        return authFailure(400)
+      }
       if (credentials.email !== testSession.account.email || credentials.password !== 'test-only') {
         return authFailure(401)
       }
@@ -47,5 +58,9 @@ export function testAuthHandlers(initialSession?: SessionInfo) {
       session = undefined
       return new HttpResponse(null, { status: 204 })
     }),
+    http.get('/api/v1/chats', () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get('/api/v1/discovery', () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get('/api/v1/matches', () => HttpResponse.json({ items: [], nextCursor: null })),
+    http.get('/api/v1/me/incoming-likes', () => HttpResponse.json({ items: [], nextCursor: null })),
   ]
 }

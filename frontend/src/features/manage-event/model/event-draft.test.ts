@@ -4,12 +4,13 @@ import { getCreateAttempt, getEventPatch, validateEventDraft } from './event-dra
 
 import type { EventDetail } from '@/entities/event'
 
-const draft = { title: 'Встреча', description: 'Описание', date: '2099-03-01' }
+const draft = { title: 'Встреча', description: 'Описание', date: '2099-03-01', isTag: false }
 const event: EventDetail = {
   ...draft,
   eventId: '44dcef0d-4987-4a14-9cbe-74fcf3dc34be',
   organizer: { userId: '395e036f-1dae-4210-851c-adf67e9bbaa8', displayName: 'Организатор' },
   memberCount: 0,
+  updatedAt: '2027-01-01T00:00:00Z',
   joined: false,
 }
 

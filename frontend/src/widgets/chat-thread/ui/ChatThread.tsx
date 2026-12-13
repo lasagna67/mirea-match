@@ -1,19 +1,29 @@
+import type { Role } from '@/entities/session'
+
 import { useEffect, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { MessageCircle } from 'lucide-react'
 
-import { chatApi, chatKeys, chatQueries, MessageBubble } from '@/entities/chat'
+import {
+  chatApi,
+  chatKeys,
+  chatQueries,
+  mergeMessages,
+  MessageBubble,
+  useChatConnection,
+  useChatSession,
+} from '@/entities/chat'
 
-import type { Chat, ChatMessage } from '@/entities/chat'
+import type { Chat, ChatMessage, MessagePage } from '@/entities/chat'
 
 import { MessageComposer } from '@/features/send-message'
 
 import { Button } from '@/shared/ui/button'
 
 type ChatThreadProps = {
-  role: 'student' | 'teacher'
+  role: Role
   chat: Chat
 }
 
@@ -22,7 +32,8 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
 
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  const lastReadAttempt = useRef<string | null>(null)
+  const { transport, userId } = useChatSession()
+  const connection = useChatConnection()
 
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
 
@@ -34,58 +45,46 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
 
   const unreadCount = chat.unreadCount ?? 0
 
-  const read = useMutation({
-    mutationFn: (messageId: string) => chatApi.markRead(role, chat.chatId, messageId),
-
-    retry: false,
-
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: chatKeys.detail(chat.chatId),
-        }),
-
-        queryClient.invalidateQueries({
-          queryKey: chatKeys.lists(),
-        }),
-      ])
-    },
+  const earlier = useMutation({
+    mutationFn: (before: string) => chatApi.getMessages(role, chat.chatId, undefined, { before }),
   })
 
-  const markRead = read.mutate
+  function mergeEarlierPage(page: MessagePage) {
+    const container = scrollRef.current
+    const oldHeight = container?.scrollHeight ?? 0
+    const oldTop = container?.scrollTop ?? 0
+    queryClient.setQueryData<MessagePage>(
+      chatKeys.messages(chat.chatId),
+      (current) =>
+        current && {
+          ...current,
+          items: mergeMessages(page.items, current.items),
+          nextCursor: page.nextCursor,
+        },
+    )
+    requestAnimationFrame(() => {
+      if (container?.isConnected) container.scrollTop = oldTop + container.scrollHeight - oldHeight
+    })
+  }
 
-  // Прокрутка при открытии истории
-  // или появлении нового сообщения.
   useEffect(() => {
     const container = scrollRef.current
-
-    if (container) {
-      container.scrollTop = container.scrollHeight
-    }
+    if (container) container.scrollTop = container.scrollHeight
   }, [lastMessageId, history.isPending])
 
-  // Отмечаем сообщения прочитанными
-  // после загрузки истории.
   useEffect(() => {
-    if (
-      !lastMessageId ||
-      unreadCount === 0 ||
-      history.isError ||
-      read.isPending ||
-      lastReadAttempt.current === lastMessageId
-    ) {
-      return
+    if (lastMessageId && unreadCount && !history.isError && connection.connected) {
+      transport.read(chat.chatId, lastMessageId)
     }
+  }, [chat.chatId, connection.connected, history.isError, lastMessageId, transport, unreadCount])
 
-    lastReadAttempt.current = lastMessageId
-
-    markRead(lastMessageId)
-  }, [lastMessageId, unreadCount, history.isError, read.isPending, markRead])
-
+  const peerReadIndex = messages.findIndex(
+    (message) => message.messageId === chat.peerLastReadMessageId,
+  )
   const messagesById = new Map(messages.map((message) => [message.messageId, message]))
 
   function isOwnMessage(message: ChatMessage) {
-    return message.senderUserId !== chat.participant.userId
+    return message.senderUserId === userId
   }
 
   return (
@@ -93,9 +92,26 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
       {/* История сообщений */}
       <div
         ref={scrollRef}
+        role="region"
+        aria-label="История сообщений"
         className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-surface"
       >
         <div className="mx-auto flex min-h-full w-full max-w-[900px] min-w-0 flex-col gap-3 p-4 md:p-6">
+          {history.data?.nextCursor && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="self-center"
+              loading={earlier.isPending}
+              onClick={() => {
+                if (history.data.nextCursor) {
+                  earlier.mutate(history.data.nextCursor, { onSuccess: mergeEarlierPage })
+                }
+              }}
+            >
+              {earlier.isError ? 'Повторить загрузку' : 'Загрузить предыдущие сообщения'}
+            </Button>
+          )}
           {history.isPending ? (
             <div role="status" aria-label="Загрузка сообщений" className="space-y-4">
               <div className="h-16 w-3/4 animate-pulse rounded-2xl bg-tag" />
@@ -137,6 +153,7 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
                   <MessageBubble
                     message={message}
                     isMine={isOwnMessage(message)}
+                    read={index <= peerReadIndex}
                     replyTo={reply}
                     replyAuthor={
                       reply
@@ -162,28 +179,19 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
         </div>
       </div>
 
-      {read.isError && lastMessageId && (
-        <div className="flex items-center justify-between gap-2 bg-background px-4 py-2">
-          <p className="text-xs text-error">Не удалось отметить прочтение</p>
-
-          <button
-            type="button"
-            className="text-xs font-bold text-primary"
-            onClick={() => markRead(lastMessageId)}
-          >
-            Повторить
-          </button>
-        </div>
+      {connection.typing.has(chat.chatId) && (
+        <p role="status" className="bg-background px-4 py-1 text-xs text-muted">
+          Собеседник печатает…
+        </p>
       )}
 
       {/* Отправка сообщения */}
       {history.data && (
         <div className="min-w-0 shrink-0">
           <MessageComposer
-            role={role}
             chatId={chat.chatId}
             replyTo={replyTo}
-            disabled={Boolean(chat.readOnly) || history.isError}
+            disabled={Boolean(chat.readOnly) || (history.isError && !history.data)}
             onCancelReply={() => setReplyTo(null)}
           />
         </div>

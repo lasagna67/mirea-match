@@ -36,6 +36,12 @@
 
   /* Typography */
   --font-sans: 'Manrope Variable', sans-serif;
+  --text-field: 1rem;
+  --text-page: 1.875rem;
+  --text-page--line-height: 1.2;
+  --text-section: 1.375rem;
+  --text-section--line-height: 1.3;
+  --container-content: 85rem;
 
   /* Border radius */
   --radius-button: 10px;

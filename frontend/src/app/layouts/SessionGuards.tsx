@@ -5,6 +5,11 @@ import { bootstrapSession, useSessionStore } from '@/entities/session'
 import { Button } from '@/shared/ui/button'
 import { PageLoader } from '@/shared/ui/page-loader'
 
+import { OnboardingLayout } from '@/shared/ui/onboarding-layout'
+
+import { SessionAccountMenu } from './SessionAccountMenu'
+import { SessionLogout } from './SessionLogout'
+
 import type { components } from '@/shared/api'
 
 export function SessionBootstrap() {
@@ -27,6 +32,7 @@ export function SessionBootstrap() {
             Не удалось проверить сессию. Повторите попытку.
           </p>
           <Button onClick={() => void bootstrapSession()}>Повторить</Button>
+          <SessionLogout />
         </div>
       </main>
     )
@@ -47,7 +53,7 @@ export function GuestGuard() {
 
 export function SessionHome() {
   const account = useSessionStore((state) => state.account)
-  const home = account?.roles.includes('STUDENT') ? '/search' : '/events'
+  const home = account?.role === 'STUDENT' ? '/search' : '/events'
   return <Navigate to={account?.profileState === 'INCOMPLETE' ? '/onboarding' : home} replace />
 }
 
@@ -62,18 +68,25 @@ export function SessionProfileGuard({ onboarding = false }: { onboarding?: boole
   return <Outlet />
 }
 
-export function EventProfileGuard() {
-  const organizer = useSessionStore((state) =>
-    state.account?.roles.some((role) => role === 'TEACHER' || role === 'ADMIN'),
+export function SessionOnboardingLayout() {
+  const account = useSessionStore((state) => state.account)
+  if (!account) return null
+
+  return (
+    <OnboardingLayout accountAction={<SessionAccountMenu email={account.email} />}>
+      <Outlet key={account.userId} />
+    </OnboardingLayout>
   )
-  return organizer ? <Outlet /> : <SessionProfileGuard />
+}
+
+export function EventProfileGuard() {
+  const role = useSessionStore((state) => state.account?.role)
+  return role === 'TEACHER' || role === 'ADMIN' ? <Outlet /> : <SessionProfileGuard />
 }
 
 export function RoleGuard({ roles }: { roles: readonly components['schemas']['Role'][] }) {
-  const allowed = useSessionStore((state) =>
-    state.account?.roles.some((role) => roles.includes(role)),
-  )
-  if (!allowed) {
+  const role = useSessionStore((state) => state.account?.role)
+  if (!role || !roles.includes(role)) {
     return (
       <section className="space-y-2 p-6">
         <h1 className="text-xl font-extrabold">Доступ запрещён</h1>

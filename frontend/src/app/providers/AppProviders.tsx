@@ -1,3 +1,5 @@
+import { ChatProvider } from '@/entities/chat'
+
 import { lazy, Suspense } from 'react'
 import type { PropsWithChildren } from 'react'
 
@@ -20,7 +22,7 @@ const ReactQueryDevtools =
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <ChatProvider>{children}</ChatProvider>
 
       <OfflineIndicator />
 

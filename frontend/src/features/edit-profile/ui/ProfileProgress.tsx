@@ -1,14 +1,13 @@
 import { CheckCircle2, Circle } from 'lucide-react'
 
-import { getProfileCompletion } from '@/entities/profile'
-import type { ProfileDraft } from '@/entities/profile'
-
 type ProfileProgressProps = {
-  draft: ProfileDraft
+  fields: readonly { id: string; label: string; completed: boolean }[]
 }
 
-export function ProfileProgress({ draft }: ProfileProgressProps) {
-  const { fields, completed, total, percentage } = getProfileCompletion(draft)
+export function ProfileProgress({ fields }: ProfileProgressProps) {
+  const total = fields.length
+  const completed = fields.filter((field) => field.completed).length
+  const percentage = Math.round((completed / total) * 100)
 
   return (
     <section className="space-y-4 rounded-card bg-selected p-4 md:p-5">
@@ -30,6 +29,7 @@ export function ProfileProgress({ draft }: ProfileProgressProps) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percentage}
+        aria-valuetext={`Заполнено ${completed} из ${total}`}
         className="flex gap-1"
       >
         {fields.map((field) => (
@@ -46,12 +46,15 @@ export function ProfileProgress({ draft }: ProfileProgressProps) {
         {fields.map((field) => (
           <div key={field.id} className="flex items-center gap-2 text-sm">
             {field.completed ? (
-              <CheckCircle2 size={17} className="text-success" />
+              <CheckCircle2 size={17} aria-hidden="true" className="text-success" />
             ) : (
-              <Circle size={17} className="text-muted" />
+              <Circle size={17} aria-hidden="true" className="text-muted" />
             )}
 
-            <span className="text-secondary">{field.label}</span>
+            <span className="text-secondary">
+              {field.label}
+              <span className="sr-only"> — {field.completed ? 'заполнено' : 'не заполнено'}</span>
+            </span>
           </div>
         ))}
       </div>

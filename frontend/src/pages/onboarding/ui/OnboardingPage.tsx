@@ -1,59 +1,37 @@
-import { Link, useNavigate, useOutletContext } from 'react-router'
+import { useNavigate } from 'react-router'
 
-import type { Profile } from '@/entities/profile'
-
-import { EditProfileForm } from '@/features/edit-profile'
-
-import { Brand } from '@/shared/ui/brand'
+import { useOwnProfile } from '@/entities/profile'
+import { useDemoSessionStore } from '@/entities/session'
+import { OwnProfileForm } from '@/features/edit-profile'
+import { Button } from '@/shared/ui/button'
+import { OnboardingLayout } from '@/shared/ui/onboarding-layout'
 
 export function OnboardingPage() {
   const navigate = useNavigate()
-
-  const profile = useOutletContext<Profile>()
-
-  function handleSaved() {
-    navigate('/search', {
-      replace: true,
-    })
-  }
+  const role = useDemoSessionStore((state) => state.role)
+  const logout = useDemoSessionStore((state) => state.logout)
+  const profile = useOwnProfile(role)
 
   return (
-    <main className="min-h-dvh bg-background md:bg-surface">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-3 px-5 py-5 md:px-8">
-          <Brand />
-
-          <Link
-            to="/login"
-            className="text-xs font-medium text-muted hover:text-primary md:text-sm"
-          >
-            Сменить аккаунт
-          </Link>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-[1100px] space-y-6 px-5 py-6 md:px-8 md:py-10">
-        <section className="space-y-3">
-          <p className="text-xs font-extrabold tracking-widest text-primary uppercase">
-            Создание анкеты
-          </p>
-
-          <h1 className="text-[34px] leading-tight font-extrabold tracking-tight text-foreground md:text-5xl">
-            Расскажи о себе
-          </h1>
-
-          <p className="max-w-xl text-sm leading-relaxed text-secondary md:text-base">
-            Заполни анкету, чтобы находить друзей и единомышленников в МИРЭА.
-          </p>
-        </section>
-
-        <EditProfileForm
-          key={profile.userId}
-          profile={profile}
-          mode="onboarding"
-          onSaved={handleSaved}
+    <OnboardingLayout
+      accountAction={
+        <Button size="sm" variant="ghost" onClick={logout}>
+          Сменить аккаунт
+        </Button>
+      }
+    >
+      {profile.isError && <p role="alert">{profile.error.message}</p>}
+      {profile.isPending && <p role="status">Загрузка анкеты…</p>}
+      {profile.data && role && (
+        <OwnProfileForm
+          key={profile.data.userId}
+          profile={profile.data}
+          userId={profile.data.userId}
+          demoRole={role}
+          onboarding
+          onSaved={() => void navigate('/search', { replace: true })}
         />
-      </div>
-    </main>
+      )}
+    </OnboardingLayout>
   )
 }

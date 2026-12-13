@@ -1,14 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { UsersRound, MessageCircle } from 'lucide-react'
 
 import { Navigate } from 'react-router'
 
-import { MatchCard, matchQueries } from '@/entities/match'
+import { CancelMatchButton, MatchCard, matchQueries } from '@/entities/match'
 
 import { useSearchNavigationStore } from '@/entities/discovery'
 
-import { useDemoSessionStore } from '@/entities/session'
+import { useDemoSessionStore, useSessionStore } from '@/entities/session'
 
 import { useSwipeMutation } from '@/features/swipe-candidate'
 
@@ -39,25 +39,30 @@ function ListError({ message, onRetry }: { message: string; onRetry: () => void 
 }
 
 export function MatchesPage() {
-  const role = useDemoSessionStore((state) => state.role)
+  const demoRole = useDemoSessionStore((state) => state.role)
+  const realRole = useSessionStore((state) => state.account?.role)
+  const isStudent = demoRole === 'student' || realRole === 'STUDENT'
 
   const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
 
-  const incoming = useQuery({
-    ...matchQueries.incoming(),
-    enabled: role === 'student',
+  const incoming = useInfiniteQuery({
+    ...matchQueries.incomingPages(),
+    enabled: isStudent,
   })
 
-  const confirmed = useQuery({
-    ...matchQueries.list(),
-    enabled: role === 'student',
+  const confirmed = useInfiniteQuery({
+    ...matchQueries.listPages(),
+    enabled: isStudent,
   })
+
+  const incomingItems = incoming.data?.pages.flatMap((page) => page.items) ?? []
+  const confirmedItems = confirmed.data?.pages.flatMap((page) => page.items) ?? []
 
   const mutation = useSwipeMutation()
 
   const search = lastSearchPath.includes('?') ? `?${lastSearchPath.split('?')[1]}` : ''
 
-  if (role !== 'student') {
+  if (!isStudent) {
     return <Navigate to="/events" replace />
   }
 
@@ -74,7 +79,7 @@ export function MatchesPage() {
 
               {incoming.data && (
                 <span className="rounded-full bg-selected px-3 py-1 text-xs font-bold text-primary">
-                  {incoming.data.items.length}
+                  {incomingItems.length}
                 </span>
               )}
             </div>
@@ -83,8 +88,8 @@ export function MatchesPage() {
               <ListSkeleton />
             ) : incoming.isError && !incoming.data ? (
               <ListError message={incoming.error.message} onRetry={() => void incoming.refetch()} />
-            ) : incoming.data?.items.length ? (
-              incoming.data.items.map((like) => {
+            ) : incomingItems.length ? (
+              incomingItems.map((like) => {
                 const isCurrent = mutation.variables?.targetUserId === like.sender.userId
 
                 return (
@@ -119,6 +124,14 @@ export function MatchesPage() {
                 </p>
               </Card>
             )}
+            {incoming.hasNextPage && (
+              <Button
+                loading={incoming.isFetchingNextPage}
+                onClick={() => void incoming.fetchNextPage()}
+              >
+                Ещё заявки
+              </Button>
+            )}
           </section>
 
           {/* Подтверждённые мэтчи */}
@@ -128,7 +141,7 @@ export function MatchesPage() {
 
               {confirmed.data && (
                 <span className="rounded-full bg-selected px-3 py-1 text-xs font-bold text-primary">
-                  {confirmed.data.items.length}
+                  {confirmedItems.length}
                 </span>
               )}
             </div>
@@ -140,17 +153,19 @@ export function MatchesPage() {
                 message={confirmed.error.message}
                 onRetry={() => void confirmed.refetch()}
               />
-            ) : confirmed.data?.items.length ? (
-              confirmed.data.items.map((match) => (
-                <MatchCard
-                  key={match.matchId}
-                  match={match}
-                  to={
-                    match.chatStatus === 'READY' && match.chatId
-                      ? `/chats/${encodeURIComponent(match.chatId)}`
-                      : `/matches/${encodeURIComponent(match.matchId)}/success`
-                  }
-                />
+            ) : confirmedItems.length ? (
+              confirmedItems.map((match) => (
+                <div key={match.matchId}>
+                  <MatchCard
+                    match={match}
+                    to={
+                      match.chatStatus === 'READY' && match.chatId
+                        ? `/chats/${encodeURIComponent(match.chatId)}`
+                        : `/matches/${encodeURIComponent(match.matchId)}/success`
+                    }
+                  />
+                  <CancelMatchButton match={match} />
+                </div>
               ))
             ) : (
               <Card className="space-y-3 py-8 text-center">
@@ -162,6 +177,14 @@ export function MatchesPage() {
                   Взаимные знакомства появятся здесь.
                 </p>
               </Card>
+            )}
+            {confirmed.hasNextPage && (
+              <Button
+                loading={confirmed.isFetchingNextPage}
+                onClick={() => void confirmed.fetchNextPage()}
+              >
+                Ещё мэтчи
+              </Button>
             )}
           </section>
         </div>

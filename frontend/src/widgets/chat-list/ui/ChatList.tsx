@@ -1,6 +1,8 @@
+import type { Role } from '@/entities/session'
+
 import { useEffect, useState } from 'react'
 
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { MessageCircle, Search, SearchX } from 'lucide-react'
 
@@ -11,7 +13,7 @@ import { ChatListItem, chatQueries } from '@/entities/chat'
 import { Button } from '@/shared/ui/button'
 
 type ChatListProps = {
-  role: 'student' | 'teacher'
+  role: Role
   activeChatId?: string
 }
 
@@ -28,7 +30,8 @@ export function ChatList({ role, activeChatId }: ChatListProps) {
     return () => window.clearTimeout(timeout)
   }, [search])
 
-  const chats = useQuery(chatQueries.list(role, debouncedSearch))
+  const chats = useInfiniteQuery(chatQueries.pages(role, debouncedSearch))
+  const items = chats.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <section
@@ -68,9 +71,9 @@ export function ChatList({ role, activeChatId }: ChatListProps) {
               Повторить
             </Button>
           </div>
-        ) : chats.data?.items.length ? (
+        ) : items.length ? (
           <div className="space-y-1">
-            {chats.data.items.map((chat) => (
+            {items.map((chat) => (
               <ChatListItem key={chat.chatId} chat={chat} active={chat.chatId === activeChatId} />
             ))}
           </div>
@@ -98,6 +101,17 @@ export function ChatList({ role, activeChatId }: ChatListProps) {
               </Link>
             )}
           </div>
+        )}
+        {chats.hasNextPage && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-2 w-full"
+            loading={chats.isFetchingNextPage}
+            onClick={() => void chats.fetchNextPage()}
+          >
+            {chats.isFetchNextPageError ? 'Повторить загрузку' : 'Загрузить ещё чаты'}
+          </Button>
         )}
       </div>
     </section>

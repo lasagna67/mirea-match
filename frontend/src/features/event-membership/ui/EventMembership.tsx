@@ -59,7 +59,7 @@ export function EventMembership({ event, accountId }: EventMembershipProps) {
             Участвую
           </div>
 
-          {!accountId && (
+          {
             <>
               <p className="text-sm leading-relaxed text-secondary">
                 Найди других студентов, которые тоже собираются посетить мероприятие.
@@ -69,7 +69,7 @@ export function EventMembership({ event, accountId }: EventMembershipProps) {
                 Найти участников
               </Button>
             </>
-          )}
+          }
 
           <Button
             variant="secondary"
@@ -84,11 +84,11 @@ export function EventMembership({ event, accountId }: EventMembershipProps) {
         <>
           <h3 className="font-extrabold text-foreground">Собираешься посетить мероприятие?</h3>
 
-          {!accountId && (
+          {
             <p className="text-sm leading-relaxed text-secondary">
               Отметь участие, чтобы найти компанию среди других студентов.
             </p>
-          )}
+          }
 
           <Button
             className="w-full"

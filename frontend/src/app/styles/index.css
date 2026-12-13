@@ -34,3 +34,26 @@
     @apply bg-selected text-primary;
   }
 }
+
+:root {
+  --app-header-height: 4.25rem;
+}
+
+@media (width >= 64rem) {
+  :root {
+    --text-xs: 0.875rem;
+    --text-sm: 1rem;
+    --text-base: 1.0625rem;
+  }
+}
+
+/* Unlayered so a local Tailwind text utility cannot shrink an editable field on iOS. */
+@media (width < 64rem) {
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']),
+    textarea,
+    select
+  ) {
+    font-size: var(--text-field);
+  }
+}

@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
 
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/real-test.ts'
 import type { Page } from '@playwright/test'
 
 test.use({ baseURL: 'http://localhost:4174' })
 
 async function login(page: Page, role: 'student' | 'teacher' | 'admin', cohort: string) {
   await page.goto('/login')
-  await page.getByLabel('Email').fill(`events-${role}-${cohort}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`events-${role}-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
-  await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toBeVisible()
+  await expect(page.getByLabel('Меню аккаунта')).toBeVisible()
 }
 
 async function logout(page: Page) {
+  await page.getByLabel('Меню аккаунта').click()
   await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }

@@ -12,7 +12,9 @@ import {
 
 import type { Gender, SearchFilters } from '@/entities/discovery'
 
-import { interestOptions, skillOptions } from '@/entities/profile'
+import { useCatalog, useCatalogTitles } from '@/entities/catalog'
+import { useDemoSessionStore, useSessionStore } from '@/entities/session'
+import { Input } from '@/shared/ui/input'
 
 import { EventSelect } from '@/features/search-filters'
 
@@ -31,6 +33,58 @@ const genderOptions: {
   { value: 'MALE', label: 'Мужской' },
   { value: 'FEMALE', label: 'Женский' },
 ]
+
+function CatalogFilter({
+  label,
+  type,
+  value,
+  onChange,
+}: {
+  label: string
+  type?: 'INTEREST' | 'SKILL'
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const role = useDemoSessionStore((state) => state.role)
+  const accountId = useSessionStore((state) => state.account?.userId)
+  const user = accountId ?? role ?? 'search'
+  const [q, setQ] = useState('')
+  const target = type ? { kind: 'tags' as const, type } : { kind: 'goals' as const }
+  const catalog = useCatalog(user, target, q, role ?? undefined)
+  const selected = useCatalogTitles(user, target.kind, value, role ?? undefined)
+  const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
+  const labels = new Map([...items, ...(selected.data ?? [])].map(({ id, title }) => [id, title]))
+  return (
+    <div className="space-y-3">
+      <TagEditor
+        title={label}
+        options={items.map(({ id }) => id)}
+        labels={labels}
+        value={value}
+        onChange={(ids) => {
+          if (ids.length <= 20) onChange(ids)
+        }}
+        allowCustom={false}
+      />
+      <Input
+        label={`Поиск · ${label}`}
+        value={q}
+        maxLength={80}
+        onChange={(event) => setQ(event.target.value)}
+      />
+      {catalog.hasNextPage && (
+        <Button size="sm" onClick={() => void catalog.fetchNextPage()}>
+          Ещё
+        </Button>
+      )}
+      {catalog.isError && (
+        <Button size="sm" onClick={() => void catalog.refetch()}>
+          Повторить загрузку
+        </Button>
+      )}
+    </div>
+  )
+}
 
 function FilterForm({ initial }: { initial: SearchFilters }) {
   const navigate = useNavigate()
@@ -97,9 +151,9 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
               </Card>
 
               <Card>
-                <TagEditor
-                  title="Интересы"
-                  options={interestOptions}
+                <CatalogFilter
+                  label="Интересы"
+                  type="INTEREST"
                   value={draft.interests}
                   onChange={(value) => update('interests', value)}
                 />
@@ -109,9 +163,9 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
 
           {draft.mode === 'TEAM' && (
             <Card className="space-y-4">
-              <TagEditor
-                title="Hard skills"
-                options={skillOptions}
+              <CatalogFilter
+                label="Hard skills"
+                type="SKILL"
                 value={draft.skills}
                 onChange={(value) => update('skills', value)}
               />
@@ -121,6 +175,29 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
               </p>
             </Card>
           )}
+
+          <Card className="space-y-3">
+            <CatalogFilter
+              label="Цели"
+              value={draft.goalIds}
+              onChange={(ids) => update('goalIds', ids)}
+            />
+            <TagEditor
+              title="Курс"
+              options={['1', '2', '3', '4', '5', '6']}
+              value={draft.courses}
+              onChange={(courses) => update('courses', courses)}
+              allowCustom={false}
+            />
+            <TagEditor
+              title="Институт"
+              options={[]}
+              value={draft.institutes}
+              onChange={(values) => {
+                if (values.length <= 20) update('institutes', values)
+              }}
+            />
+          </Card>
 
           {draft.mode === 'EVENTS' && (
             <Card>

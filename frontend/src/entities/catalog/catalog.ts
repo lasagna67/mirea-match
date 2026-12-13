@@ -1,68 +1,113 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { realSessionRecovery, useSessionStore } from '@/entities/session'
+import { realSessionRecovery, useDemoSessionStore, useSessionStore } from '@/entities/session'
+import type { Role } from '@/entities/session'
 import { apiClient } from '@/shared/api'
 
 import type { components, operations } from '@/shared/api'
 
 export type CatalogKind = 'tags' | 'goals'
-export type CatalogTerm = components['schemas']['CatalogTerm']
-type CatalogPage = components['schemas']['CatalogTermPage']
-type CatalogCreate = components['schemas']['CatalogTermCreate']
+export type Tag = components['schemas']['Tag']
+export type TagType = Tag['type']
+export type CatalogTerm = Tag | components['schemas']['CatalogTerm']
 type CatalogQuery = NonNullable<operations['listTags']['parameters']['query']>
+type CatalogTarget = { kind: 'tags'; type?: TagType } | { kind: 'goals'; type?: never }
 
 const catalogKey = (userId: string, kind: CatalogKind) => ['catalog', userId, kind] as const
 
-async function list(kind: CatalogKind, params: CatalogQuery, signal: AbortSignal) {
-  return (await apiClient.get<CatalogPage>(`/${kind}`, { params, signal })).data
+async function list(
+  kind: CatalogKind,
+  params: CatalogQuery,
+  signal?: AbortSignal,
+  demoRole?: Role,
+) {
+  const config = { params, signal, headers: demoRole ? { 'X-Demo-Role': demoRole } : undefined }
+  return kind === 'tags'
+    ? (await apiClient.get<components['schemas']['TagPage']>('/tags', config)).data
+    : (await apiClient.get<components['schemas']['CatalogTermPage']>('/goals', config)).data
 }
 
-export function useCatalog(userId: string, kind: CatalogKind, q: string) {
+export function useCatalog(userId: string, target: CatalogTarget, q: string, demoRole?: Role) {
   return useInfiniteQuery({
-    queryKey: [...catalogKey(userId, kind), 'search', q],
+    queryKey: [...catalogKey(userId, target.kind), 'search', target.type, q],
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
-      list(kind, { q: q || undefined, cursor: pageParam || undefined, limit: 20 }, signal),
+      list(
+        target.kind,
+        { type: target.type, q: q || undefined, cursor: pageParam || undefined, limit: 20 },
+        signal,
+        demoRole,
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
 }
 
-export function useCatalogTitles(userId: string, kind: CatalogKind, ids: string[]) {
+export async function getCatalogTitles(
+  kind: CatalogKind,
+  ids: string[],
+  signal?: AbortSignal,
+  demoRole?: Role,
+) {
+  const remaining = new Set(ids)
+  const found: CatalogTerm[] = []
+  let cursor: string | undefined
+  while (remaining.size) {
+    const page = await list(kind, { cursor, limit: 100 }, signal, demoRole)
+    for (const term of page.items) {
+      if (remaining.delete(term.id)) found.push(term)
+    }
+    cursor = page.nextCursor ?? undefined
+    if (!cursor) break
+  }
+  return found
+}
+
+export function useCatalogTitles(
+  userId: string,
+  kind: CatalogKind,
+  ids: string[],
+  demoRole?: Role,
+) {
   return useQuery({
     queryKey: [...catalogKey(userId, kind), 'selected', ids],
     enabled: ids.length > 0,
-    // Catalog has no lookup by ID. Stop paging as soon as every selected ID has a title.
-    queryFn: async ({ signal }) => {
-      const remaining = new Set(ids)
-      const found: CatalogTerm[] = []
-      let cursor: string | undefined
-      do {
-        const page = await list(kind, { cursor, limit: 100 }, signal)
-        for (const term of page.items) {
-          if (remaining.delete(term.id)) found.push(term)
-        }
-        cursor = page.nextCursor ?? undefined
-      } while (cursor && remaining.size)
-      return found
-    },
+    queryFn: ({ signal }) => getCatalogTitles(kind, ids, signal, demoRole),
   })
 }
 
-export function useCreateCatalogTerm(userId: string, kind: CatalogKind) {
+export function useCreateCatalogTerm(userId: string, target: CatalogTarget, demoRole?: Role) {
   const cache = useQueryClient()
   return useMutation({
     retry: false,
     mutationFn: async (title: string) => {
-      const session = realSessionRecovery.current()
-      if (!session || useSessionStore.getState().account?.userId !== userId) {
-        throw new DOMException('Session changed', 'AbortError')
+      const session = demoRole ? undefined : realSessionRecovery.current()
+      if (
+        demoRole
+          ? demoRole !== 'admin' || useDemoSessionStore.getState().role !== demoRole
+          : !session ||
+            useSessionStore.getState().account?.userId !== userId ||
+            useSessionStore.getState().account?.role !== 'ADMIN'
+      ) {
+        throw new DOMException('Session changed or access denied', 'AbortError')
       }
-      const input: CatalogCreate = { title, scope: 'GLOBAL' }
-      const { data } = await apiClient.post<CatalogTerm>(`/${kind}`, input, {
-        signal: session.signal,
-      })
-      session.signal.throwIfAborted()
-      void cache.invalidateQueries({ queryKey: catalogKey(userId, kind) })
+      const config = {
+        signal: session?.signal,
+        headers: demoRole ? { 'X-Demo-Role': demoRole } : undefined,
+      }
+      const goal: components['schemas']['CatalogTermCreate'] = { title, scope: 'GLOBAL' }
+      let data: CatalogTerm
+      if (target.kind === 'tags') {
+        if (!target.type) throw new Error('Выберите тип тега')
+        const input: components['schemas']['TagCreate'] = { ...goal, type: target.type }
+        data = (await apiClient.post<Tag>('/tags', input, config)).data
+      } else {
+        data = (await apiClient.post<components['schemas']['CatalogTerm']>('/goals', goal, config))
+          .data
+      }
+      session?.signal.throwIfAborted()
+      if (demoRole && useDemoSessionStore.getState().role !== demoRole)
+        throw new DOMException('Session changed', 'AbortError')
+      void cache.invalidateQueries({ queryKey: catalogKey(userId, target.kind) })
       return data
     },
   })

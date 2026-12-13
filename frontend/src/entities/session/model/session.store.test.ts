@@ -284,25 +284,31 @@ it('cancels active requests and serializes logout behind an in-flight rotation',
   expect(queryClient.getQueryData(['account-data'])).toBeUndefined()
 })
 
-it('clears private cache and rejects replay if refresh belongs to a different account', async () => {
-  const account = { ...testSession.account, userId: '9a8b26ca-0755-4534-a7ca-4274fd2fbfe0' }
-  const read = vi.fn(() => authFailure(401))
-  server.use(
-    ...testAuthHandlers(testSession).slice(0, 1),
-    http.post('/api/v1/auth/refresh', () => HttpResponse.json({ ...rotated, account })),
-    http.get('/api/v1/events', read),
-  )
-  await bootstrapSession()
-  const profileKey = ['profile', 'real', testSession.account.userId]
-  const catalogKey = ['catalog', testSession.account.userId, 'tags']
-  queryClient.setQueryData(profileKey, 'old profile')
-  queryClient.setQueryData(catalogKey, 'old catalog')
-  await expect(apiClient.get('/events')).rejects.toMatchObject({ code: 'ERR_CANCELED' })
-  expect(read).toHaveBeenCalledTimes(1)
-  expect(useSessionStore.getState().account).toEqual(account)
-  expect(queryClient.getQueryData(profileKey)).toBeUndefined()
-  expect(queryClient.getQueryData(catalogKey)).toBeUndefined()
-})
+it.each([
+  ['different account', { ...testSession.account, userId: '9a8b26ca-0755-4534-a7ca-4274fd2fbfe0' }],
+  ['different role on the same account', { ...testSession.account, role: 'TEACHER' }],
+] as const)(
+  'clears private cache and rejects replay after refresh with a %s',
+  async (_, account) => {
+    const read = vi.fn(() => authFailure(401))
+    server.use(
+      ...testAuthHandlers(testSession).slice(0, 1),
+      http.post('/api/v1/auth/refresh', () => HttpResponse.json({ ...rotated, account })),
+      http.get('/api/v1/events', read),
+    )
+    await bootstrapSession()
+    const profileKey = ['profile', 'real', testSession.account.userId]
+    const catalogKey = ['catalog', testSession.account.userId, 'tags']
+    queryClient.setQueryData(profileKey, 'old profile')
+    queryClient.setQueryData(catalogKey, 'old catalog')
+    await expect(apiClient.get('/events')).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(useSessionStore.getState().account).toEqual(account)
+    expect(getCsrfToken()).toBe(rotated.csrfToken)
+    expect(queryClient.getQueryData(profileKey)).toBeUndefined()
+    expect(queryClient.getQueryData(catalogKey)).toBeUndefined()
+  },
+)
 
 it('retains the session on logout failure and allows retry', async () => {
   server.use(

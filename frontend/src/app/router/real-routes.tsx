@@ -8,21 +8,13 @@ import {
   RoleGuard,
   SessionBootstrap,
   SessionHome,
+  SessionOnboardingLayout,
   SessionProfileGuard,
 } from '@/app/layouts/SessionGuards'
 import { SessionLayout } from '@/app/layouts/SessionLayout'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
 import { PageLoader } from '@/shared/ui/page-loader'
-
-function pending(title: string, description = 'Этот раздел ещё не подключён к серверу.') {
-  return (
-    <section className="space-y-2 p-6">
-      <h1 className="text-xl font-extrabold">{title}</h1>
-      <p className="text-sm text-secondary">{description}</p>
-    </section>
-  )
-}
 
 export const realRoutes: RouteObject[] = [
   {
@@ -37,11 +29,10 @@ export const realRoutes: RouteObject[] = [
             Component: AuthGuard,
             children: [
               {
-                Component: SessionLayout,
+                element: <SessionProfileGuard onboarding />,
                 children: [
-                  { index: true, Component: SessionHome },
                   {
-                    element: <SessionProfileGuard onboarding />,
+                    Component: SessionOnboardingLayout,
                     children: [
                       {
                         path: 'onboarding',
@@ -52,21 +43,58 @@ export const realRoutes: RouteObject[] = [
                       },
                     ],
                   },
+                ],
+              },
+              {
+                Component: SessionLayout,
+                children: [
+                  { index: true, Component: SessionHome },
                   {
                     Component: SessionProfileGuard,
                     children: [
-                      { path: 'search', element: pending('Поиск') },
-                      { path: 'search/filters', element: pending('Фильтры поиска') },
+                      {
+                        path: 'search',
+                        lazy: async () => {
+                          const { SearchPage } = await import('@/pages/search')
+                          return { element: <SearchPage real /> }
+                        },
+                      },
+                      {
+                        path: 'search/filters',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/search-filters')).SearchFiltersPage,
+                        }),
+                      },
                       {
                         path: 'search/:userId',
                         lazy: async () => ({
                           Component: (await import('@/pages/user-profile')).PublicProfilePage,
                         }),
                       },
-                      { path: 'matches', element: pending('Мэтчи') },
-                      { path: 'matches/:matchId/success', element: pending('Мэтчи') },
-                      { path: 'chats', element: pending('Чаты') },
-                      { path: 'chats/:chatId', element: pending('Чат') },
+                      {
+                        path: 'matches',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/matches')).MatchesPage,
+                        }),
+                      },
+                      {
+                        path: 'matches/:matchId/success',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/match-success')).MatchSuccessPage,
+                        }),
+                      },
+                      {
+                        path: 'chats',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/chats')).ChatsPage,
+                        }),
+                      },
+                      {
+                        path: 'chats/:chatId',
+                        lazy: async () => ({
+                          Component: (await import('@/pages/chat')).ChatPage,
+                        }),
+                      },
                       {
                         path: 'profile',
                         lazy: async () => ({

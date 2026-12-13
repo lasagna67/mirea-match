@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { ProfileHeader, profileQueries } from '@/entities/profile'
+import { ProfileHeader, profileQueries, useOwnProfile } from '@/entities/profile'
 
 import { useDemoSessionStore } from '@/entities/session'
 
@@ -15,7 +15,7 @@ import { PageHeader } from '@/shared/ui/page-header'
 function ProfileSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3 border-b border-border py-4 last:border-b-0">
-      <h2 className="text-base font-extrabold text-foreground">{title}</h2>
+      <h2 className="text-base font-extrabold text-foreground lg:text-section">{title}</h2>
 
       {children}
     </section>
@@ -39,13 +39,15 @@ function ProfileTags({ tags }: { tags: string[] }) {
 export function ProfilePage() {
   const role = useDemoSessionStore((state) => state.role)
 
+  const { data: ownProfile } = useOwnProfile(role)
+
   const { data: profile, isPending, isError, error, refetch } = useQuery(profileQueries.own(role))
 
   return (
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мой профиль"
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           <Link
             to="/profile/settings"
@@ -57,7 +59,7 @@ export function ProfilePage() {
         }
       />
 
-      <div className="mx-auto max-w-[1200px] space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
         {isPending ? (
           <div role="status" aria-label="Загрузка профиля" className="space-y-4">
             <div className="h-48 animate-pulse rounded-card bg-tag" />
@@ -117,7 +119,17 @@ export function ProfilePage() {
                   <div className="space-y-2 text-sm text-secondary">
                     <p>Telegram: {profile.telegram || 'Не указан'}</p>
 
-                    <p className="break-all">GitHub: {profile.github || 'Не указан'}</p>
+                    <p className="break-all">Портфолио: {profile.github || 'Не указано'}</p>
+                    {ownProfile?.resumeUrl && (
+                      <a
+                        className="text-primary underline"
+                        href={ownProfile.resumeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Открыть резюме
+                      </a>
+                    )}
                   </div>
                 </ProfileSection>
 

@@ -2,6 +2,8 @@ import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import { mockCatalog } from '@/app/mocks/data/catalog'
+import { eventApi } from '@/entities/event'
 import { mockEvents } from '@/app/mocks/data/events'
 import { routes } from '@/app/router/routes'
 import { renderWithProviders } from '@/app/testing/render-with-providers'
@@ -19,7 +21,7 @@ it('applies friends filters, sends interest via the keyboard and opens a mutual 
   server.use(
     http.get('/api/v1/discovery', ({ request }) => {
       const params = new URL(request.url).searchParams
-      discovery(params.get('mode'), params.getAll('interest'), params.get('gender'))
+      discovery(params.get('mode'), params.getAll('tagId'), params.get('gender'))
     }),
     http.put('/api/v1/me/swipes/:targetUserId', async ({ request, params }) => {
       swipe(params.targetUserId, await request.clone().json())
@@ -29,17 +31,23 @@ it('applies friends filters, sends interest via the keyboard and opens a mutual 
 
   await user.click(await screen.findByRole('link', { name: 'Фильтры: 0' }))
   await user.click(await screen.findByRole('button', { name: 'Женский' }))
-  await user.click(screen.getByRole('button', { name: 'Дизайн' }))
+  await user.click(await screen.findByRole('button', { name: 'Дизайн' }))
   await user.click(screen.getByRole('button', { name: 'Применить' }))
 
   const candidate = await screen.findByRole('button', { name: /^Анкета Анна Петрова/ })
   expect(await screen.findByText('Найдено анкет: 1')).toBeVisible()
-  expect(discovery).toHaveBeenCalledWith('FRIENDS', ['Дизайн'], 'FEMALE')
+  expect(discovery).toHaveBeenCalledWith(
+    'FRIENDS',
+    [mockCatalog.tags.find(({ title }) => title === 'Дизайн')?.id],
+    'FEMALE',
+  )
 
   candidate.focus()
   await user.keyboard('{ArrowRight}')
   expect(await screen.findByRole('heading', { name: 'У вас мэтч!' })).toBeVisible()
-  expect(swipe).toHaveBeenCalledExactlyOnceWith('demo-anna', { decision: 'LIKE' })
+  expect(swipe).toHaveBeenCalledExactlyOnceWith('c3c60240-64a8-56df-bedd-f255e8d95141', {
+    decision: 'LIKE',
+  })
 
   const createChat = vi.fn()
   server.use(
@@ -47,9 +55,9 @@ it('applies friends filters, sends interest via the keyboard and opens a mutual 
       createChat(await request.clone().json())
     }),
   )
-  await user.click(screen.getByRole('button', { name: 'Начать общение' }))
+  await user.click(await screen.findByRole('button', { name: 'Начать общение' }))
   expect(await screen.findByRole('textbox', { name: 'Сообщение' })).toBeVisible()
-  expect(createChat).toHaveBeenCalledExactlyOnceWith({ matchId: expect.any(String) })
+  expect(createChat).not.toHaveBeenCalled()
 })
 
 it('selects an event to search for company', async () => {
@@ -60,6 +68,7 @@ it('selects an event to search for company', async () => {
       discovery(params.get('mode'), params.get('eventId'))
     }),
   )
+  await eventApi.join(mockEvents.items[0].eventId)
   const { user } = renderWithProviders(null, { routes, path: '/search' })
 
   await user.click(await screen.findByRole('button', { name: 'События' }))
@@ -92,7 +101,7 @@ it('shows loading and a 503, then retries an empty team search', async () => {
 
   const { user } = renderWithProviders(null, {
     routes,
-    path: '/search?mode=TEAM&skill=Nonexistent',
+    path: '/search?mode=TEAM&tagId=cbd8e3dc-22a3-4f48-a0b5-000000000103',
   })
 
   try {
@@ -107,14 +116,17 @@ it('shows loading and a 503, then retries an empty team search', async () => {
 
 it('keeps the candidate and shows the rate limit message after a rejected swipe', async () => {
   server.use(
-    http.put('/api/v1/me/swipes/demo-dmitry', () =>
+    http.put('/api/v1/me/swipes/e4425621-b0dd-52c5-a6af-cebe3d814be3', () =>
       HttpResponse.json(
         { error: { code: 'RATE_LIMITED', message: 'Слишком много запросов' } },
         { status: 429, headers: { 'Retry-After': '60' } },
       ),
     ),
   )
-  const { user } = renderWithProviders(null, { routes, path: '/search?mode=TEAM&skill=Python' })
+  const { user } = renderWithProviders(null, {
+    routes,
+    path: '/search?mode=TEAM&tagId=cbd8e3dc-22a3-4f48-a0b5-000000000102',
+  })
   const card = await screen.findByRole('button', { name: /^Анкета Дмитрий Волков/ })
 
   card.focus()

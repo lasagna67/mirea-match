@@ -2,7 +2,6 @@ import { screen } from '@testing-library/react'
 import { http } from 'msw'
 import { expect, it, vi } from 'vitest'
 
-import { mockProfiles } from '@/app/mocks/data/profiles'
 import { routes } from '@/app/router/routes'
 import { renderWithProviders } from '@/app/testing/render-with-providers'
 import { server } from '@/app/testing/server'
@@ -16,7 +15,6 @@ it('validates required fields and saves the trimmed profile through PATCH', asyn
       capture(request.headers.get('X-Demo-Role'), await request.clone().json())
     }),
   )
-  const original = mockProfiles.student
   const { user, router } = renderWithProviders(null, { routes, path: '/profile/edit' })
   const bio = await screen.findByRole('textbox', { name: 'О себе' })
   const save = screen.getByRole('button', { name: 'Сохранить изменения' })
@@ -32,11 +30,5 @@ it('validates required fields and saves the trimmed profile through PATCH', asyn
   expect(router.state.location.pathname).toBe('/profile')
   expect(capture).toHaveBeenCalledExactlyOnceWith('student', {
     bio: 'Ищу команду для проекта.',
-    photos: original.photos,
-    interests: original.interests,
-    skills: original.skills,
-    goals: original.goals,
-    telegram: original.telegram,
-    github: original.github,
   })
 })

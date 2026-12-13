@@ -96,6 +96,12 @@ export const routes: RouteObject[] = [
                 }),
               },
               {
+                path: 'chats/:chatId',
+                lazy: async () => ({
+                  Component: (await import('@/pages/chat')).ChatPage,
+                }),
+              },
+              {
                 path: 'chats',
                 lazy: async () => ({
                   Component: (await import('@/pages/chats')).ChatsPage,
@@ -138,12 +144,6 @@ export const routes: RouteObject[] = [
                 }),
               },
             ],
-          },
-          {
-            path: 'chats/:chatId',
-            lazy: async () => ({
-              Component: (await import('@/pages/chat')).ChatPage,
-            }),
           },
         ],
       },

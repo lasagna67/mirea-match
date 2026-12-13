@@ -1,29 +1,24 @@
 import type { Profile } from '@/entities/profile'
+import type { components } from '@/shared/api'
 import type { Role } from '@/entities/session'
 
-export const mockProfiles: Record<Role, Omit<Profile, 'state'>> = {
-  // student: {
-  //   userId: 'demo-student',
-  //   role: 'student',
-
-  //   firstName: 'Алексей',
-  //   lastName: 'Смирнов',
-  //   institute: 'ИИТ',
-  //   course: 3,
-  //   academicGroup: 'ИКБО-12-24',
-  //   email: 'student@example.com',
-
-  //   bio: '',
-  //   interests: [],
-  //   skills: [],
-  //   goals: [],
-  //   photos: [],
-  //   telegram: '',
-  //   github: '',
-  // },
+export const mockProfiles: Record<
+  Role,
+  Omit<Profile, 'state'> & {
+    gender: components['schemas']['Gender'] | null
+    photoIds: string[]
+    resumeUrl: string | null
+    tagIds?: string[]
+    goalIds?: string[]
+    interestedEventIds?: string[]
+  }
+> = {
   student: {
-    userId: 'demo-student',
+    userId: 'd48b72dd-f191-4d2a-abb8-13213955e996',
     role: 'student',
+    gender: 'MALE',
+    photoIds: [],
+    resumeUrl: null,
 
     firstName: 'Алексей',
     lastName: 'Смирнов',
@@ -45,8 +40,11 @@ export const mockProfiles: Record<Role, Omit<Profile, 'state'>> = {
   },
 
   teacher: {
-    userId: 'demo-teacher',
+    userId: 'd48b72dd-f191-4d2a-abb8-13213955e997',
     role: 'teacher',
+    gender: 'MALE',
+    photoIds: [],
+    resumeUrl: null,
 
     firstName: 'Андрей',
     lastName: 'Волков',
@@ -68,8 +66,11 @@ export const mockProfiles: Record<Role, Omit<Profile, 'state'>> = {
   },
 
   admin: {
-    userId: 'demo-admin',
+    userId: 'd48b72dd-f191-4d2a-abb8-13213955e998',
     role: 'admin',
+    gender: 'FEMALE',
+    photoIds: [],
+    resumeUrl: null,
 
     firstName: 'Мария',
     lastName: 'Орлова',

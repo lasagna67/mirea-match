@@ -12,44 +12,55 @@ const profile: OwnProfile = {
   course: 2,
   state: 'COMPLETE',
   avatarUrl: null,
-  privacy: { discoveryEnabled: true, showAcademicGroup: false },
+  photos: [],
+  resumeUrl: null,
+  gender: 'FEMALE',
+  telegram: '@anna',
+  portfolioUrl: 'https://example.test/anna',
+  universityManagedFields: ['firstName', 'lastName', 'institute', 'academicGroup', 'course'],
+  privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
 }
 
 describe('profile form mapping', () => {
-  it('hydrates optional values and skips unchanged fields', () => {
+  it('hydrates optional values, skips unchanged fields and omits university fields from writes', () => {
     const values = toForm(profile)
-    expect(values).toMatchObject({ bio: '', tagIds: [], goalIds: [], course: '2' })
+    expect(values).toMatchObject({ bio: '', tagIds: [], goalIds: [], gender: 'FEMALE' })
     expect(toPatch(values, profile)).toEqual({})
     expect(toPatch({ ...values, bio: '' }, { ...profile, bio: 'Биография' })).toEqual({ bio: '' })
-    expect(toPatch({ ...values, goalIds: [] }, { ...profile, goalIds: [profile.userId] })).toEqual({
+    expect(
+      toPatch(
+        { ...values, goalIds: [], telegram: '', portfolioUrl: '' },
+        { ...profile, goalIds: [profile.userId] },
+      ),
+    ).toEqual({
       goalIds: [],
+      telegram: null,
+      portfolioUrl: null,
     })
-    expect(toReplace({ ...values, firstName: ' Анна ' })).toEqual({
-      firstName: 'Анна',
-      lastName: 'Петрова',
-      institute: 'ИИТ',
-      academicGroup: 'ИКБО-10-25',
-      course: 2,
+    expect(toReplace(values)).toEqual({
+      gender: 'FEMALE',
       bio: '',
       tagIds: [],
       goalIds: [],
+      telegram: '@anna',
+      portfolioUrl: 'https://example.test/anna',
     })
+    expect(toReplace(toForm(null))).toBeUndefined()
   })
 
-  it('validates required fields, Unicode lengths, course and catalog IDs', () => {
-    expect(validateProfile(toForm(null))).toHaveProperty('firstName')
-    expect(validateProfile({ ...toForm(profile), firstName: '🧑'.repeat(80) })).toEqual({})
+  it('validates Unicode lengths, portfolio URLs and catalog UUIDs', () => {
+    expect(validateProfile({ ...toForm(profile), bio: '🧑'.repeat(1000) })).toEqual({})
     expect(
       validateProfile({
         ...toForm(profile),
         bio: '🧑'.repeat(1001),
-        course: '7',
+        portfolioUrl: 'javascript:alert(1)',
         tagIds: [profile.userId, profile.userId.toUpperCase()],
         goalIds: ['demo'],
       }),
     ).toEqual({
       bio: 'Максимум 1000 символов.',
-      course: 'Укажите курс от 1 до 6.',
+      portfolioUrl: 'Укажите ссылку HTTP или HTTPS.',
       tagIds: 'Выберите уникальные значения из справочника.',
       goalIds: 'Выберите уникальные значения из справочника.',
     })

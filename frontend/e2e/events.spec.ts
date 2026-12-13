@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
 
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/real-test.ts'
 import type { Page } from '@playwright/test'
 
 test.use({ baseURL: 'http://localhost:4174' })
 
 async function login(page: Page, role: 'teacher' | 'student' | 'admin', cohort: string) {
   await page.goto('/login')
-  await page.getByLabel('Email').fill(`events-${role}-${cohort}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`events-${role}-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
-  await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toBeVisible()
+  await expect(page.getByLabel('Меню аккаунта')).toBeVisible()
 }
 
 async function logout(page: Page) {
+  await page.getByLabel('Меню аккаунта').click()
   await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
@@ -100,13 +101,53 @@ test('account switch isolates membership and checks ownership even for admins', 
   await expect(page.getByRole('button', { name: 'Снять отметку' })).toBeEnabled()
   await logout(page)
   // Submit from the existing SPA document so the previous query cache could leak.
-  await page.getByLabel('Email').fill(`events-admin-${cohort}@example.test`)
+  await page.getByLabel('Университетская почта').fill(`events-admin-${cohort}@example.test`)
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await page.getByRole('link', { name: /Мероприятие для проверки доступа/ }).click()
-  await expect(page.getByRole('button', { name: 'Участвую', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Участвую', exact: true })).toHaveCount(0)
   await expect(page.getByText('Участников: 1')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Редактировать мероприятие' })).toHaveCount(0)
   await page.goto(`${path}/edit`)
   await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible()
+})
+
+test('organizer opens the same member chat twice and removes the event after confirmation', async ({
+  page,
+}) => {
+  const cohort = randomUUID()
+  await login(page, 'teacher', cohort)
+  const path = await publish(page, 'Встреча для связи с участником')
+  await logout(page)
+  await login(page, 'student', cohort)
+  await page.goto(path)
+  await page.getByRole('button', { name: 'Участвую', exact: true }).click()
+  await expect(page.getByText('Участников: 1')).toBeVisible()
+  await logout(page)
+  await login(page, 'teacher', cohort)
+  let chatId: string | undefined
+  for (const status of [201, 200]) {
+    await page.goto(path)
+    const result = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' && /\/members\/[^/]+\/chat$/.test(response.url()),
+    )
+    await page.getByRole('button', { name: 'Открыть чат' }).click()
+    const response = await result
+    const chat: { chatId: string; matchId: string | null } = await response.json()
+    expect(response.status()).toBe(status)
+    expect(chat.matchId).toBeNull()
+    if (chatId) expect(chat.chatId).toBe(chatId)
+    chatId = chat.chatId
+    await expect(page).toHaveURL(new RegExp(`/chats/${chatId}$`))
+  }
+  await page.goto(path)
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('button', { name: 'Удалить мероприятие' }).click()
+  await expect(page.getByRole('heading', { name: 'Встреча для связи с участником' })).toBeVisible()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Удалить мероприятие' }).click()
+  await expect(page).toHaveURL(/\/events$/)
+  await page.goto(path)
+  await expect(page.getByRole('heading', { name: 'Мероприятие не найдено' })).toBeVisible()
 })

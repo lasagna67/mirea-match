@@ -38,7 +38,7 @@ export const navigationItems: NavigationItem[] = [
     label: 'Чаты',
     path: '/chats',
     icon: MessageCircle,
-    roles: ['student', 'teacher'],
+    roles: ['student', 'teacher', 'admin'],
   },
   {
     id: 'reports',

@@ -251,15 +251,14 @@ export const reportHandlers = [
 
     if (!report) return notFound()
 
-    const body = (await request.json().catch(() => null)) as {
-      status?: unknown
-    } | null
-
-    if (body && typeof body === 'object' && 'resolutionNote' in body) {
-      return validationError()
-    }
-
-    if (!isReportStatus(body?.status)) {
+    const body: unknown = await request.json().catch(() => null)
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      !('status' in body) ||
+      Object.keys(body).some((key) => key !== 'status') ||
+      !isReportStatus(body.status)
+    ) {
       return validationError()
     }
 

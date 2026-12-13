@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Navigate, useNavigate, useParams } from 'react-router'
 
-import { chatQueries } from '@/entities/chat'
+import { chatQueries, useChatConnection, useChatSession } from '@/entities/chat'
 
-import { useDemoSessionStore } from '@/entities/session'
+import type { Role } from '@/entities/session'
 
 import { ChatList } from '@/widgets/chat-list'
 import { ChatThread } from '@/widgets/chat-thread'
@@ -16,7 +16,7 @@ import { PageHeader } from '@/shared/ui/page-header'
 import { ReportUserButton } from '@/features/report-user'
 
 type ChatContentProps = {
-  role: 'student' | 'teacher'
+  role: Role
   chatId: string
 }
 
@@ -32,7 +32,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
   }
 
   return (
-    <section className="flex h-dvh min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background md:grid md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+    <section className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background md:grid md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
       {/* Desktop chat list */}
       <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden border-r border-border md:flex">
         <PageHeader title="Сообщения" onBack={goBack} className="shrink-0 border-b border-border" />
@@ -43,7 +43,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
       </aside>
 
       {/* Current conversation */}
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <PageHeader
           onBack={goBack}
           action={
@@ -65,7 +65,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
                   size="md"
                 />
 
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-extrabold">
                     {chat.data.participant.displayName}
                   </span>
@@ -104,7 +104,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
         ) : chat.data ? (
           <ChatThread key={chatId} role={role} chat={chat.data} />
         ) : null}
-      </main>
+      </div>
     </section>
   )
 }
@@ -112,13 +112,14 @@ function ChatContent({ role, chatId }: ChatContentProps) {
 export function ChatPage() {
   const { chatId = '' } = useParams()
 
-  const role = useDemoSessionStore((state) => state.role)
+  const { role } = useChatSession()
+  const { deleted } = useChatConnection()
 
-  if (role !== 'student' && role !== 'teacher') {
+  if (!role) {
     return <Navigate to="/events" replace />
   }
 
-  if (!chatId) {
+  if (!chatId || deleted.has(chatId)) {
     return <Navigate to="/chats" replace />
   }
 

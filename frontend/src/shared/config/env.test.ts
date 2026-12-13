@@ -6,13 +6,14 @@ it.each([
   ['mock', 'mock'],
   ['hybrid', 'hybrid'],
   ['real', 'real'],
-  ['invalid', 'real'],
-  [undefined, 'real'],
+  ['invalid', 'mock'],
+  ['', 'mock'],
+  [undefined, 'mock'],
 ])('resolves %s to %s in development', (configured, expected) => {
   expect(resolveApiMode(true, configured)).toBe(expected)
 })
 
-it.each(['mock', 'hybrid', 'real'])(
+it.each(['mock', 'hybrid', 'real', undefined])(
   'uses real HTTP in production with %s configured',
   (configured) => {
     expect(resolveApiMode(false, configured)).toBe('real')

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { LockKeyhole } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react'
 
 import { loginSession } from '@/entities/session'
 import { normalizeApiError } from '@/shared/api'
@@ -29,7 +29,7 @@ export function LoginForm() {
     const emailError =
       email && email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(email)
         ? undefined
-        : 'Введите корректный email.'
+        : 'Введите корректный адрес почты.'
     const passwordError =
       length >= 1 && length <= 128 ? undefined : 'Введите пароль длиной от 1 до 128 символов.'
     setErrors({ email: emailError, password: passwordError })
@@ -59,7 +59,7 @@ export function LoginForm() {
           setFailure('Вход с этого адреса приложения запрещён.')
           break
         case 400:
-          setFailure('Проверьте формат email и пароля.')
+          setFailure('Проверьте формат адреса почты и пароля.')
           break
         default:
           setFailure('Сервис входа временно недоступен. Повторите попытку.')
@@ -71,10 +71,11 @@ export function LoginForm() {
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
       <Input
         name="email"
-        label="Email"
+        label="Университетская почта"
+        placeholder="name@example.edu"
         type="email"
         autoComplete="email"
         autoCapitalize="none"
@@ -84,26 +85,33 @@ export function LoginForm() {
         error={errors.email}
         className="h-12 text-base"
       />
-      <div className="space-y-2">
-        <Input
-          id="login-password"
-          name="password"
-          label="Пароль"
-          type={visible ? 'text' : 'password'}
-          autoComplete="current-password"
-          required
-          disabled={pending}
-          error={errors.password}
-          className="h-12 text-base"
-        />
-        <Button
-          variant="ghost"
-          aria-controls="login-password"
-          onClick={() => setVisible((previous) => !previous)}
-        >
-          {visible ? 'Скрыть пароль' : 'Показать пароль'}
-        </Button>
-      </div>
+      <Input
+        id="login-password"
+        name="password"
+        label="Пароль"
+        placeholder="Введите пароль"
+        type={visible ? 'text' : 'password'}
+        autoComplete="current-password"
+        required
+        disabled={pending}
+        error={errors.password}
+        className="h-12 text-base"
+        endAdornment={
+          <Button
+            variant="ghost"
+            aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
+            aria-controls="login-password"
+            onClick={() => setVisible((previous) => !previous)}
+            className="size-11 p-0 lg:h-11"
+          >
+            {visible ? (
+              <EyeOff size={20} aria-hidden="true" />
+            ) : (
+              <Eye size={20} aria-hidden="true" />
+            )}
+          </Button>
+        }
+      />
       {failure && (
         <p role="alert" className="text-sm text-error">
           {failure}
