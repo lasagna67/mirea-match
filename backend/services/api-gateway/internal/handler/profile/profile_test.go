@@ -65,7 +65,8 @@ func TestProfileReadRoutes(t *testing.T) {
 				}
 				return
 			}
-			if string(body["tags"]) != "[]" || string(body["goals"]) != "[]" || body["email"] != nil || body["privacy"] != nil {
+			if string(body["interestedEventIds"]) != `["cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"]` ||
+				string(body["tags"]) != "[]" || string(body["goals"]) != "[]" || body["email"] != nil || body["privacy"] != nil {
 				t.Fatalf("unexpected public projection: %s", res.Body)
 			}
 		})
@@ -156,7 +157,10 @@ func (b *testProfileBackend) GetOwnProfile(_ context.Context, userID string) (pr
 
 func (b *testProfileBackend) GetPublicProfile(_ context.Context, viewerID, profileUserID string) (profile.PublicProfile, error) {
 	b.viewer, b.target = viewerID, profileUserID
-	return profile.PublicProfile{UserID: profileUserID, DisplayName: "Анна"}, b.err
+	return profile.PublicProfile{
+		UserID: profileUserID, DisplayName: "Анна",
+		InterestedEventIDs: []string{"cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"},
+	}, b.err
 }
 
 func (b *testProfileBackend) ReplaceOwnProfile(_ context.Context, userID string, changes profile.Changes) (profile.OwnProfile, bool, error) {

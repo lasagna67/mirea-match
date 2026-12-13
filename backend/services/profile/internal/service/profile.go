@@ -268,13 +268,14 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 		return dto.PublicProfile{}, err
 	}
 	result := dto.PublicProfile{
-		UserID:      profile.UserID,
-		DisplayName: displayName,
-		AvatarURL:   avatarURL,
-		Photos:      photos,
-		Bio:         profile.Description,
-		Tags:        tags,
-		Goals:       goals,
+		UserID:             profile.UserID,
+		DisplayName:        displayName,
+		AvatarURL:          avatarURL,
+		Photos:             photos,
+		Bio:                profile.Description,
+		Tags:               tags,
+		Goals:              goals,
+		InterestedEventIDs: profile.InterestedEventIDs,
 	}
 	if profile.Institute != nil {
 		result.Institute = *profile.Institute

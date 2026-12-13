@@ -79,6 +79,7 @@ type PublicProfile struct {
 	PortfolioURL       *string
 	Tags               []CatalogTerm
 	Goals              []CatalogTerm
+	InterestedEventIDs []string
 }
 
 type PublicProfilePreview struct {

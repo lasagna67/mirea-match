@@ -44,6 +44,7 @@ type PublicProfile struct {
 	PortfolioURL       *string       `json:"portfolioUrl,omitempty"`
 	Tags               []CatalogTerm `json:"tags"`
 	Goals              []CatalogTerm `json:"goals"`
+	InterestedEventIDs []string      `json:"interestedEventIds,omitempty"`
 }
 
 type Photo struct {

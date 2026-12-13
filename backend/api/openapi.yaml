@@ -699,6 +699,8 @@ paths:
                 - id: cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93
                   title: Ищу команду
                   scope: GLOBAL
+                interestedEventIds:
+                - 692eb923-518b-4b6a-9c44-71ac6727497e
                 photos: []
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -713,6 +715,7 @@ paths:
         - profile_db.profiles
         - profile_db.profile_tags
         - profile_db.profile_goals
+        - profile_db.custom_tags
         - profile_db.profile_photos
         - match_db.matches
         status: requires-extension
@@ -4009,6 +4012,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CatalogTerm'
+        interestedEventIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 50
+          uniqueItems: true
+          description: ID мероприятий, которыми интересуется пользователь. Интерес не означает участие.
         photos:
           type: array
           items:

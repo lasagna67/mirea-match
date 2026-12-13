@@ -364,7 +364,8 @@ func TestGetPublicProfile(t *testing.T) {
 				UserID: owner, FirstName: "Anna", LastName: "Petrova", AcademicGroup: &group,
 				Telegram: &telegram, PortfolioURL: &portfolio,
 				TagIDs: []string{"tag"}, GoalIDs: []string{"goal"},
-				Privacy: dto.Privacy{ProfileAccess: tt.access},
+				InterestedEventIDs: []string{"event"},
+				Privacy:            dto.Privacy{ProfileAccess: tt.access},
 			}}
 			svc := NewServiceWithMatchChecker(reader, tt.matches)
 			got, err := svc.GetPublicProfile(context.Background(), tt.viewer, owner)
@@ -373,6 +374,7 @@ func TestGetPublicProfile(t *testing.T) {
 			}
 			if tt.wantErr == nil && (got.UserID != owner || got.DisplayName != "Anna Petrova" ||
 				got.AcademicGroup != "" || len(got.Tags) != 1 || got.Tags[0].ID != "tag" ||
+				len(got.InterestedEventIDs) != 1 || got.InterestedEventIDs[0] != "event" ||
 				len(got.Goals) != 1 || got.Goals[0].ID != "goal") {
 				t.Fatalf("unexpected public profile: %+v", got)
 			}

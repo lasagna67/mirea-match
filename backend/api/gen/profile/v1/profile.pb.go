@@ -2033,6 +2033,7 @@ type PublicProfile struct {
 	Telegram           *string                `protobuf:"bytes,12,opt,name=telegram,proto3,oneof" json:"telegram,omitempty"`
 	PortfolioUrl       *string                `protobuf:"bytes,13,opt,name=portfolio_url,json=portfolioUrl,proto3,oneof" json:"portfolio_url,omitempty"`
 	Photos             []*ProfilePhoto        `protobuf:"bytes,14,rep,name=photos,proto3" json:"photos,omitempty"`
+	InterestedEventIds []string               `protobuf:"bytes,15,rep,name=interested_event_ids,json=interestedEventIds,proto3" json:"interested_event_ids,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -2161,6 +2162,13 @@ func (x *PublicProfile) GetPortfolioUrl() string {
 func (x *PublicProfile) GetPhotos() []*ProfilePhoto {
 	if x != nil {
 		return x.Photos
+	}
+	return nil
+}
+
+func (x *PublicProfile) GetInterestedEventIds() []string {
+	if x != nil {
+		return x.InterestedEventIds
 	}
 	return nil
 }
@@ -2957,7 +2965,7 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"\v_avatar_urlB\r\n" +
 	"\v_resume_urlB\v\n" +
 	"\t_telegramB\x10\n" +
-	"\x0e_portfolio_url\"\xf3\x04\n" +
+	"\x0e_portfolio_url\"\xa5\x05\n" +
 	"\rPublicProfile\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\"\n" +
@@ -2975,7 +2983,8 @@ const file_profile_v1_profile_proto_rawDesc = "" +
 	"resume_url\x18\v \x01(\tH\x03R\tresumeUrl\x88\x01\x01\x12\x1f\n" +
 	"\btelegram\x18\f \x01(\tH\x04R\btelegram\x88\x01\x01\x12(\n" +
 	"\rportfolio_url\x18\r \x01(\tH\x05R\fportfolioUrl\x88\x01\x01\x120\n" +
-	"\x06photos\x18\x0e \x03(\v2\x18.profile.v1.ProfilePhotoR\x06photosB\r\n" +
+	"\x06photos\x18\x0e \x03(\v2\x18.profile.v1.ProfilePhotoR\x06photos\x120\n" +
+	"\x14interested_event_ids\x18\x0f \x03(\tR\x12interestedEventIdsB\r\n" +
 	"\v_avatar_urlB\x16\n" +
 	"\x14_university_verifiedB\x06\n" +
 	"\x04_bioB\r\n" +
