@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { Link, useSearchParams } from 'react-router'
 
-import { SearchX, SlidersHorizontal } from 'lucide-react'
+import { Bell, SearchX, SlidersHorizontal } from 'lucide-react'
 
 import {
   discoveryQueries,
@@ -70,25 +70,34 @@ export function SearchPage({ real = false }: { real?: boolean }) {
         }
         className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
         action={
-          <Link
-            to={`/search/filters?${search}`}
-            aria-label={`Фильтры: ${activeCount}`}
-            className={cn(
-              'relative grid size-11 place-items-center rounded-full border transition-colors',
+          <div className="flex items-center gap-3">
+            <Link
+              to="/notifications"
+              aria-label="Уведомления"
+              className="relative grid size-11 place-items-center rounded-full border border-border bg-background text-foreground transition-colors"
+            >
+              <Bell size={20} />
+            </Link>
+            <Link
+              to={`/search/filters?${search}`}
+              aria-label={`Фильтры: ${activeCount}`}
+              className={cn(
+                'relative grid size-11 place-items-center rounded-full border transition-colors',
 
-              activeCount
-                ? 'border-primary bg-selected text-primary'
-                : 'border-border bg-background text-foreground',
-            )}
-          >
-            <SlidersHorizontal size={20} />
+                activeCount
+                  ? 'border-primary bg-selected text-primary'
+                  : 'border-border bg-background text-foreground',
+              )}
+            >
+              <SlidersHorizontal size={20} />
 
-            {activeCount > 0 && (
-              <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
-                {activeCount}
-              </span>
-            )}
-          </Link>
+              {activeCount > 0 && (
+                <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
+                  {activeCount}
+                </span>
+              )}
+            </Link>
+          </div>
         }
       />
 

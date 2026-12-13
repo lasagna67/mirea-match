@@ -22,6 +22,11 @@ it('signs in as a demo student and signs out from settings', async () => {
   expect(router.state.location.pathname).toBe('/search')
 
   const navigation = screen.getByRole('navigation', { name: 'Основная навигация' })
+  expect(
+    within(navigation)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(['/matches', '/chats', '/search?mode=FRIENDS', '/events', '/profile'])
   await user.click(within(navigation).getByRole('link', { name: 'Профиль' }))
   await user.click(await screen.findByRole('link', { name: 'Настройки' }))
   await user.click(await screen.findByRole('button', { name: 'Выйти из аккаунта' }))

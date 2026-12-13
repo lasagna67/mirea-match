@@ -36,6 +36,12 @@ export const routes: RouteObject[] = [
 
             children: [
               {
+                path: 'notifications',
+                lazy: async () => ({
+                  Component: (await import('@/pages/notifications')).NotificationsPage,
+                }),
+              },
+              {
                 Component: ProfileGuard,
 
                 children: [

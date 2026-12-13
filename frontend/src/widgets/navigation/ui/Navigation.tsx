@@ -164,7 +164,7 @@ export function Navigation({
                       )}
                     </span>
 
-                    <span className="md:max-lg:sr-only">{label}</span>
+                    <span className="max-w-full truncate md:max-lg:sr-only">{label}</span>
                   </>
                 )}
               </NavLink>

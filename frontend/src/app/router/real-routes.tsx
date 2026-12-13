@@ -50,6 +50,12 @@ export const realRoutes: RouteObject[] = [
                 children: [
                   { index: true, Component: SessionHome },
                   {
+                    path: 'notifications',
+                    lazy: async () => ({
+                      Component: (await import('@/pages/notifications')).NotificationsPage,
+                    }),
+                  },
+                  {
                     Component: SessionProfileGuard,
                     children: [
                       {

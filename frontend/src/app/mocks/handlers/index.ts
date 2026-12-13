@@ -1,3 +1,4 @@
+import { notificationHandlers } from './notifications'
 import { eventHandlers } from './events'
 import { profileHandlers } from './profile'
 import { discoveryHandlers } from './discovery'
@@ -9,6 +10,7 @@ import { reportHandlers } from './reports'
 import { catalogHandlers } from './catalog'
 
 export const handlers = [
+  ...notificationHandlers,
   ...eventHandlers,
   ...profileHandlers,
   ...catalogHandlers,

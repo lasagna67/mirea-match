@@ -13,13 +13,6 @@ type NavigationItem = {
 
 export const navigationItems: NavigationItem[] = [
   {
-    id: 'search',
-    label: 'Поиск',
-    path: '/search',
-    icon: Search,
-    roles: ['student'],
-  },
-  {
     id: 'matches',
     label: 'Мэтчи',
     path: '/matches',
@@ -27,17 +20,24 @@ export const navigationItems: NavigationItem[] = [
     roles: ['student'],
   },
   {
-    id: 'events',
-    label: 'События',
-    path: '/events',
-    icon: CalendarDays,
-    roles: ['student', 'teacher', 'admin'],
-  },
-  {
     id: 'chats',
     label: 'Чаты',
     path: '/chats',
     icon: MessageCircle,
+    roles: ['student', 'teacher', 'admin'],
+  },
+  {
+    id: 'search',
+    label: 'Поиск',
+    path: '/search',
+    icon: Search,
+    roles: ['student'],
+  },
+  {
+    id: 'events',
+    label: 'События',
+    path: '/events',
+    icon: CalendarDays,
     roles: ['student', 'teacher', 'admin'],
   },
   {
