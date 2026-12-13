@@ -8,6 +8,7 @@ import (
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/dto"
 	profileerrors "github.com/lasagna67/mirea-match/backend/services/profile/internal/errors"
 	"github.com/lasagna67/mirea-match/backend/services/profile/internal/service"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -150,6 +151,7 @@ func (h *Handler) ListCatalog(ctx context.Context, req *pb.ListCatalogRequest) (
 		EventID: req.GetEventId(),
 		Cursor:  req.GetCursor(),
 		Limit:   int(req.GetLimit()),
+		TagType: dto.TagType(req.GetTagType()),
 	})
 	if err != nil {
 		return nil, rpcError(err)
@@ -165,10 +167,11 @@ func (h *Handler) CreateCatalogTerm(ctx context.Context, req *pb.CreateCatalogTe
 	if err != nil {
 		return nil, err
 	}
-	term, created, err := h.service.CreateCatalogTerm(ctx, req.GetUserId(), kind, dto.CatalogTermInput{
+	term, created, err := h.service.CreateCatalogTerm(ctx, req.GetUserId(), req.GetRole(), kind, dto.CatalogTermInput{
 		Title:   req.GetTitle(),
 		Scope:   req.GetScope(),
 		EventID: req.EventId,
+		TagType: dto.TagType(req.GetTagType()),
 	})
 	if err != nil {
 		return nil, rpcError(err)
@@ -194,10 +197,26 @@ func rpcError(err error) error {
 		return status.Error(codes.NotFound, profileerrors.ErrProfileNotFound.Error())
 	case errors.Is(err, profileerrors.ErrViewerRequired):
 		return status.Error(codes.Unauthenticated, profileerrors.ErrViewerRequired.Error())
+	case errors.Is(err, profileerrors.ErrCatalogAdminRequired):
+		return status.Error(codes.PermissionDenied, profileerrors.ErrCatalogAdminRequired.Error())
 	case errors.Is(err, profileerrors.ErrInvalidCatalogInput):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidCatalogInput.Error())
 	case errors.Is(err, profileerrors.ErrInvalidPrivacyChanges):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidPrivacyChanges.Error())
+	case errors.Is(err, profileerrors.ErrInvalidTelegram), errors.Is(err, profileerrors.ErrInvalidPortfolioURL):
+		violations := &errdetails.BadRequest{}
+		if errors.Is(err, profileerrors.ErrInvalidTelegram) {
+			violations.FieldViolations = append(violations.FieldViolations, &errdetails.BadRequest_FieldViolation{Field: "telegram"})
+		}
+		if errors.Is(err, profileerrors.ErrInvalidPortfolioURL) {
+			violations.FieldViolations = append(violations.FieldViolations, &errdetails.BadRequest_FieldViolation{Field: "portfolioUrl"})
+		}
+		base := status.New(codes.InvalidArgument, "invalid profile contacts")
+		withDetails, detailErr := base.WithDetails(violations)
+		if detailErr != nil {
+			return base.Err()
+		}
+		return withDetails.Err()
 	case errors.Is(err, profileerrors.ErrInvalidAvatarLink):
 		return status.Error(codes.InvalidArgument, profileerrors.ErrInvalidAvatarLink.Error())
 	case errors.Is(err, profileerrors.ErrInvalidResumeLink):

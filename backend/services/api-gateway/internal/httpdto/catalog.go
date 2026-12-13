@@ -7,4 +7,5 @@ type CatalogTerm struct {
 	Scope   string `json:"scope"`
 	EventID string `json:"eventId,omitempty"`
 	Origin  string `json:"origin,omitempty"`
+	Type    string `json:"type,omitempty"`
 }

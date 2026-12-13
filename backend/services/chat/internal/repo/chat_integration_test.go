@@ -308,24 +308,40 @@ func testChatUnary(t *testing.T, ctx context.Context, client pb.ChatServiceClien
 	const third = "21d51ef1-66ab-4c0a-a855-6ac43a29d50d"
 	viewer := metadata.AppendToOutgoingContext(ctx, "x-user-id", sender)
 	outsider := metadata.AppendToOutgoingContext(ctx, "x-user-id", third)
-	dialogs := service.NewDialogs(store)
-	createdChat, created, err := dialogs.CreateChat(ctx, dto.CreateChatInput{
+	createdChat, err := client.CreateChat(ctx, &pb.CreateChatRequest{
+		FirstUserId:  sender,
+		SecondUserId: third,
+	})
+	if err != nil || !createdChat.GetCreated() || createdChat.GetChatId() == "" {
+		t.Fatalf("create chat = %v, error = %v", createdChat, err)
+	}
+	direct, err := client.GetChat(outsider, &pb.GetChatRequest{ChatId: createdChat.GetChatId()})
+	if err != nil || len(direct.GetChat().GetMemberIds()) != 2 || direct.GetChat().MatchId != nil {
+		t.Fatalf("direct chat = %v, error = %v", direct, err)
+	}
+	replayed, err := client.CreateChat(ctx, &pb.CreateChatRequest{
+		FirstUserId:  strings.ToUpper(third),
+		SecondUserId: sender,
+	})
+	if err != nil || replayed.GetCreated() || replayed.GetChatId() != createdChat.GetChatId() {
+		t.Fatalf("repeat create chat = %v, error = %v", replayed, err)
+	}
+	for _, invalidID := range []string{"", "not-a-uuid", strings.ToUpper(sender)} {
+		_, err := client.CreateChat(ctx, &pb.CreateChatRequest{FirstUserId: sender, SecondUserId: invalidID})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Errorf("create chat with second ID %q: %v, want InvalidArgument", invalidID, err)
+		}
+	}
+	const matchID = "9a27aac8-5cc1-4f07-9860-604a74605c0e"
+	matched, created, err := service.NewDialogs(store).CreateChat(ctx, dto.CreateChatInput{
 		UserID:       sender,
 		FirstUserID:  sender,
 		SecondUserID: third,
 		Type:         dto.ChatTypeDirect,
+		MatchID:      new(matchID),
 	})
-	if err != nil || !created || len(createdChat.MemberIDs) != 2 {
-		t.Fatalf("create chat = %v, created = %t, error = %v", createdChat, created, err)
-	}
-	replayed, created, err := dialogs.CreateChat(ctx, dto.CreateChatInput{
-		UserID:       sender,
-		FirstUserID:  third,
-		SecondUserID: sender,
-		Type:         dto.ChatTypeDirect,
-	})
-	if err != nil || created || replayed.ID != createdChat.ID {
-		t.Fatalf("repeat create chat = %v, created = %t, error = %v", replayed, created, err)
+	if err != nil || created || matched.ID != createdChat.GetChatId() || matched.MatchID == nil || *matched.MatchID != matchID {
+		t.Fatalf("attach match = %+v, created = %t, error = %v", matched, created, err)
 	}
 	page, err := client.ListChats(viewer, &pb.ListChatsRequest{Limit: 1})
 	if err != nil || len(page.GetItems()) != 1 || page.GetNextCursor() == "" {

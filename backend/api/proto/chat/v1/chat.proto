@@ -14,6 +14,8 @@ service ChatService {
   // Gateway opens one stream per WebSocket session and supplies the authenticated
   // user's UUID in trusted gRPC metadata (x-user-id) for the lifetime of the stream.
   rpc Connect(stream ConnectRequest) returns (stream ConnectResponse);
+  // Trusted callers provide the UUIDs of both participants in a direct chat.
+  rpc CreateChat(CreateChatRequest) returns (CreateChatResponse);
 }
 
 message ListChatsRequest {
@@ -139,4 +141,14 @@ message ErrorField {
   string field = 1;
   string code = 2;
   optional string message = 3;
+}
+
+message CreateChatRequest {
+  string first_user_id = 1;
+  string second_user_id = 2;
+}
+
+message CreateChatResponse {
+  string chat_id = 1;
+  bool created = 2;
 }
