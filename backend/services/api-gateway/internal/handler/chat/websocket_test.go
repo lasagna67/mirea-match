@@ -123,6 +123,26 @@ func TestChatWebSocketOverGRPC(t *testing.T) {
 	}
 }
 
+func TestChatLifecycleEventPayload(t *testing.T) {
+	notice := &chatv1.ChatLifecycleNotification{ChatId: socketTestChat}
+	for _, tt := range []struct {
+		kind     string
+		response *chatv1.ConnectResponse
+	}{
+		{"chat.created", &chatv1.ConnectResponse{Event: &chatv1.ConnectResponse_ChatCreated{ChatCreated: notice}}},
+		{"chat.deleted", &chatv1.ConnectResponse{Event: &chatv1.ConnectResponse_ChatDeleted{ChatDeleted: notice}}},
+	} {
+		t.Run(tt.kind, func(t *testing.T) {
+			event, ok := eventFromChat(tt.response, "")
+			data, err := json.Marshal(event)
+			want := `{"type":"` + tt.kind + `","payload":{"chatId":"` + socketTestChat + `"}}`
+			if !ok || err != nil || string(data) != want {
+				t.Fatalf("event = %s, error = %v, want %s", data, err, want)
+			}
+		})
+	}
+}
+
 func TestChatWebSocketClosesWhenChatStops(t *testing.T) {
 	client := socketTestClient(t, &socketChatServer{closed: make(chan struct{})})
 	conn, _ := openTestSocket(t, client)

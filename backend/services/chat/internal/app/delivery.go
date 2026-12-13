@@ -14,9 +14,9 @@ type Delivery struct {
 	server *grpcserver.Server
 }
 
-func NewDelivery(infra *Infra, messages *service.Messages, dialogs *service.Dialogs) *Delivery {
+func NewDelivery(infra *Infra, sessions *hub.Hub, messages *service.Messages, dialogs *service.Dialogs) *Delivery {
 	infra.server.RegisterHealth()
-	pb.RegisterChatServiceServer(infra.server, handler.NewChat(hub.New(), messages, dialogs))
+	pb.RegisterChatServiceServer(infra.server, handler.NewChat(sessions, messages, dialogs))
 	return &Delivery{server: infra.server}
 }
 

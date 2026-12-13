@@ -48,7 +48,7 @@ func (h *Chat) ListChats(ctx context.Context, req *pb.ListChatsRequest) (*pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	chats, next, err := h.dialogs.ListChats(ctx, userID, req.GetCursor(), int(req.GetLimit()))
+	chats, next, err := h.dialogs.ListChats(ctx, userID, req.GetCursor(), int(req.GetLimit()), req.GetQ())
 	if err != nil {
 		return nil, dialogError(err)
 	}
@@ -96,6 +96,10 @@ func chatDetails(chat dto.ChatDetails) *pb.ChatDetails {
 	result := &pb.ChatDetails{
 		ChatId: chat.ID, Type: string(chat.Type), MemberIds: chat.MemberIDs,
 		CreatedAt: timestamppb.New(chat.CreatedAt), MatchId: chat.MatchID, EventId: chat.EventID,
+		UnreadCount: chat.UnreadCount, PeerLastReadMessageId: chat.PeerLastReadMessageID,
+	}
+	if peer := chat.Participant; peer != nil {
+		result.Participant = &pb.ChatParticipant{UserId: peer.UserID, DisplayName: peer.DisplayName, AvatarUrl: peer.AvatarURL}
 	}
 	if last := chat.LastMessage; last != nil {
 		result.LastMessage = &pb.ChatMessagePreview{

@@ -51,6 +51,7 @@ func TestGRPCDialogs(t *testing.T) {
 	at := timestamppb.New(time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC))
 	client := &dialogClient{item: &chatv1.ChatDetails{
 		ChatId: id, MemberIds: []string{peer, viewer}, CreatedAt: at,
+		Participant: &chatv1.ChatParticipant{UserId: peer, DisplayName: "Anna"},
 		LastMessage: &chatv1.ChatMessagePreview{
 			MessageId: "7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254", SenderId: peer,
 			Text: strings.Repeat("я", 300), CreatedAt: at,
@@ -58,6 +59,9 @@ func TestGRPCDialogs(t *testing.T) {
 	}}
 	var profileErr error
 	backend := NewGRPCHandler(client, lookupProfile(func(_ context.Context, gotViewer, gotPeer string) (profile.PublicProfile, error) {
+		if client.get == nil {
+			t.Fatal("list must use the batched participant")
+		}
 		if gotViewer != viewer || gotPeer != peer {
 			t.Fatalf("Profile called with viewer %q and peer %q", gotViewer, gotPeer)
 		}
@@ -65,12 +69,12 @@ func TestGRPCDialogs(t *testing.T) {
 	})).Backend
 
 	page, err := backend.ListChats(t.Context(), viewer, ListQuery{
-		Search: "ignored", Pagination: httpinput.Pagination{Cursor: "prev", Limit: 5},
+		Search: "ann", Pagination: httpinput.Pagination{Cursor: "prev", Limit: 5},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if client.list.GetCursor() != "prev" || client.list.GetLimit() != 5 || page.NextCursor == nil || *page.NextCursor != "next" || len(page.Items) != 1 {
+	if client.list.GetQ() != "ann" || client.list.GetCursor() != "prev" || client.list.GetLimit() != 5 || page.NextCursor == nil || *page.NextCursor != "next" || len(page.Items) != 1 {
 		t.Fatalf("unexpected request or page: %v, %+v", client.list, page)
 	}
 	item, ok := page.Items[0].ForResponse()
@@ -88,10 +92,11 @@ func TestGRPCDialogs(t *testing.T) {
 	}
 }
 
-func TestDialogMatchIDResponse(t *testing.T) {
+func TestDialogResponse(t *testing.T) {
 	const viewer = "d48b72dd-f191-4d2a-abb8-13213955e996"
 	const peer = "86241c13-8213-4477-bc3b-52145d026e82"
 	const chatID = "16d9d59d-b262-4aaa-8256-012f477cf109"
+	const readID = "7f4e3e1a-e2ec-4ec3-8ac1-a8fc55ce8254"
 	matchID := "78823658-a9dd-4f75-b38a-a4309ec0116a"
 	invalidID := "not-a-uuid"
 	client := &dialogClient{item: &chatv1.ChatDetails{
@@ -119,6 +124,12 @@ func TestDialogMatchIDResponse(t *testing.T) {
 		for _, path := range []string{"/api/v1/chats", "/api/v1/chats/" + chatID} {
 			t.Run(tt.name+" "+path, func(t *testing.T) {
 				client.item.MatchId = tt.id
+				client.item.UnreadCount, client.item.PeerLastReadMessageId = 0, nil
+				wantUnread, wantReadID := "0", "null"
+				if tt.id != nil {
+					client.item.UnreadCount, client.item.PeerLastReadMessageId = 2, new(readID)
+					wantUnread, wantReadID = "2", `"`+readID+`"`
+				}
 				req := httptest.NewRequest(http.MethodGet, path, nil)
 				req.AddCookie(&http.Cookie{Name: middleware.AccessCookieName, Value: "test-session"})
 				res := httptest.NewRecorder()
@@ -129,24 +140,27 @@ func TestDialogMatchIDResponse(t *testing.T) {
 				if tt.status != http.StatusOK {
 					return
 				}
+				type dialogJSON struct {
+					MatchID               json.RawMessage `json:"matchId"`
+					UnreadCount           json.RawMessage `json:"unreadCount"`
+					PeerLastReadMessageID json.RawMessage `json:"peerLastReadMessageId"`
+				}
 				var body struct {
-					MatchID json.RawMessage `json:"matchId"`
-					Items   []struct {
-						MatchID json.RawMessage `json:"matchId"`
-					} `json:"items"`
+					dialogJSON
+					Items []dialogJSON `json:"items"`
 				}
 				if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
 					t.Fatal(err)
 				}
-				got := body.MatchID
+				got := body.dialogJSON
 				if path == "/api/v1/chats" {
 					if len(body.Items) != 1 {
 						t.Fatalf("expected one chat, body = %s", res.Body)
 					}
-					got = body.Items[0].MatchID
+					got = body.Items[0]
 				}
-				if string(got) != tt.want {
-					t.Fatalf("matchId = %s, want %s", got, tt.want)
+				if string(got.MatchID) != tt.want || string(got.UnreadCount) != wantUnread || string(got.PeerLastReadMessageID) != wantReadID {
+					t.Fatalf("unexpected chat: %s", res.Body)
 				}
 			})
 		}

@@ -119,6 +119,10 @@ func eventFromChat(response *chatv1.ConnectResponse, diagnosticID string) (socke
 		return socketTypingEvent("typing.start", event.TypingStart)
 	case *chatv1.ConnectResponse_TypingStop:
 		return socketTypingEvent("typing.stop", event.TypingStop)
+	case *chatv1.ConnectResponse_ChatCreated:
+		return socketChatLifecycleEvent("chat.created", event.ChatCreated.GetChatId())
+	case *chatv1.ConnectResponse_ChatDeleted:
+		return socketChatLifecycleEvent("chat.deleted", event.ChatDeleted.GetChatId())
 	case *chatv1.ConnectResponse_Error:
 		failure := event.Error
 		if failure.GetCode() != "" && failure.GetMessage() != "" {
@@ -126,6 +130,13 @@ func eventFromChat(response *chatv1.ConnectResponse, diagnosticID string) (socke
 		}
 	}
 	return socketEvent{}, false
+}
+
+func socketChatLifecycleEvent(kind, chatID string) (socketEvent, bool) {
+	if !httpinput.IsUUID(chatID) {
+		return socketEvent{}, false
+	}
+	return socketEvent{Type: kind, Payload: socketChatLifecycle{ChatID: chatID}}, true
 }
 
 func socketMessageEvent(kind, requestID string, message *chatv1.Message) (socketEvent, bool) {

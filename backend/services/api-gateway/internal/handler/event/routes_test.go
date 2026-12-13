@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -95,6 +96,15 @@ func TestOpenEventMemberChat(t *testing.T) {
 			if resp.Code != tt.want || called != wantCall ||
 				tt.created && resp.Header().Get("Location") != "/api/v1/chats/"+chatID {
 				t.Fatalf("unexpected response (backend call: %t): %d %v %s", called, resp.Code, resp.Header(), resp.Body)
+			}
+			if resp.Code == http.StatusOK || resp.Code == http.StatusCreated {
+				var body map[string]json.RawMessage
+				if err := json.Unmarshal(resp.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				if string(body["unreadCount"]) != "0" || string(body["peerLastReadMessageId"]) != "null" {
+					t.Fatalf("unexpected read state: %s", resp.Body)
+				}
 			}
 		})
 	}
