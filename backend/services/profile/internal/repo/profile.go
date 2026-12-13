@@ -15,6 +15,7 @@ import (
 
 type Repository interface {
 	GetProfile(ctx context.Context, userID string) (dto.Profile, error)
+	GetProfilePreviews(ctx context.Context, viewerID string, userIDs []string) ([]dto.Profile, error)
 	ReplaceProfile(ctx context.Context, userID string, changes dto.Changes) (profile dto.Profile, created bool, err error)
 	UpdateProfile(ctx context.Context, userID string, changes dto.Changes) (dto.Profile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
@@ -22,6 +23,7 @@ type Repository interface {
 	SetResumeLink(ctx context.Context, userID string, link *string) error
 	GetCatalogTerms(ctx context.Context, kind dto.CatalogKind, ids []string) ([]dto.CatalogTerm, error)
 	ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
+	SearchTags(ctx context.Context, query dto.CatalogQuery) (dto.CatalogPage, error)
 	CreateCatalogTerm(ctx context.Context, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
 }
 
@@ -51,7 +53,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 	const query = `
 		SELECT p.id::text, p.user_id::text, p.first_name, p.last_name,
 		       p.academic_group, p.course, p.institute, p.description, p.image_s3_link,
-		       p.resume_s3_link,
+		       p.resume_s3_link, p.telegram, p.portfolio_url,
 		       p.profile_access::text, p.discovery_enabled, p.show_academic_group,
 		       p.created_at, p.updated_at,
 		       ARRAY(SELECT pt.tag_id::text FROM profile_tags pt
@@ -67,7 +69,7 @@ func getProfile(ctx context.Context, db profileQuerier, userID string) (dto.Prof
 	err := db.QueryRow(ctx, query, userID).Scan(
 		&profile.ID, &profile.UserID, &profile.FirstName, &profile.LastName,
 		&profile.AcademicGroup, &profile.Course, &profile.Institute, &profile.Description, &profile.AvatarLink,
-		&profile.ResumeLink,
+		&profile.ResumeLink, &profile.Telegram, &profile.PortfolioURL,
 		&profile.Privacy.ProfileAccess, &profile.Privacy.DiscoveryEnabled,
 		&profile.Privacy.ShowAcademicGroup, &profile.CreatedAt, &profile.UpdatedAt,
 		&profile.TagIDs, &profile.GoalIDs, &profile.InterestedEventIDs,
@@ -155,7 +157,8 @@ func (r *PostgresRepository) writeProfile(ctx context.Context, userID string, ch
 	var profile dto.Profile
 	var created bool
 	err := pgx.BeginFunc(ctx, r.db.Pool(), func(tx pgx.Tx) error {
-		if replace {
+		// A trusted caller may still provision a missing profile with university data.
+		if replace && changes.FirstName != nil && changes.LastName != nil {
 			tag, err := tx.Exec(ctx, `
 				INSERT INTO profiles (user_id, first_name, last_name)
 				VALUES ($1::text::uuid, $2, $3)
@@ -166,20 +169,27 @@ func (r *PostgresRepository) writeProfile(ctx context.Context, userID string, ch
 			created = tag.RowsAffected() == 1
 		}
 
+		var telegram, portfolioURL *string
+		if changes.Telegram != nil {
+			telegram = changes.Telegram.Value
+		}
+		if changes.PortfolioURL != nil {
+			portfolioURL = changes.PortfolioURL.Value
+		}
 		var profileID string
 		err := tx.QueryRow(ctx, `
 			UPDATE profiles SET
-				first_name = COALESCE($2, first_name),
-				last_name = COALESCE($3, last_name),
-				academic_group = CASE WHEN $8 THEN $4 ELSE COALESCE($4, academic_group) END,
-				course = CASE WHEN $8 THEN $5 ELSE COALESCE($5, course) END,
-				institute = CASE WHEN $8 THEN $6 ELSE COALESCE($6, institute) END,
-				description = CASE WHEN $8 THEN $7 ELSE COALESCE($7, description) END,
+				academic_group = CASE WHEN $6 THEN $2 ELSE academic_group END,
+				course = CASE WHEN $6 THEN $3 ELSE course END,
+				institute = CASE WHEN $6 THEN $4 ELSE institute END,
+				description = CASE WHEN $7 THEN $5 ELSE COALESCE($5, description) END,
+				telegram = CASE WHEN $7 OR $8 THEN $9 ELSE telegram END,
+				portfolio_url = CASE WHEN $7 OR $10 THEN $11 ELSE portfolio_url END,
 				updated_at = now()
 			WHERE user_id = $1::text::uuid
 			RETURNING id::text`,
-			userID, changes.FirstName, changes.LastName, changes.AcademicGroup, changes.Course,
-			changes.Institute, changes.Bio, replace,
+			userID, changes.AcademicGroup, changes.Course, changes.Institute, changes.Bio,
+			created, replace, changes.Telegram != nil, telegram, changes.PortfolioURL != nil, portfolioURL,
 		).Scan(&profileID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return profileerrors.ErrProfileNotFound
@@ -246,9 +256,18 @@ func catalogTable(kind dto.CatalogKind) (string, error) {
 	}
 }
 
-const catalogColumns = `term.id::text, term.title,
-	CASE WHEN term.event_id IS NULL THEN 'GLOBAL' ELSE 'EVENT' END AS scope,
-	COALESCE(term.event_id::text, '') AS event_id, term.origin`
+func catalogTagTypeColumn(kind dto.CatalogKind) string {
+	if kind == dto.CatalogTags {
+		return "term.type"
+	}
+	return "''::text"
+}
+
+func catalogColumns(kind dto.CatalogKind) string {
+	return `term.id::text, term.title,
+		CASE WHEN term.event_id IS NULL THEN 'GLOBAL' ELSE 'EVENT' END AS scope,
+		COALESCE(term.event_id::text, '') AS event_id, term.origin, ` + catalogTagTypeColumn(kind) + ` AS tag_type`
+}
 
 func (r *PostgresRepository) ListCatalog(ctx context.Context, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error) {
 	table, err := catalogTable(kind)
@@ -274,13 +293,14 @@ func (r *PostgresRepository) ListCatalog(ctx context.Context, kind dto.CatalogKi
 		return dto.CatalogPage{}, profileerrors.ErrDatabaseUnavailable
 	}
 
-	sql := "SELECT " + catalogColumns + " FROM " + table + ` term
+	sql := "SELECT " + catalogColumns(kind) + " FROM " + table + ` term
 		WHERE (term.event_id IS NULL OR term.event_id = NULLIF($1::text, '')::uuid)
 		  AND ($2::text = '' OR strpos(lower(term.title), lower($2)) > 0)
 		  AND ($3::uuid IS NULL OR term.id > $3)
+		  AND ($5::text = '' OR ` + catalogTagTypeColumn(kind) + ` = $5)
 		ORDER BY term.id
 		LIMIT $4`
-	rows, err := r.db.Pool().Query(ctx, sql, query.EventID, query.Query, after, query.Limit+1)
+	rows, err := r.db.Pool().Query(ctx, sql, query.EventID, query.Query, after, query.Limit+1, query.TagType)
 	if err != nil {
 		return dto.CatalogPage{}, fmt.Errorf("list %s catalog: %w", kind, err)
 	}
@@ -310,13 +330,18 @@ func (r *PostgresRepository) CreateCatalogTerm(ctx context.Context, kind dto.Cat
 		return dto.CatalogTerm{}, false, profileerrors.ErrDatabaseUnavailable
 	}
 
-	insert := "INSERT INTO " + table + ` AS term (title, event_id, origin)
-		VALUES ($1, $2::text::uuid, 'USER')
-		ON CONFLICT DO NOTHING
-		RETURNING ` + catalogColumns
+	columns, values := "title, event_id, origin", "$1, $2::text::uuid, 'SYSTEM'"
+	args := []any{term.Title, term.EventID}
+	if kind == dto.CatalogTags {
+		columns += ", type"
+		values += ", $3"
+		args = append(args, term.TagType)
+	}
+	insert := "INSERT INTO " + table + " AS term (" + columns + ") VALUES (" + values + ")" +
+		" ON CONFLICT DO NOTHING RETURNING " + catalogColumns(kind)
 	var result dto.CatalogTerm
-	err = r.db.Pool().QueryRow(ctx, insert, term.Title, term.EventID).
-		Scan(&result.ID, &result.Title, &result.Scope, &result.EventID, &result.Origin)
+	err = r.db.Pool().QueryRow(ctx, insert, args...).
+		Scan(&result.ID, &result.Title, &result.Scope, &result.EventID, &result.Origin, &result.TagType)
 	if err == nil {
 		return result, true, nil
 	}
@@ -325,11 +350,14 @@ func (r *PostgresRepository) CreateCatalogTerm(ctx context.Context, kind dto.Cat
 	}
 
 	// A separate statement can see the row inserted by a concurrent request.
-	selectExisting := "SELECT " + catalogColumns + " FROM " + table + ` term
+	selectExisting := "SELECT " + catalogColumns(kind) + " FROM " + table + ` term
 		WHERE term.event_id IS NOT DISTINCT FROM $2::text::uuid
 		  AND lower(btrim(term.title)) = lower(btrim($1::text))`
-	err = r.db.Pool().QueryRow(ctx, selectExisting, term.Title, term.EventID).
-		Scan(&result.ID, &result.Title, &result.Scope, &result.EventID, &result.Origin)
+	if kind == dto.CatalogTags {
+		selectExisting += " AND term.type = $3"
+	}
+	err = r.db.Pool().QueryRow(ctx, selectExisting, args...).
+		Scan(&result.ID, &result.Title, &result.Scope, &result.EventID, &result.Origin, &result.TagType)
 	if err != nil {
 		return dto.CatalogTerm{}, false, fmt.Errorf("read existing %s catalog term: %w", kind, err)
 	}
@@ -349,7 +377,7 @@ func (r *PostgresRepository) GetCatalogTerms(ctx context.Context, kind dto.Catal
 		return nil, profileerrors.ErrDatabaseUnavailable
 	}
 
-	query := "SELECT " + catalogColumns + `
+	query := "SELECT " + catalogColumns(kind) + `
 		FROM unnest($1::text[]) WITH ORDINALITY AS requested(id, position)
 		JOIN ` + table + ` term ON term.id = requested.id::uuid
 		ORDER BY requested.position`

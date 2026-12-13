@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	authv1 "github.com/lasagna67/mirea-match/backend/api/gen/auth/v1"
+	eventv1 "github.com/lasagna67/mirea-match/backend/api/gen/event/v1"
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/handler/profile"
 	"google.golang.org/grpc"
@@ -18,7 +19,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func newProfileRoutesOverGRPC(t *testing.T, upstream profilev1.ProfileServiceServer) http.Handler {
+func newProfileRoutesOverGRPC(t *testing.T, upstream profilev1.ProfileServiceServer, events ...eventv1.EventServiceServer) http.Handler {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -28,6 +29,10 @@ func newProfileRoutesOverGRPC(t *testing.T, upstream profilev1.ProfileServiceSer
 	server := grpc.NewServer()
 	profilev1.RegisterProfileServiceServer(server, upstream)
 	authv1.RegisterAuthServiceServer(server, testSessionAuthServer{})
+	if len(events) != 0 {
+		eventv1.RegisterEventServiceServer(server, events[0])
+		t.Setenv("API_GATEWAY_EVENT_GRPC_ADDR", listener.Addr().String())
+	}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 
@@ -65,9 +70,9 @@ func TestOwnProfileOverGRPC(t *testing.T) {
 		name, method, path, body string
 		want                     int
 	}{
-		{"create", http.MethodPut, "", `{"firstName":"Анна","lastName":"Иванова","institute":"ИТ","course":2,"academicGroup":"ИКБО","tagIds":[],"goalIds":[]}`, http.StatusCreated},
-		{"replace", http.MethodPut, "", `{"firstName":"Мария","lastName":"Иванова","institute":"ИТ","course":2,"academicGroup":"ИКБО","tagIds":[],"goalIds":[]}`, http.StatusOK},
-		{"patch", http.MethodPatch, "", `{"bio":"","tagIds":[]}`, http.StatusOK},
+		{"create", http.MethodPut, "", `{"tagIds":[],"goalIds":[]}`, http.StatusCreated},
+		{"replace", http.MethodPut, "", `{"tagIds":[],"goalIds":[],"telegram":"@anna_dev","portfolioUrl":"https://github.com/anna"}`, http.StatusOK},
+		{"patch", http.MethodPatch, "", `{"bio":"","tagIds":[],"telegram":null}`, http.StatusOK},
 		{"privacy", http.MethodPatch, "/privacy", `{"discoveryEnabled":false}`, http.StatusOK},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,11 +182,14 @@ func (s *testOwnProfileServer) GetOwnProfile(ctx context.Context, req *profilev1
 
 func (s *testOwnProfileServer) ReplaceOwnProfile(_ context.Context, req *profilev1.ReplaceOwnProfileRequest) (*profilev1.ReplaceOwnProfileResponse, error) {
 	changes := req.GetChanges()
-	if req.GetUserId() != eventActorID || changes.GetCourse() != 2 || changes.TagIds == nil || changes.GoalIds == nil {
+	if req.GetUserId() != eventActorID || changes.Course != nil || changes.FirstName != nil || changes.TagIds == nil || changes.GoalIds == nil {
 		return nil, status.Error(codes.InvalidArgument, "unexpected profile replacement")
 	}
+	if changes.Telegram != nil && (changes.Telegram.GetValue() != "@anna_dev" || changes.PortfolioUrl.GetValue() != "https://github.com/anna") {
+		return nil, status.Error(codes.InvalidArgument, "unexpected profile contacts")
+	}
 	return &profilev1.ReplaceOwnProfileResponse{
-		Created: changes.GetFirstName() == "Анна",
+		Created: changes.Telegram == nil,
 		Profile: &profilev1.OwnProfile{UserId: req.GetUserId(), State: "COMPLETE", Privacy: &profilev1.Privacy{}},
 	}, nil
 }
@@ -189,7 +197,8 @@ func (s *testOwnProfileServer) ReplaceOwnProfile(_ context.Context, req *profile
 func (s *testOwnProfileServer) UpdateOwnProfile(_ context.Context, req *profilev1.UpdateOwnProfileRequest) (*profilev1.UpdateOwnProfileResponse, error) {
 	changes := req.GetChanges()
 	if req.GetUserId() != eventActorID || changes == nil || changes.TagIds == nil || len(changes.TagIds.GetIds()) != 0 ||
-		changes.GoalIds != nil || changes.Course != nil || changes.Bio == nil || *changes.Bio != "" {
+		changes.GoalIds != nil || changes.Course != nil || changes.Bio == nil || *changes.Bio != "" ||
+		changes.Telegram == nil || changes.Telegram.Value != nil || changes.PortfolioUrl != nil {
 		return nil, status.Error(codes.InvalidArgument, "unexpected profile patch")
 	}
 	return &profilev1.UpdateOwnProfileResponse{Profile: &profilev1.OwnProfile{

@@ -10,6 +10,8 @@ type OwnProfile struct {
 	Course                  int      `json:"course,omitempty"`
 	AcademicGroup           string   `json:"academicGroup,omitempty"`
 	Bio                     *string  `json:"bio,omitempty"`
+	Telegram                *string  `json:"telegram"`
+	PortfolioURL            *string  `json:"portfolioUrl"`
 	TagIDs                  []string `json:"tagIds,omitempty"`
 	GoalIDs                 []string `json:"goalIds,omitempty"`
 	InterestedEventIDs      []string `json:"interestedEventIds,omitempty"`
@@ -34,6 +36,8 @@ type PublicProfile struct {
 	Course             int           `json:"course,omitempty"`
 	AcademicGroup      string        `json:"academicGroup,omitempty"`
 	Bio                *string       `json:"bio,omitempty"`
+	Telegram           *string       `json:"telegram,omitempty"`
+	PortfolioURL       *string       `json:"portfolioUrl,omitempty"`
 	Tags               []CatalogTerm `json:"tags"`
 	Goals              []CatalogTerm `json:"goals"`
 }
@@ -41,12 +45,11 @@ type PublicProfile struct {
 type CatalogTerm = httpdto.CatalogTerm
 
 type Changes struct {
-	FirstName          *string   `json:"firstName"`
-	LastName           *string   `json:"lastName"`
-	Institute          *string   `json:"institute"`
-	Course             *int      `json:"course"`
-	AcademicGroup      *string   `json:"academicGroup"`
 	Bio                *string   `json:"bio"`
+	Telegram           *string   `json:"telegram"`
+	PortfolioURL       *string   `json:"portfolioUrl"`
+	TelegramPresent    bool      `json:"-"`
+	PortfolioPresent   bool      `json:"-"`
 	TagIDs             *[]string `json:"tagIds"`
 	GoalIDs            *[]string `json:"goalIds"`
 	InterestedEventIDs *[]string `json:"interestedEventIds"`
@@ -75,6 +78,7 @@ type CatalogQuery struct {
 	EventID string
 	Cursor  string
 	Limit   int
+	Type    string
 }
 
 type CatalogPage struct {
@@ -86,4 +90,5 @@ type CatalogTermInput struct {
 	Title   string  `json:"title"`
 	Scope   string  `json:"scope"`
 	EventID *string `json:"eventId"`
+	Type    *string `json:"type"`
 }

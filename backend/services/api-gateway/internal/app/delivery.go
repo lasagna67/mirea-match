@@ -20,6 +20,11 @@ type Delivery struct {
 
 func NewDelivery(infra *Infra, authAllowedOrigins []string) *Delivery {
 	profiles := profile.NewGRPCHandler(infra.profiles)
+	events := event.NewGRPCHandler(infra.events, nil)
+	profiles.CheckCatalogEvent = func(ctx context.Context, userID, eventID string) error {
+		_, err := events.Backend.GetEvent(ctx, userID, eventID)
+		return err
+	}
 	authHandler := auth.NewGRPCHandler(infra.auth, authAllowedOrigins, func(ctx context.Context, userID string) (string, error) {
 		account, err := profiles.Profile.GetOwnProfile(ctx, userID)
 		if err != nil {
@@ -35,7 +40,7 @@ func NewDelivery(infra *Infra, authAllowedOrigins []string) *Delivery {
 	registerRoutes(infra.server.Mux(), routeDependencies{
 		auth:          authHandler,
 		chats:         chats,
-		events:        event.NewGRPCHandler(infra.events, nil),
+		events:        events,
 		profiles:      profiles,
 		moderation:    moderation.NewGRPCHandler(infra.moderation),
 		notifications: notification.NewGRPCHandler(infra.notifications),

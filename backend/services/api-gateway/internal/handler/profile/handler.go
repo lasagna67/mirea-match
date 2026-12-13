@@ -2,8 +2,9 @@ package profile
 
 import (
 	"context"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"net/http"
+
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
 type ProfileBackend interface {
@@ -26,9 +27,10 @@ type CatalogBackend interface {
 }
 
 type Handler struct {
-	Profile ProfileBackend
-	Catalog CatalogBackend
-	Avatar  AvatarBackend
+	Profile           ProfileBackend
+	Catalog           CatalogBackend
+	Avatar            AvatarBackend
+	CheckCatalogEvent func(ctx context.Context, userID, eventID string) error
 }
 
 func (h Handler) RegisterRoutes(mux *http.ServeMux) {
@@ -41,7 +43,7 @@ func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/me/profile/avatar", middleware.RequireCSRF(h.removeAvatar))
 	mux.HandleFunc("GET /api/v1/profiles/{userId}", h.getPublic)
 	mux.HandleFunc("GET /api/v1/tags", h.listCatalog(CatalogTags))
-	mux.HandleFunc("POST /api/v1/tags", middleware.RequireCSRF(h.createCatalogTerm(CatalogTags)))
+	mux.HandleFunc("POST /api/v1/tags", middleware.RequireAdmin(middleware.RequireCSRF(h.createCatalogTerm(CatalogTags))))
 	mux.HandleFunc("GET /api/v1/goals", h.listCatalog(CatalogGoals))
-	mux.HandleFunc("POST /api/v1/goals", middleware.RequireCSRF(h.createCatalogTerm(CatalogGoals)))
+	mux.HandleFunc("POST /api/v1/goals", middleware.RequireAdmin(middleware.RequireCSRF(h.createCatalogTerm(CatalogGoals))))
 }

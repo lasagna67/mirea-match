@@ -110,7 +110,7 @@ message GetPublicProfileResponse {
 
 message ReplaceOwnProfileRequest {
   string user_id = 1;
-  // First and last names are required when creating a profile.
+  // University-managed fields are supplied by trusted provisioning.
   ProfileChanges changes = 2;
 }
 
@@ -184,6 +184,8 @@ message ListCatalogRequest {
   string cursor = 5;
   // Zero uses the default of 20. Explicit limits must be 1 through 100.
   int32 limit = 6;
+  // Optional INTEREST or SKILL filter for tags.
+  string tag_type = 7;
 }
 
 message ListCatalogResponse {
@@ -198,6 +200,10 @@ message CreateCatalogTermRequest {
   // GLOBAL or EVENT. Event-scoped terms require event_id.
   string scope = 4;
   optional string event_id = 5;
+  // INTEREST or SKILL for tags. Must be omitted for goals.
+  optional string tag_type = 6;
+  // Verified session role supplied by the gateway.
+  string role = 7;
 }
 
 message CreateCatalogTermResponse {
@@ -222,6 +228,8 @@ message OwnProfile {
   Privacy privacy = 13;
   repeated string university_managed_fields = 14;
   optional string resume_url = 15;
+  optional string telegram = 16;
+  optional string portfolio_url = 17;
 }
 
 message PublicProfile {
@@ -236,6 +244,8 @@ message PublicProfile {
   repeated CatalogTerm tags = 9;
   repeated CatalogTerm goals = 10;
   optional string resume_url = 11;
+  optional string telegram = 12;
+  optional string portfolio_url = 13;
 }
 
 message ProfileChanges {
@@ -249,6 +259,13 @@ message ProfileChanges {
   IdList tag_ids = 7;
   IdList goal_ids = 8;
   IdList interested_event_ids = 9;
+  ContactChange telegram = 10;
+  ContactChange portfolio_url = 11;
+}
+
+// An omitted ContactChange keeps the value in PATCH; an empty message clears it.
+message ContactChange {
+  optional string value = 1;
 }
 
 message IdList {
@@ -279,6 +296,8 @@ message CatalogTerm {
   string scope = 3;
   optional string event_id = 4;
   string origin = 5;
+  // Set for tags. Goals have no type.
+  string tag_type = 6;
 }
 
 message BatchGetPublicProfilesRequest {
