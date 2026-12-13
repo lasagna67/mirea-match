@@ -306,6 +306,10 @@ func (s authStoreStub) FindCredentialsByID(_ context.Context, id string) (Creden
 	return s.findCredentialsByID(id)
 }
 
+func (s authStoreStub) ListStudentIDs(context.Context, string, string, int) ([]string, error) {
+	return nil, nil
+}
+
 func (s authStoreStub) CreateSession(_ context.Context, session StoredSession) error {
 	return s.createSession(session)
 }

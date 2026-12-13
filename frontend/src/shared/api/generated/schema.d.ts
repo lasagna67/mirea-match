@@ -1038,7 +1038,7 @@ export interface components {
             goals: components["schemas"]["CatalogTerm"][];
             sharedTagIds?: components["schemas"]["Id"][];
             sharedGoalIds?: components["schemas"]["Id"][];
-            gender: components["schemas"]["Gender"];
+            gender?: components["schemas"]["Gender"];
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
             firstName?: string;
             /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */

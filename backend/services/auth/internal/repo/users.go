@@ -53,6 +53,24 @@ func (r *Users) FindCredentialsByID(ctx context.Context, id string) (service.Cre
 	return scanCredentials(r.pool.QueryRow(ctx, query, id))
 }
 
+func (r *Users) ListStudentIDs(ctx context.Context, viewerID, afterID string, limit int) ([]string, error) {
+	const query = `
+		SELECT id::text FROM users
+		WHERE role = 'student' AND id <> $1::text::uuid
+		  AND ($2::text = '' OR id > NULLIF($2, '')::uuid)
+		ORDER BY id LIMIT $3
+	`
+	rows, err := r.pool.Query(ctx, query, viewerID, afterID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list students: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("read student IDs: %w", err)
+	}
+	return ids, nil
+}
+
 func scanCredentials(row pgx.Row) (service.Credentials, error) {
 	var credentials service.Credentials
 	err := row.Scan(append(userFields(&credentials.User), &credentials.PasswordHash)...)

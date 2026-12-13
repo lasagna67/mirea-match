@@ -2,4 +2,23 @@ syntax = "proto3";
 
 package match.v1;
 
+import "profile/v1/profile.proto";
+
 option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/match/v1;matchv1";
+
+service MatchService {
+  rpc ListDiscoveryCandidates(ListDiscoveryCandidatesRequest) returns (ListDiscoveryCandidatesResponse);
+}
+
+message ListDiscoveryCandidatesRequest {
+  string viewer_id = 1;
+  string mode = 2;
+  string event_id = 3;
+  string cursor = 4;
+  int32 limit = 5;
+}
+
+message ListDiscoveryCandidatesResponse {
+  repeated profile.v1.PublicProfile items = 1;
+  optional string next_cursor = 2;
+}

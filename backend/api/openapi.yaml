@@ -4148,7 +4148,6 @@ components:
       - displayName
       - tags
       - goals
-      - gender
       additionalProperties: false
     DiscoveryPage:
       type: object

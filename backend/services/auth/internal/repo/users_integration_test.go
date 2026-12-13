@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +57,39 @@ func TestUsersRepositoryPasswordUpdate(t *testing.T) {
 	}
 }
 
+func TestListStudentIDs(t *testing.T) {
+	ctx, store, pool := openUsersRepository(t)
+	viewer := createUserWithRole(t, ctx, store, pool, service.RoleStudent)
+	nonStudent := createUserWithRole(t, ctx, store, pool, service.RoleTeacher)
+	want := []string{
+		createUserWithRole(t, ctx, store, pool, service.RoleStudent).ID,
+		createUserWithRole(t, ctx, store, pool, service.RoleStudent).ID,
+	}
+	slices.Sort(want)
+	auth := service.NewAuth(store, nil)
+	var found []string
+	after := ""
+	for {
+		ids, more, err := auth.ListStudentIDs(ctx, viewer.ID, after, 1)
+		requireRepositoryError(t, err, nil)
+		if len(ids) == 1 {
+			after = ids[0]
+			if after == viewer.ID || after == nonStudent.ID {
+				t.Fatalf("unexpected candidate ID %s", after)
+			}
+			if slices.Contains(want, after) {
+				found = append(found, after)
+			}
+		}
+		if !more {
+			break
+		}
+	}
+	if !slices.Equal(found, want) {
+		t.Fatalf("student IDs = %v, want %v", found, want)
+	}
+}
+
 func openUsersRepository(t *testing.T) (context.Context, *repo.Users, *pgxpool.Pool) {
 	t.Helper()
 	dsn := os.Getenv("AUTH_TEST_POSTGRES_DSN")
@@ -74,9 +108,14 @@ func openUsersRepository(t *testing.T) (context.Context, *repo.Users, *pgxpool.P
 
 func createAuthUser(t *testing.T, ctx context.Context, store *repo.Users, pool *pgxpool.Pool) service.Credentials {
 	t.Helper()
+	return createUserWithRole(t, ctx, store, pool, service.RoleTeacher)
+}
+
+func createUserWithRole(t *testing.T, ctx context.Context, store *repo.Users, pool *pgxpool.Pool, role service.Role) service.Credentials {
+	t.Helper()
 	const hash = "test-password-hash"
 	email := rand.Text() + "@EXAMPLE.TEST"
-	user, err := store.CreateUser(ctx, email, hash, service.RoleTeacher)
+	user, err := store.CreateUser(ctx, email, hash, role)
 	requireRepositoryError(t, err, nil)
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

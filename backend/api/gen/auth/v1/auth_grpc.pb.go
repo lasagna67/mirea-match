@@ -25,6 +25,7 @@ const (
 	AuthService_Logout_FullMethodName         = "/auth.v1.AuthService/Logout"
 	AuthService_CurrentSession_FullMethodName = "/auth.v1.AuthService/CurrentSession"
 	AuthService_ChangePassword_FullMethodName = "/auth.v1.AuthService/ChangePassword"
+	AuthService_ListStudentIds_FullMethodName = "/auth.v1.AuthService/ListStudentIds"
 )
 
 // AuthServiceClient is the client API for AuthService service.
@@ -37,6 +38,8 @@ type AuthServiceClient interface {
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
 	CurrentSession(ctx context.Context, in *CurrentSessionRequest, opts ...grpc.CallOption) (*CurrentSessionResponse, error)
 	ChangePassword(ctx context.Context, in *ChangePasswordRequest, opts ...grpc.CallOption) (*ChangePasswordResponse, error)
+	// Internal candidate ID lookup for Match, using the verified viewer ID.
+	ListStudentIds(ctx context.Context, in *ListStudentIdsRequest, opts ...grpc.CallOption) (*ListStudentIdsResponse, error)
 }
 
 type authServiceClient struct {
@@ -107,6 +110,16 @@ func (c *authServiceClient) ChangePassword(ctx context.Context, in *ChangePasswo
 	return out, nil
 }
 
+func (c *authServiceClient) ListStudentIds(ctx context.Context, in *ListStudentIdsRequest, opts ...grpc.CallOption) (*ListStudentIdsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListStudentIdsResponse)
+	err := c.cc.Invoke(ctx, AuthService_ListStudentIds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthServiceServer is the server API for AuthService service.
 // All implementations must embed UnimplementedAuthServiceServer
 // for forward compatibility.
@@ -117,6 +130,8 @@ type AuthServiceServer interface {
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 	CurrentSession(context.Context, *CurrentSessionRequest) (*CurrentSessionResponse, error)
 	ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error)
+	// Internal candidate ID lookup for Match, using the verified viewer ID.
+	ListStudentIds(context.Context, *ListStudentIdsRequest) (*ListStudentIdsResponse, error)
 	mustEmbedUnimplementedAuthServiceServer()
 }
 
@@ -144,6 +159,9 @@ func (UnimplementedAuthServiceServer) CurrentSession(context.Context, *CurrentSe
 }
 func (UnimplementedAuthServiceServer) ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChangePassword not implemented")
+}
+func (UnimplementedAuthServiceServer) ListStudentIds(context.Context, *ListStudentIdsRequest) (*ListStudentIdsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListStudentIds not implemented")
 }
 func (UnimplementedAuthServiceServer) mustEmbedUnimplementedAuthServiceServer() {}
 func (UnimplementedAuthServiceServer) testEmbeddedByValue()                     {}
@@ -274,6 +292,24 @@ func _AuthService_ChangePassword_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthService_ListStudentIds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListStudentIdsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).ListStudentIds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_ListStudentIds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).ListStudentIds(ctx, req.(*ListStudentIdsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthService_ServiceDesc is the grpc.ServiceDesc for AuthService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -304,6 +340,10 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ChangePassword",
 			Handler:    _AuthService_ChangePassword_Handler,
+		},
+		{
+			MethodName: "ListStudentIds",
+			Handler:    _AuthService_ListStudentIds_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

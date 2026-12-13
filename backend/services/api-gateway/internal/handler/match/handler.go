@@ -2,16 +2,21 @@ package match
 
 import (
 	"context"
-	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 	"net/http"
+
+	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/middleware"
 )
 
 type Backend interface {
 	ListConfirmedMatches(ctx context.Context, userID string, pagination Pagination) (Page, error)
 	GetMatch(ctx context.Context, userID, matchID string) (Match, error)
-	ListDiscovery(ctx context.Context, userID string, query DiscoveryQuery) (DiscoveryPage, error)
+	DiscoveryBackend
 	ApplySwipe(ctx context.Context, userID, targetUserID, decision string) (*Match, error)
 	ListIncomingLikes(ctx context.Context, userID string, pagination Pagination) (IncomingLikePage, error)
+}
+
+type DiscoveryBackend interface {
+	ListDiscovery(ctx context.Context, userID string, query DiscoveryQuery) (DiscoveryPage, error)
 }
 
 type DismissalBackend interface {
@@ -25,6 +30,7 @@ type CancellationBackend interface {
 
 type Handler struct {
 	Backend       Backend
+	Discovery     DiscoveryBackend
 	Dismissals    DismissalBackend
 	Cancellations CancellationBackend
 }

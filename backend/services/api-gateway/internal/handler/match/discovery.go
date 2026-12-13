@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -15,16 +16,28 @@ import (
 )
 
 func (h Handler) listDiscovery(w http.ResponseWriter, r *http.Request) {
+	if !slices.Contains(middleware.Roles(r.Context()), "STUDENT") {
+		httpresponse.Forbidden(w, r)
+		return
+	}
 	query, err := readDiscoveryQuery(r.URL.RawQuery)
 	if err != nil {
 		httpresponse.BadRequest(w, r, err.Error())
 		return
 	}
-	if h.Backend == nil {
+	if r.URL.Query().Has("gender") {
 		httpresponse.Unavailable(w, r)
 		return
 	}
-	page, err := h.Backend.ListDiscovery(r.Context(), middleware.UserID(r.Context()), query)
+	backend := h.Discovery
+	if backend == nil {
+		backend = h.Backend
+	}
+	if backend == nil {
+		httpresponse.Unavailable(w, r)
+		return
+	}
+	page, err := backend.ListDiscovery(r.Context(), middleware.UserID(r.Context()), query)
 	if err != nil {
 		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity)
 		return

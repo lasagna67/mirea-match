@@ -840,6 +840,118 @@ func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_auth_v1_auth_proto_rawDescGZIP(), []int{14}
 }
 
+type ListStudentIdsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ViewerId      string                 `protobuf:"bytes,1,opt,name=viewer_id,json=viewerId,proto3" json:"viewer_id,omitempty"`
+	AfterId       string                 `protobuf:"bytes,2,opt,name=after_id,json=afterId,proto3" json:"after_id,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStudentIdsRequest) Reset() {
+	*x = ListStudentIdsRequest{}
+	mi := &file_auth_v1_auth_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStudentIdsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStudentIdsRequest) ProtoMessage() {}
+
+func (x *ListStudentIdsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_auth_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStudentIdsRequest.ProtoReflect.Descriptor instead.
+func (*ListStudentIdsRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListStudentIdsRequest) GetViewerId() string {
+	if x != nil {
+		return x.ViewerId
+	}
+	return ""
+}
+
+func (x *ListStudentIdsRequest) GetAfterId() string {
+	if x != nil {
+		return x.AfterId
+	}
+	return ""
+}
+
+func (x *ListStudentIdsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListStudentIdsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserIds       []string               `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	HasMore       bool                   `protobuf:"varint,2,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStudentIdsResponse) Reset() {
+	*x = ListStudentIdsResponse{}
+	mi := &file_auth_v1_auth_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStudentIdsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStudentIdsResponse) ProtoMessage() {}
+
+func (x *ListStudentIdsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_auth_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStudentIdsResponse.ProtoReflect.Descriptor instead.
+func (*ListStudentIdsResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListStudentIdsResponse) GetUserIds() []string {
+	if x != nil {
+		return x.UserIds
+	}
+	return nil
+}
+
+func (x *ListStudentIdsResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
 var File_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_proto_rawDesc = "" +
@@ -890,20 +1002,28 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12)\n" +
 	"\x10current_password\x18\x02 \x01(\tR\x0fcurrentPassword\x12!\n" +
 	"\fnew_password\x18\x03 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse*P\n" +
+	"\x16ChangePasswordResponse\"e\n" +
+	"\x15ListStudentIdsRequest\x12\x1b\n" +
+	"\tviewer_id\x18\x01 \x01(\tR\bviewerId\x12\x19\n" +
+	"\bafter_id\x18\x02 \x01(\tR\aafterId\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"N\n" +
+	"\x16ListStudentIdsResponse\x12\x19\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\x12\x19\n" +
+	"\bhas_more\x18\x02 \x01(\bR\ahasMore*P\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fROLE_STUDENT\x10\x01\x12\x10\n" +
 	"\fROLE_TEACHER\x10\x02\x12\x0e\n" +
 	"\n" +
-	"ROLE_ADMIN\x10\x032\xa5\x03\n" +
+	"ROLE_ADMIN\x10\x032\xf8\x03\n" +
 	"\vAuthService\x12?\n" +
 	"\bRegister\x12\x18.auth.v1.RegisterRequest\x1a\x19.auth.v1.RegisterResponse\x126\n" +
 	"\x05Login\x12\x15.auth.v1.LoginRequest\x1a\x16.auth.v1.LoginResponse\x12<\n" +
 	"\aRefresh\x12\x17.auth.v1.RefreshRequest\x1a\x18.auth.v1.RefreshResponse\x129\n" +
 	"\x06Logout\x12\x16.auth.v1.LogoutRequest\x1a\x17.auth.v1.LogoutResponse\x12Q\n" +
 	"\x0eCurrentSession\x12\x1e.auth.v1.CurrentSessionRequest\x1a\x1f.auth.v1.CurrentSessionResponse\x12Q\n" +
-	"\x0eChangePassword\x12\x1e.auth.v1.ChangePasswordRequest\x1a\x1f.auth.v1.ChangePasswordResponseBAZ?github.com/lasagna67/mirea-match/backend/api/gen/auth/v1;authv1b\x06proto3"
+	"\x0eChangePassword\x12\x1e.auth.v1.ChangePasswordRequest\x1a\x1f.auth.v1.ChangePasswordResponse\x12Q\n" +
+	"\x0eListStudentIds\x12\x1e.auth.v1.ListStudentIdsRequest\x1a\x1f.auth.v1.ListStudentIdsResponseBAZ?github.com/lasagna67/mirea-match/backend/api/gen/auth/v1;authv1b\x06proto3"
 
 var (
 	file_auth_v1_auth_proto_rawDescOnce sync.Once
@@ -918,7 +1038,7 @@ func file_auth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_auth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_auth_v1_auth_proto_goTypes = []any{
 	(Role)(0),                      // 0: auth.v1.Role
 	(*User)(nil),                   // 1: auth.v1.User
@@ -936,15 +1056,17 @@ var file_auth_v1_auth_proto_goTypes = []any{
 	(*CurrentSessionResponse)(nil), // 13: auth.v1.CurrentSessionResponse
 	(*ChangePasswordRequest)(nil),  // 14: auth.v1.ChangePasswordRequest
 	(*ChangePasswordResponse)(nil), // 15: auth.v1.ChangePasswordResponse
-	(*timestamppb.Timestamp)(nil),  // 16: google.protobuf.Timestamp
+	(*ListStudentIdsRequest)(nil),  // 16: auth.v1.ListStudentIdsRequest
+	(*ListStudentIdsResponse)(nil), // 17: auth.v1.ListStudentIdsResponse
+	(*timestamppb.Timestamp)(nil),  // 18: google.protobuf.Timestamp
 }
 var file_auth_v1_auth_proto_depIdxs = []int32{
 	0,  // 0: auth.v1.User.role:type_name -> auth.v1.Role
-	16, // 1: auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	16, // 2: auth.v1.User.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 1: auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	18, // 2: auth.v1.User.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: auth.v1.Session.user:type_name -> auth.v1.User
-	16, // 4: auth.v1.Session.access_expires_at:type_name -> google.protobuf.Timestamp
-	16, // 5: auth.v1.Session.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	18, // 4: auth.v1.Session.access_expires_at:type_name -> google.protobuf.Timestamp
+	18, // 5: auth.v1.Session.refresh_expires_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: auth.v1.IssuedSession.session:type_name -> auth.v1.Session
 	0,  // 7: auth.v1.RegisterRequest.role:type_name -> auth.v1.Role
 	1,  // 8: auth.v1.RegisterResponse.user:type_name -> auth.v1.User
@@ -957,14 +1079,16 @@ var file_auth_v1_auth_proto_depIdxs = []int32{
 	10, // 15: auth.v1.AuthService.Logout:input_type -> auth.v1.LogoutRequest
 	12, // 16: auth.v1.AuthService.CurrentSession:input_type -> auth.v1.CurrentSessionRequest
 	14, // 17: auth.v1.AuthService.ChangePassword:input_type -> auth.v1.ChangePasswordRequest
-	5,  // 18: auth.v1.AuthService.Register:output_type -> auth.v1.RegisterResponse
-	7,  // 19: auth.v1.AuthService.Login:output_type -> auth.v1.LoginResponse
-	9,  // 20: auth.v1.AuthService.Refresh:output_type -> auth.v1.RefreshResponse
-	11, // 21: auth.v1.AuthService.Logout:output_type -> auth.v1.LogoutResponse
-	13, // 22: auth.v1.AuthService.CurrentSession:output_type -> auth.v1.CurrentSessionResponse
-	15, // 23: auth.v1.AuthService.ChangePassword:output_type -> auth.v1.ChangePasswordResponse
-	18, // [18:24] is the sub-list for method output_type
-	12, // [12:18] is the sub-list for method input_type
+	16, // 18: auth.v1.AuthService.ListStudentIds:input_type -> auth.v1.ListStudentIdsRequest
+	5,  // 19: auth.v1.AuthService.Register:output_type -> auth.v1.RegisterResponse
+	7,  // 20: auth.v1.AuthService.Login:output_type -> auth.v1.LoginResponse
+	9,  // 21: auth.v1.AuthService.Refresh:output_type -> auth.v1.RefreshResponse
+	11, // 22: auth.v1.AuthService.Logout:output_type -> auth.v1.LogoutResponse
+	13, // 23: auth.v1.AuthService.CurrentSession:output_type -> auth.v1.CurrentSessionResponse
+	15, // 24: auth.v1.AuthService.ChangePassword:output_type -> auth.v1.ChangePasswordResponse
+	17, // 25: auth.v1.AuthService.ListStudentIds:output_type -> auth.v1.ListStudentIdsResponse
+	19, // [19:26] is the sub-list for method output_type
+	12, // [12:19] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	12, // [12:12] is the sub-list for extension extendee
 	0,  // [0:12] is the sub-list for field type_name
@@ -981,7 +1105,7 @@ func file_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_auth_proto_rawDesc), len(file_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   15,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -15,7 +15,7 @@ CREATE TABLE swipes (
     CONSTRAINT swipes_directed_pair_key UNIQUE (sender_id, receiver_id)
 );
 
-CREATE INDEX swipes_incoming_likes_idxON swipes (receiver_id, created_at DESC, id DESC) WHERE type = 'LIKE';
+CREATE INDEX swipes_incoming_likes_idx ON swipes (receiver_id, created_at DESC, id DESC) WHERE type = 'LIKE';
 
 CREATE TABLE matches (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
