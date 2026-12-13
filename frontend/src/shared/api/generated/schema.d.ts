@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Войти по email и паролю
-         * @description Проверяет существующую учётную запись в users/admins. Не создаёт пользователя. Ошибка входа одинакова для неверного email и пароля. Для совпадения email между таблицами требуется единая политика уникальности. Проверяет Origin.
+         * @description Проверяет существующую учётную запись в auth_db.users. Не создаёт пользователя. Email уникален без учёта регистра. Ошибка входа одинакова для неверного email и пароля. Проверяет Origin.
          */
         post: operations["login"];
         delete?: never;
@@ -98,7 +98,7 @@ export interface paths {
         get: operations["getOwnProfile"];
         /**
          * Заполнить или заменить свою анкету
-         * @description Передаёт полную форму. Если университет управляет полем, API допускает только значение из университетского источника. Пропущенные необязательные поля очищаются. Массивы содержат ID из справочников.
+         * @description Заменяет редактируемые поля; отсутствующие необязательные очищаются. Университетские поля запрещены в запросе. Статус COMPLETE вычисляется сервером; файлы загружаются отдельно.
          */
         put: operations["replaceOwnProfile"];
         post?: never;
@@ -107,7 +107,7 @@ export interface paths {
         head?: never;
         /**
          * Обновить поля своей анкеты
-         * @description Неуказанные поля сохраняются. Переданный массив заменяет список целиком, пустой массив очищает список. Поля, управляемые университетом, изменяются через подтверждённый источник.
+         * @description Неуказанные поля сохраняются; массивы заменяются целиком; null очищает nullable контакты. Университетские поля запрещены в запросе. Статус COMPLETE вычисляется сервером; файлы загружаются отдельно.
          */
         patch: operations["updateOwnProfile"];
         trace?: never;
@@ -121,7 +121,7 @@ export interface paths {
         };
         /**
          * Получить публичную анкету
-         * @description Profile применяет утверждённые правила видимости и выдаёт только разрешённые поля. Почта и идентификатор СДО не входят в публичное представление.
+         * @description Применяются discoveryEnabled, LINKS/MATCHES_ONLY и showAcademicGroup. Доступный кандидат в Discovery может открыть полную неприватную анкету до мэтча. Telegram/Portfolio только владелец или активный мэтч. Резюме — см. x-open-items. Email не возвращается.
          */
         get: operations["getPublicProfile"];
         put?: never;
@@ -163,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Получить ссылку для прямой загрузки аватара
-         * @description Ссылка действительна 15 минут и подписана на точный размер файла. Клиент отправляет файл напрямую в MinIO методом PUT по uploadUrl, передавая исходные байты в теле запроса. После успешного PUT клиент подтверждает загрузку по ключу objectKey.
+         * @description Ссылка действительна 15 минут и подписана на точный размер файла. Клиент отправляет файл напрямую в MinIO методом PUT по uploadUrl, передавая исходные байты в теле запроса. После успешного PUT клиент подтверждает загрузку по ключу objectKey. Совместимый маршрут для позиции 1.
          */
         post: operations["createProfileAvatarUploadUrl"];
         delete?: never;
@@ -182,11 +182,14 @@ export interface paths {
         get?: never;
         /**
          * Подтвердить загрузку аватара
-         * @description Принимает objectKey, выданный для текущего пользователя. Profile проверяет принадлежность ключа, наличие объекта, размер до 10 МиБ и формат по содержимому файла. Допустимы JPEG, PNG и WebP. Формат или размер вне этих ограничений дают 422. После успешного подтверждения клиент может перечитать GET /me/profile, чтобы получить avatarUrl для отображения.
+         * @description Принимает objectKey, выданный для текущего пользователя. Profile проверяет принадлежность ключа, наличие объекта, размер до 10 МиБ и формат по содержимому файла. Допустимы JPEG, PNG и WebP. Формат или размер вне этих ограничений дают 422. После успешного подтверждения клиент может перечитать GET /me/profile, чтобы получить avatarUrl для отображения. Совместимый маршрут для позиции 1; синхронизирует profile_photos и image_s3_link. Удаление первой фотографии продвигает следующую.
          */
         put: operations["uploadProfileAvatar"];
         post?: never;
-        /** Убрать фотографию анкеты */
+        /**
+         * Убрать фотографию анкеты
+         * @description Совместимый маршрут для позиции 1; синхронизирует profile_photos и image_s3_link. Удаление первой фотографии продвигает следующую.
+         */
         delete: operations["removeProfileAvatar"];
         options?: never;
         head?: never;
@@ -202,13 +205,13 @@ export interface paths {
         };
         /**
          * Получить теги для анкеты и поиска
-         * @description eventId включает значения, доступные в контексте мероприятия. Точный состав общего и событийного справочников согласовывается с командой.
+         * @description Без eventId — общие значения; с eventId — общие и значения выбранного события. Курсор привязан к фильтрам.
          */
         get: operations["listTags"];
         put?: never;
         /**
          * Добавить пользовательское значение в справочник «теги»
-         * @description Тот же нормализованный заголовок в той же области возвращает существующий ID. Право создавать значения в области события и окончательная политика нормализации остаются предметом решения.
+         * @description Только ADMIN. Тот же нормализованный заголовок в той же области и с тем же типом возвращает существующий ID (200); новый — 201. Обычный пользователь не создаёт значения.
          */
         post: operations["createTag"];
         delete?: never;
@@ -226,13 +229,13 @@ export interface paths {
         };
         /**
          * Получить цели для анкеты и поиска
-         * @description eventId включает значения, доступные в контексте мероприятия. Точный состав общего и событийного справочников согласовывается с командой.
+         * @description Без eventId — общие значения; с eventId — общие и значения выбранного события. Курсор привязан к фильтрам.
          */
         get: operations["listGoals"];
         put?: never;
         /**
          * Добавить пользовательское значение в справочник «цели»
-         * @description Тот же нормализованный заголовок в той же области возвращает существующий ID. Право создавать значения в области события и окончательная политика нормализации остаются предметом решения.
+         * @description Только ADMIN. Тот же нормализованный заголовок в той же области возвращает существующий ID (200); новый — 201. Обычный пользователь не создаёт значения.
          */
         post: operations["createGoal"];
         delete?: never;
@@ -250,7 +253,7 @@ export interface paths {
         };
         /**
          * Получить кандидатов для свайпов
-         * @description Фильтры внутри одного поля объединяются через ИЛИ, между полями — через И. Исключаются собственная анкета, недоступные анкеты и подтверждённые мэтчи во всех режимах, даже когда чат ещё создаётся. Режимы могут выступать пресетами фильтров. Сортировка и повторная выдача уточняются отдельно.
+         * @description STUDENT с COMPLETE и discoveryEnabled. FRIENDS: общие интересы, пол, сортировка по числу общих интересов; TEAM: навыки без приоритета по совпадениям; EVENTS: обязательный eventId, только участники, приоритет аналогичной цели. OR внутри фильтра, AND между. Собственная анкета, активные мэтчи и действующие свайпы исключаются. В FRIENDS tagId — INTEREST, в TEAM — SKILL. Запрашивающий должен быть студентом с COMPLETE; в EVENTS он также участник. Неучастник — 403; отсутствующее/прошедшее событие — 404. Стабильный порядок с UUID как tie-breaker. DISLIKE действует 7 дней; LIKE бессрочен; отменённые пары пока исключаются (x-open-items).
          */
         get: operations["listDiscoveryCandidates"];
         put?: never;
@@ -271,7 +274,7 @@ export interface paths {
         get?: never;
         /**
          * Сохранить свайп по анкете
-         * @description Текущий пользователь берётся из сессии. Один свайп на направленную пару; повтор идентичного свайпа не дублирует запись. При взаимном LIKE фиксируется один CONFIRMED мэтч на неупорядоченную пару. Запускается создание чата; если чат ещё отсутствует, клиент может вызвать POST /chats с matchId. Правила повторного свайпа согласовываются отдельно.
+         * @description Глобальный свайп по направленной паре, только STUDENT с COMPLETE на доступного студента. LIKE бессрочный; отзыв не поддерживается. DISLIKE действует 7 дней; повтор до истечения не продлевает срок. Встречный LIKE создаёт один CONFIRMED мэтч и outbox событие. Повтор без дубликатов; чат создаётся автоматически. Нельзя свайпать себя, активные и отменённые пары.
          */
         put: operations["applySwipe"];
         post?: never;
@@ -290,30 +293,10 @@ export interface paths {
         };
         /**
          * Получить входящие односторонние лайки
-         * @description Вариант с открытыми заявками. Принятие — встречный LIKE через /me/swipes/{targetUserId}. Отклонение реализуется встречным DISLIKE или отдельным скрытием, в зависимости от принятого решения.
+         * @description Доступные входящие LIKE; исключить активные мэтчи, отменённые пары и действующий встречный DISLIKE. Принять встречным LIKE, отклонить DISLIKE.
          */
         get: operations["listIncomingLikes"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/incoming-likes/{fromUserId}/dismissal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Скрыть входящую заявку
-         * @description Вариант A2. Исходный LIKE сохраняется и может привести к мэтчу при более позднем встречном свайпе. Повторное скрытие не меняет результат.
-         */
-        put: operations["dismissIncomingLike"];
         post?: never;
         delete?: never;
         options?: never;
@@ -328,7 +311,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Получить подтверждённые мэтчи */
+        /**
+         * Получить подтверждённые мэтчи
+         * @description Только активные CONFIRMED мэтчи текущего участника; чат может ещё создаваться.
+         */
         get: operations["listConfirmedMatches"];
         put?: never;
         post?: never;
@@ -347,7 +333,7 @@ export interface paths {
         };
         /**
          * Получить мэтч и состояние его чата
-         * @description Только участникам пары. chatId и chatStatus вычисляются по паре через Chat gRPC. Если чата ещё нет, PENDING означает отсутствие чата, а не статус мэтча; для CONFIRMED клиент может вызвать POST /chats. При сбое Chat возвращается 503, а не ложный PENDING.
+         * @description Только участникам пары. Для CONFIRMED chatStatus PENDING/READY определяется через Chat RPC по matchId; при сбое 503. Для CANCELED chatStatus и chatId null. Чат автоматически создаётся через Kafka.
          */
         get: operations["getMatch"];
         put?: never;
@@ -357,7 +343,7 @@ export interface paths {
         head?: never;
         /**
          * Отменить мэтч
-         * @description Включается только после решения по правилам отмены. Предлагается сохранить историю для участников и закрыть отправку новых сообщений.
+         * @description Любой участник может установить CANCELED; повтор идемпотентен. Контакты закрываются сразу; Chat получает событие отмены и удаляет связанный чат и историю, если нет независимого основания мероприятия. Ответ не означает завершения асинхронного удаления.
          */
         patch: operations["cancelMatch"];
         trace?: never;
@@ -371,15 +357,11 @@ export interface paths {
         };
         /**
          * Получить список личных диалогов
-         * @description Список личных чатов текущего пользователя, включая диалоги после мэтча и диалоги с участниками мероприятий. lastMessage может быть null.
+         * @description Личные чаты по мэтчу и мероприятиям. q — поиск по имени собеседника без учёта регистра. Сортировка по последнему сообщению (для пустого — createdAt), затем chatId; от новых к старым.
          */
         get: operations["listChats"];
         put?: never;
-        /**
-         * Создать личный чат после мэтча
-         * @description Текущий userId берётся из сессии. Match по matchId возвращает CONFIRMED и пару участников; постороннему доступ запрещён (404). CANCELED даёт 409. Chat создаёт один чат на каноническую пару UUID. Если автоматическое создание уже произошло, возвращает существующий чат (200), иначе 201. При повторном мэтче предлагается использовать прежний чат; правило требует согласования.
-         */
-        post: operations["createChat"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -435,7 +417,7 @@ export interface paths {
         };
         /**
          * Открыть WebSocket для всех диалогов сессии
-         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error.
+         * @description Gateway принимает HTTP/1.1 WebSocket Upgrade по полному пути /api/v1/ws/chat на origin веб-клиента. Браузер передаёт matcher_session автоматически. Gateway проверяет сессию через Auth и проверяет Origin на совпадение с origin приложения до Upgrade. Клиент использует одно соединение на сессию для всех чатов. Gateway преобразует JSON в protobuf и обратно через один двунаправленный gRPC-поток Chat Service. После Upgrade прикладные ошибки передаются событиями error. После отмены мэтча доступ проверяется при каждой команде; переподключение требует действующей сессии.
          */
         get: operations["connectChatWebSocket"];
         put?: never;
@@ -461,7 +443,7 @@ export interface paths {
         put?: never;
         /**
          * Создать и сразу опубликовать мероприятие
-         * @description Требуется роль ADMIN или TEACHER. Автор определяется из сессии. Дата события раньше текущей даты по Europe/Moscow даёт 422. Если передан Idempotency-Key, повтор с тем же телом возвращает исходный результат, а повтор с другим телом — 409.
+         * @description Требуется роль ADMIN или TEACHER. Автор определяется из сессии. Дата события раньше текущей даты по Europe/Moscow даёт 422. Если передан Idempotency-Key, повтор с тем же телом возвращает исходный результат, а повтор с другим телом — 409. isTag управляет автоматически создаваемым событийным тегом; tagIds — отдельные связанные теги справочника.
          */
         post: operations["createEvent"];
         delete?: never;
@@ -484,12 +466,16 @@ export interface paths {
         get: operations["getEvent"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Удалить своё мероприятие
+         * @description Только автор ADMIN/TEACHER. Удаление активного мероприятия исключает его из выдачи и участия, синхронизирует событийный тег; уже открытые event-диалоги сохраняются.
+         */
+        delete: operations["deleteEvent"];
         options?: never;
         head?: never;
         /**
          * Изменить своё мероприятие
-         * @description Доступно автору мероприятия с ролью ADMIN или TEACHER. Для завершившегося мероприятия возвращается 404. Перенос на дату раньше текущей даты по Europe/Moscow даёт 422.
+         * @description Доступно автору мероприятия с ролью ADMIN или TEACHER. Для завершившегося мероприятия возвращается 404. Перенос на дату раньше текущей даты по Europe/Moscow даёт 422. isTag управляет автоматически создаваемым событийным тегом; tagIds — отдельные связанные теги справочника.
          */
         patch: operations["updateEvent"];
         trace?: never;
@@ -503,7 +489,7 @@ export interface paths {
         };
         /**
          * Получить список участников
-         * @description Возвращает только разрешённую публичную проекцию профиля. Участие не означает, что студент ищет команду для события. Для завершившегося мероприятия возвращается 404.
+         * @description Возвращает только разрешённую публичную проекцию профиля. Участие не означает, что студент ищет команду для события. Для завершившегося мероприятия возвращается 404. В режиме EVENTS участие, а не interestedEventIds, является условием доступа к поиску.
          */
         get: operations["listEventMembers"];
         put?: never;
@@ -567,7 +553,7 @@ export interface paths {
         };
         /**
          * Получить личные уведомления
-         * @description Черновой контракт ленты. Категории, получатели анонсов и каналы доставки согласовываются отдельно. payload содержит ID доступных объектов.
+         * @description Лента только текущего получателя; unread=true фильтрует непрочитанные. Сортировка createdAt DESC, ID DESC. Категории включены по умолчанию; выключение влияет на будущие записи. Payload ID не предоставляет право доступа к ресурсу. unreadCount — число всех непрочитанных записей получателя. Сохраняется независимо от фильтра.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -628,7 +614,7 @@ export interface paths {
         get?: never;
         /**
          * Включить или выключить будущие уведомления
-         * @description Изменение применяется к появлению будущих уведомлений. Уже доставленные записи сохраняются.
+         * @description Изменение применяется к появлению будущих уведомлений. Уже доставленные записи сохраняются. Отключает будущие записи и Push по категории на всех устройствах; существующие записи сохраняются.
          */
         put: operations["setNotificationEnabled"];
         post?: never;
@@ -689,7 +675,7 @@ export interface paths {
         put?: never;
         /**
          * Пожаловаться на пользователя
-         * @description Автор жалобы определяется из сессии. MVP принимает жалобу на пользователя. Причины согласуются с модераторами и проверяются сервером. Gateway учитывает до пяти прошедших валидацию запросов на пользователя за последние 60 минут. При превышении лимита возвращается 429 с Retry-After.
+         * @description Автор жалобы определяется из сессии. MVP принимает жалобу на пользователя. Причины согласуются с модераторами и проверяются сервером. Gateway учитывает до пяти прошедших валидацию запросов на пользователя за последние 60 минут. При превышении лимита возвращается 429 с Retry-After. Перед сохранением проверяется существование targetUserId; self-report запрещён; причины из ReportReasonCode, описание до 1000 символов.
          */
         post: operations["createUserReport"];
         delete?: never;
@@ -734,9 +720,117 @@ export interface paths {
         head?: never;
         /**
          * Изменить статус жалобы
-         * @description Проверяет переход статуса. Для resolutionNote и записи действия администратора в журнал нужна миграция; текущая ERD содержит только reports.status и updated_at.
+         * @description Жалобы на пользователей, причины из report_reason, описание до 1000 символов. OPEN → IN_REVIEW/RESOLVED/DISMISSED; IN_REVIEW → RESOLVED/DISMISSED. Терминальные статусы не меняются; повтор текущего статуса безопасен. ADMIN рассматривает. 5 жалоб/60 мин.
          */
         patch: operations["updateAdminReportStatus"];
+        trace?: never;
+    };
+    "/me/profile/photos/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Получить URL загрузки фотографии
+         * @description Временный PUT URL MinIO на точный размер; ключ привязан к пользователю и позиции.
+         */
+        post: operations["createProfilePhotoUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/photos/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Подтвердить загрузку фотографии
+         * @description Проверить владельца, ключ, размер и содержимое. JPEG/PNG/WebP до 10 МиБ, позиция 1–3; заменяет слот, добавление только следующего слота.
+         */
+        put: operations["confirmProfilePhoto"];
+        post?: never;
+        /**
+         * Удалить фотографии
+         * @description Идемпотентно удалить привязку файла. Сдвинуть оставшиеся позиции, обновить аватар.
+         */
+        delete: operations["removeProfilePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/resume/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Получить URL загрузки резюме
+         * @description Временный PUT URL MinIO на точный размер; ключ привязан к пользователю. Предлагаемые PDF/10 МиБ — x-open-items.
+         */
+        post: operations["createProfileResumeUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Подтвердить загрузку резюме
+         * @description Проверить владельца, ключ, размер и содержимое. Предлагается PDF до 10 МиБ; сохранить ключ в resume_s3_link. Предыдущий объект очищать безопасно.
+         */
+        put: operations["confirmProfileResume"];
+        post?: never;
+        /**
+         * Удалить резюме
+         * @description Идемпотентно удалить привязку файла. Обнулить resume_s3_link.
+         */
+        delete: operations["removeProfileResume"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Отметить все уведомления прочитанными
+         * @description Только текущий получатель. Атомарно установить readAt у непрочитанных записей на момент запроса; не менять ранее прочитанные.
+         */
+        put: operations["markAllNotificationsRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -770,13 +864,12 @@ export interface components {
             userId: components["schemas"]["Id"];
             /** Format: email */
             email: string;
-            /** @description Роль аккаунта из auth_db.users.role. Для текущей модели возвращается один элемент. */
-            roles: components["schemas"]["Role"][];
             /**
              * @description Вычисляется по Profile через gRPC; для администратора без анкеты INCOMPLETE.
              * @enum {string}
              */
             profileState: "INCOMPLETE" | "COMPLETE";
+            role: components["schemas"]["Role"];
         };
         /** @description Тело ответа Auth. Access и refresh не возвращаются в JSON: выдаются HttpOnly cookie. */
         SessionInfo: {
@@ -794,14 +887,14 @@ export interface components {
             scope: components["schemas"]["CatalogScope"];
             eventId?: components["schemas"]["Id"];
             /**
-             * @description Не хранится в ERD; возвращается только при наличии источника/миграции.
+             * @description Источник значения из БД. USER может встречаться у исторических записей.
              * @enum {string}
              */
             origin?: "SYSTEM" | "USER";
         };
         CatalogTermCreate: {
             title: string;
-            /** @description GLOBAL поддерживается текущей ERD; EVENT требует хранения event_id в справочниках или отдельной таблицы. */
+            /** @description GLOBAL — общий справочник; EVENT — значение в контексте eventId. */
             scope: components["schemas"]["CatalogScope"];
             eventId?: components["schemas"]["Id"];
         };
@@ -819,63 +912,72 @@ export interface components {
             discoveryEnabled: boolean;
             showAcademicGroup: boolean;
             /** @enum {string} */
-            profileAccess?: "LINKS" | "MATCHES_ONLY";
+            profileAccess: "LINKS" | "MATCHES_ONLY";
         };
         ProfileReplace: {
-            firstName: string;
-            lastName: string;
-            institute: string;
-            course: number;
-            academicGroup: string;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
             /** @description ID из справочника; порядок массива соответствует position в таблице связи. */
             tagIds: components["schemas"]["Id"][];
             /** @description ID из справочника; порядок массива соответствует position в таблице связи. */
             goalIds: components["schemas"]["Id"][];
-            /** @description Связи custom_tags(profile_id, event_id); интерес к событию не равен участию. */
+            /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
+            gender: components["schemas"]["Gender"];
+            telegram?: string | null;
+            /** Format: uri */
+            portfolioUrl?: string | null;
         };
         ProfilePatch: {
-            firstName?: string;
-            lastName?: string;
-            institute?: string;
-            course?: number;
-            academicGroup?: string;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
             /** @description ID из справочника; порядок массива соответствует position в таблице связи. */
             tagIds?: components["schemas"]["Id"][];
             /** @description ID из справочника; порядок массива соответствует position в таблице связи. */
             goalIds?: components["schemas"]["Id"][];
-            /** @description Связи custom_tags(profile_id, event_id); интерес к событию не равен участию. */
+            /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
+            gender?: components["schemas"]["Gender"];
+            telegram?: string | null;
+            /** Format: uri */
+            portfolioUrl?: string | null;
         };
-        /** @description При INCOMPLETE часть полей анкеты может отсутствовать. universityManagedFields содержит поля, зафиксированные университетским источником. */
+        /** @description Состояние вычисляется сервером. Незавершённая анкета допускает null gender и пустые фото/описание/теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
         OwnProfile: {
             userId: components["schemas"]["Id"];
-            firstName?: string;
-            lastName?: string;
-            institute?: string;
-            course?: number;
-            academicGroup?: string;
+            readonly firstName?: string;
+            readonly lastName?: string;
+            readonly institute?: string;
+            readonly course?: number;
+            readonly academicGroup?: string;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
             /** @description ID из справочника; порядок массива соответствует position в таблице связи. */
             tagIds?: components["schemas"]["Id"][];
             /** @description ID из справочника; порядок массива соответствует position в таблице связи. */
             goalIds?: components["schemas"]["Id"][];
-            /** @description Связи custom_tags(profile_id, event_id); интерес к событию не равен участию. */
+            /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.image_s3_link; может быть null.
+             * @description URL первой фотографии; null, если фотографий нет. image_s3_link — совместимая проекция.
              */
             avatarUrl?: string | null;
             /** @enum {string} */
             state: "INCOMPLETE" | "COMPLETE";
             privacy: components["schemas"]["ProfilePrivacy"];
-            universityManagedFields?: ("firstName" | "lastName" | "institute" | "academicGroup" | "course")[];
+            /** @description Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать. */
+            universityManagedFields: ("firstName" | "lastName" | "institute" | "academicGroup" | "course")[];
+            gender: components["schemas"]["Gender"] | null;
+            telegram: string | null;
+            /** Format: uri */
+            portfolioUrl: string | null;
+            photos: components["schemas"]["ProfilePhoto"][];
+            /**
+             * Format: uri
+             * @description Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
+             */
+            resumeUrl: string | null;
         };
         PublicUserPreview: {
             userId: components["schemas"]["Id"];
@@ -891,7 +993,7 @@ export interface components {
             displayName: string;
             /**
              * Format: uri-reference
-             * @description URL формируется из profiles.image_s3_link; может быть null.
+             * @description URL первой фотографии; null, если фотографий нет. image_s3_link — совместимая проекция.
              */
             avatarUrl?: string | null;
             /** @description Опциональный признак; ERD не хранит подтверждение СДО. Не возвращать до появления доверенного источника. */
@@ -901,8 +1003,22 @@ export interface components {
             academicGroup?: string;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
-            tags: components["schemas"]["CatalogTerm"][];
+            tags: components["schemas"]["Tag"][];
             goals: components["schemas"]["CatalogTerm"][];
+            photos: components["schemas"]["ProfilePhoto"][];
+            /**
+             * Format: uri
+             * @description Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
+             */
+            resumeUrl?: string | null;
+            gender?: components["schemas"]["Gender"];
+            /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
+            telegram?: string | null;
+            /**
+             * Format: uri
+             * @description Только владелец или активный мэтч; иначе поле отсутствует.
+             */
+            portfolioUrl?: string | null;
         };
         ProfileCard: {
             userId: components["schemas"]["Id"];
@@ -918,10 +1034,15 @@ export interface components {
             course?: number;
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
-            tags: components["schemas"]["CatalogTerm"][];
+            tags: components["schemas"]["Tag"][];
             goals: components["schemas"]["CatalogTerm"][];
             sharedTagIds?: components["schemas"]["Id"][];
             sharedGoalIds?: components["schemas"]["Id"][];
+            gender: components["schemas"]["Gender"];
+            /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
+            firstName?: string;
+            /** @description Опциональное отдельное имя/фамилия для UI; не выделять из displayName по пробелу. */
+            lastName?: string;
         };
         DiscoveryPage: {
             items: components["schemas"]["ProfileCard"][];
@@ -954,11 +1075,11 @@ export interface components {
             matchId: components["schemas"]["Id"];
             participant: components["schemas"]["PublicUserPreview"];
             status: components["schemas"]["MatchStatus"];
-            /** @description Вычисляемое состояние чата: READY при наличии, PENDING при отсутствии. Не хранится в matches.status. */
-            chatStatus: components["schemas"]["ChatStatus"];
+            /** @description CONFIRMED: PENDING/READY; CANCELED: null. */
+            chatStatus: components["schemas"]["ChatStatus"] | null;
             chatId: components["schemas"]["Id"] | null;
             matchedAt: components["schemas"]["Timestamp"];
-        };
+        } & unknown;
         MatchPage: {
             items: components["schemas"]["Match"][];
             nextCursor: components["schemas"]["CursorOrNull"];
@@ -987,7 +1108,7 @@ export interface components {
             clientMessageId?: components["schemas"]["Id"];
             /** @description Соответствует messages.text. */
             text: string;
-            /** @description UUID сообщения в том же чате. Хранение связи требует расширения схемы Chat. */
+            /** @description UUID существующего сообщения в том же чате; проверка принадлежности выполняется Chat Service. */
             replyToId?: components["schemas"]["Id"] | null;
             /** @description Соответствует messages.created_at. */
             sentAt: components["schemas"]["Timestamp"];
@@ -998,7 +1119,7 @@ export interface components {
             text: string;
             sentAt: components["schemas"]["Timestamp"];
         };
-        /** @description lastMessage равно null у нового чата. Поля прочтения и readOnly зависят от включённых функций. */
+        /** @description Личный диалог; lastMessage null у нового чата. Курсоры прочтения обязательны. */
         Chat: {
             chatId: components["schemas"]["Id"];
             /** @description Идентификатор мэтча или null, если источник диалога неизвестен или диалог создан без мэтча. */
@@ -1008,9 +1129,9 @@ export interface components {
             participant: components["schemas"]["PublicUserPreview"];
             createdAt: components["schemas"]["Timestamp"];
             lastMessage: components["schemas"]["LastMessagePreview"] | null;
-            unreadCount?: number;
-            peerLastReadMessageId?: components["schemas"]["Id"] | null;
-            /** @description Для чатов, доступных только по мэтчу, вычисляется из его состояния, если включена отмена. */
+            unreadCount: number;
+            peerLastReadMessageId: components["schemas"]["Id"] | null;
+            /** @description При отмене мэтча чат удаляется, если нет независимого основания. Во время асинхронной очистки отправка запрещена. */
             readOnly?: boolean;
         };
         ChatPage: {
@@ -1032,6 +1153,11 @@ export interface components {
              */
             date: string;
             tagIds?: components["schemas"]["Id"][];
+            /**
+             * @description Создаёт/синхронизирует событийный тег в Profile.
+             * @default false
+             */
+            isTag: boolean;
         };
         EventPatch: {
             title?: string;
@@ -1042,6 +1168,8 @@ export interface components {
              */
             date?: string;
             tagIds?: components["schemas"]["Id"][];
+            /** @description Создаёт/синхронизирует событийный тег в Profile. */
+            isTag?: boolean;
         };
         EventCard: {
             eventId: components["schemas"]["Id"];
@@ -1057,7 +1185,10 @@ export interface components {
             memberCount: number;
             memberPreviews?: components["schemas"]["PublicUserPreview"][];
             joined: boolean;
-            tags?: components["schemas"]["CatalogTerm"][];
+            tags?: components["schemas"]["Tag"][];
+            /** @description Создаёт/синхронизирует событийный тег в Profile. */
+            isTag: boolean;
+            updatedAt: components["schemas"]["Timestamp"];
         };
         EventDetail: {
             eventId: components["schemas"]["Id"];
@@ -1073,8 +1204,11 @@ export interface components {
             memberCount: number;
             memberPreviews?: components["schemas"]["PublicUserPreview"][];
             joined: boolean;
-            tags?: components["schemas"]["CatalogTerm"][];
+            tags?: components["schemas"]["Tag"][];
             description: string;
+            /** @description Создаёт/синхронизирует событийный тег в Profile. */
+            isTag: boolean;
+            updatedAt: components["schemas"]["Timestamp"];
         };
         EventPage: {
             items: components["schemas"]["EventCard"][];
@@ -1098,8 +1232,7 @@ export interface components {
         };
         Notification: {
             notificationId: components["schemas"]["Id"];
-            /** @description notification_categories.code через локальный FK category_id. */
-            categoryCode: string;
+            categoryCode: components["schemas"]["NotificationCategoryCode"];
             title: string;
             content?: string;
             payload: components["schemas"]["NotificationContext"];
@@ -1109,9 +1242,11 @@ export interface components {
         NotificationPage: {
             items: components["schemas"]["Notification"][];
             nextCursor: components["schemas"]["CursorOrNull"];
+            /** @description Число всех непрочитанных уведомлений пользователя независимо от фильтра/страницы. */
+            unreadCount: number;
         };
         NotificationSetting: {
-            categoryCode: string;
+            categoryCode: components["schemas"]["NotificationCategoryCode"];
             title: string;
             enabled: boolean;
             /** @description Серверная политика по умолчанию; ERD не содержит default_enabled. */
@@ -1140,14 +1275,13 @@ export interface components {
             subscriptionId: components["schemas"]["Id"];
         };
         /**
-         * @description Предлагаемые значения API; ERD содержит enum report_status, но не перечисляет его значения. Сверить с миграциями.
+         * @description SQL report_status: open, in_review, resolved, dismissed; REST в верхнем регистре.
          * @enum {string}
          */
         ReportStatus: "OPEN" | "IN_REVIEW" | "RESOLVED" | "DISMISSED";
         CreateReport: {
             targetUserId: components["schemas"]["Id"];
-            /** @description Значение reports.reason (enum report_reason); точные значения в ERD не перечислены. */
-            reasonCode: string;
+            reasonCode: components["schemas"]["ReportReasonCode"];
             description?: string;
         };
         ReportReceipt: {
@@ -1159,12 +1293,11 @@ export interface components {
             reportId: components["schemas"]["Id"];
             reporterUserId: components["schemas"]["Id"];
             targetUserId: components["schemas"]["Id"];
-            reasonCode: string;
+            reasonCode: components["schemas"]["ReportReasonCode"];
             description?: string;
             status: components["schemas"]["ReportStatus"];
             createdAt: components["schemas"]["Timestamp"];
             updatedAt?: components["schemas"]["Timestamp"];
-            resolutionNote?: string;
         };
         AdminReportPage: {
             items: components["schemas"]["AdminReport"][];
@@ -1172,8 +1305,6 @@ export interface components {
         };
         UpdateReportStatus: {
             status: components["schemas"]["ReportStatus"];
-            /** @description Опциональная заметка, требует поля reports.resolution_note или отдельного журнала. */
-            resolutionNote?: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -1184,12 +1315,52 @@ export interface components {
         LoginResponse: components["schemas"]["SessionInfo"];
         RefreshResponse: components["schemas"]["SessionInfo"];
         MeResponse: components["schemas"]["SessionInfo"];
-        CreateChatRequest: {
-            matchId: components["schemas"]["Id"];
+        /** @enum {string} */
+        Gender: "MALE" | "FEMALE";
+        /** @enum {string} */
+        TagType: "INTEREST" | "SKILL";
+        Tag: {
+            id: components["schemas"]["Id"];
+            title: string;
+            scope: components["schemas"]["CatalogScope"];
+            eventId?: components["schemas"]["Id"];
+            /**
+             * @description Источник значения; USER может встречаться у исторических записей, создание доступно только ADMIN или доверенной межсервисной операции.
+             * @enum {string}
+             */
+            origin?: "SYSTEM" | "USER";
+            type: components["schemas"]["TagType"];
         };
-        CreateChatResponse: components["schemas"]["Chat"] & {
-            matchId?: components["schemas"]["Id"];
+        TagCreate: {
+            title: string;
+            /** @description GLOBAL — общий справочник; EVENT — значение в контексте eventId. */
+            scope: components["schemas"]["CatalogScope"];
+            eventId?: components["schemas"]["Id"];
+            type: components["schemas"]["TagType"];
         };
+        TagPage: {
+            items: components["schemas"]["Tag"][];
+            nextCursor: components["schemas"]["CursorOrNull"];
+        };
+        ProfilePhoto: {
+            id: components["schemas"]["Id"];
+            /** Format: uri-reference */
+            url: string;
+            position: number;
+        };
+        PhotoUploadURLRequest: {
+            /** @description Точный размер загружаемого файла в байтах. */
+            sizeBytes: number;
+            position: number;
+        };
+        ResumeUploadURLRequest: {
+            /** @description Точный размер. Предлагаемый лимит 10 МиБ (PDF); до согласования см. x-open-items. */
+            sizeBytes: number;
+        };
+        /** @enum {string} */
+        NotificationCategoryCode: "new_match" | "new_message" | "new_event" | "new_like" | "match_cancelled";
+        /** @enum {string} */
+        ReportReasonCode: "spam" | "insult" | "fake_profile" | "inappropriate_content" | "other";
     };
     responses: {
         /** @description Некорректный формат или несовместимые параметры запроса. */
@@ -1344,6 +1515,24 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
+        /** @description Неожиданная внутренняя ошибка сервера. */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "INTERNAL_ERROR",
+                 *         "message": "Внутренняя ошибка сервера.",
+                 *         "requestId": "req-9271fd8a"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
@@ -1392,10 +1581,8 @@ export interface operations {
                      *       "account": {
                      *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
                      *         "email": "anna@example.org",
-                     *         "roles": [
-                     *           "STUDENT"
-                     *         ],
-                     *         "profileState": "COMPLETE"
+                     *         "profileState": "COMPLETE",
+                     *         "role": "STUDENT"
                      *       },
                      *       "csrfToken": "demo-csrf-token",
                      *       "accessExpiresIn": 900
@@ -1408,6 +1595,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1439,6 +1627,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1472,10 +1661,8 @@ export interface operations {
                      *       "account": {
                      *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
                      *         "email": "anna@example.org",
-                     *         "roles": [
-                     *           "STUDENT"
-                     *         ],
-                     *         "profileState": "COMPLETE"
+                     *         "profileState": "COMPLETE",
+                     *         "role": "STUDENT"
                      *       },
                      *       "csrfToken": "demo-csrf-token",
                      *       "accessExpiresIn": 900
@@ -1488,6 +1675,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1513,10 +1701,8 @@ export interface operations {
                      *       "account": {
                      *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
                      *         "email": "anna@example.org",
-                     *         "roles": [
-                     *           "STUDENT"
-                     *         ],
-                     *         "profileState": "COMPLETE"
+                     *         "profileState": "COMPLETE",
+                     *         "role": "STUDENT"
                      *       },
                      *       "csrfToken": "demo-csrf-token",
                      *       "accessExpiresIn": 900
@@ -1526,6 +1712,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1554,7 +1741,8 @@ export interface operations {
                      *       "academicGroup": "ИКБО-10-25",
                      *       "bio": "Собираю команду на хакатон.",
                      *       "tagIds": [
-                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
                      *       ],
                      *       "goalIds": [
                      *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
@@ -1563,17 +1751,37 @@ export interface operations {
                      *         "692eb923-518b-4b6a-9c44-71ac6727497e"
                      *       ],
                      *       "state": "COMPLETE",
-                     *       "avatarUrl": null,
+                     *       "avatarUrl": "https://storage.example.com/photo.jpg",
                      *       "privacy": {
                      *         "discoveryEnabled": true,
-                     *         "showAcademicGroup": false
-                     *       }
+                     *         "showAcademicGroup": false,
+                     *         "profileAccess": "MATCHES_ONLY"
+                     *       },
+                     *       "gender": "FEMALE",
+                     *       "photos": [
+                     *         {
+                     *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
+                     *           "url": "https://storage.example.com/photo.jpg",
+                     *           "position": 1
+                     *         }
+                     *       ],
+                     *       "telegram": null,
+                     *       "portfolioUrl": null,
+                     *       "resumeUrl": null,
+                     *       "universityManagedFields": [
+                     *         "firstName",
+                     *         "lastName",
+                     *         "institute",
+                     *         "course",
+                     *         "academicGroup"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OwnProfile"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1588,21 +1796,18 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "firstName": "Анна",
-                 *       "lastName": "Петрова",
-                 *       "institute": "ИИТ",
-                 *       "course": 2,
-                 *       "academicGroup": "ИКБО-10-25",
                  *       "bio": "Собираю команду на хакатон.",
                  *       "tagIds": [
-                 *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
+                 *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
+                 *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
                  *       ],
                  *       "goalIds": [
                  *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
                  *       ],
                  *       "interestedEventIds": [
                  *         "692eb923-518b-4b6a-9c44-71ac6727497e"
-                 *       ]
+                 *       ],
+                 *       "gender": "FEMALE"
                  *     }
                  */
                 "application/json": components["schemas"]["ProfileReplace"];
@@ -1625,7 +1830,8 @@ export interface operations {
                      *       "academicGroup": "ИКБО-10-25",
                      *       "bio": "Собираю команду на хакатон.",
                      *       "tagIds": [
-                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
                      *       ],
                      *       "goalIds": [
                      *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
@@ -1634,17 +1840,36 @@ export interface operations {
                      *         "692eb923-518b-4b6a-9c44-71ac6727497e"
                      *       ],
                      *       "state": "COMPLETE",
-                     *       "avatarUrl": null,
+                     *       "avatarUrl": "https://storage.example.com/photo.jpg",
                      *       "privacy": {
                      *         "discoveryEnabled": true,
-                     *         "showAcademicGroup": false
-                     *       }
+                     *         "showAcademicGroup": false,
+                     *         "profileAccess": "MATCHES_ONLY"
+                     *       },
+                     *       "gender": "FEMALE",
+                     *       "photos": [
+                     *         {
+                     *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
+                     *           "url": "https://storage.example.com/photo.jpg",
+                     *           "position": 1
+                     *         }
+                     *       ],
+                     *       "telegram": null,
+                     *       "portfolioUrl": null,
+                     *       "resumeUrl": null,
+                     *       "universityManagedFields": [
+                     *         "firstName",
+                     *         "lastName",
+                     *         "institute",
+                     *         "course",
+                     *         "academicGroup"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OwnProfile"];
                 };
             };
-            /** @description Анкета создана. */
+            /** @description Анкета создана при наличии доверенных предзаполненных данных (совместимость прежнего контракта). Обычно профиль уже существует и возвращается 200. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1660,7 +1885,8 @@ export interface operations {
                      *       "academicGroup": "ИКБО-10-25",
                      *       "bio": "Собираю команду на хакатон.",
                      *       "tagIds": [
-                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
                      *       ],
                      *       "goalIds": [
                      *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
@@ -1669,11 +1895,30 @@ export interface operations {
                      *         "692eb923-518b-4b6a-9c44-71ac6727497e"
                      *       ],
                      *       "state": "COMPLETE",
-                     *       "avatarUrl": null,
+                     *       "avatarUrl": "https://storage.example.com/photo.jpg",
                      *       "privacy": {
                      *         "discoveryEnabled": true,
-                     *         "showAcademicGroup": false
-                     *       }
+                     *         "showAcademicGroup": false,
+                     *         "profileAccess": "MATCHES_ONLY"
+                     *       },
+                     *       "gender": "FEMALE",
+                     *       "photos": [
+                     *         {
+                     *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
+                     *           "url": "https://storage.example.com/photo.jpg",
+                     *           "position": 1
+                     *         }
+                     *       ],
+                     *       "telegram": null,
+                     *       "portfolioUrl": null,
+                     *       "resumeUrl": null,
+                     *       "universityManagedFields": [
+                     *         "firstName",
+                     *         "lastName",
+                     *         "institute",
+                     *         "course",
+                     *         "academicGroup"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OwnProfile"];
@@ -1682,8 +1927,10 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1724,7 +1971,8 @@ export interface operations {
                      *       "academicGroup": "ИКБО-10-25",
                      *       "bio": "Собираю команду на хакатон.",
                      *       "tagIds": [
-                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
+                     *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
                      *       ],
                      *       "goalIds": [
                      *         "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc93"
@@ -1733,11 +1981,30 @@ export interface operations {
                      *         "692eb923-518b-4b6a-9c44-71ac6727497e"
                      *       ],
                      *       "state": "COMPLETE",
-                     *       "avatarUrl": null,
+                     *       "avatarUrl": "https://storage.example.com/photo.jpg",
                      *       "privacy": {
                      *         "discoveryEnabled": true,
-                     *         "showAcademicGroup": false
-                     *       }
+                     *         "showAcademicGroup": false,
+                     *         "profileAccess": "MATCHES_ONLY"
+                     *       },
+                     *       "gender": "FEMALE",
+                     *       "photos": [
+                     *         {
+                     *           "id": "f48b72dd-f191-4d2a-abb8-13213955e997",
+                     *           "url": "https://storage.example.com/photo.jpg",
+                     *           "position": 1
+                     *         }
+                     *       ],
+                     *       "telegram": null,
+                     *       "portfolioUrl": null,
+                     *       "resumeUrl": null,
+                     *       "universityManagedFields": [
+                     *         "firstName",
+                     *         "lastName",
+                     *         "institute",
+                     *         "course",
+                     *         "academicGroup"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OwnProfile"];
@@ -1749,6 +2016,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1785,7 +2053,8 @@ export interface operations {
                      *         {
                      *           "id": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
                      *           "title": "Go",
-                     *           "scope": "GLOBAL"
+                     *           "scope": "GLOBAL",
+                     *           "type": "SKILL"
                      *         }
                      *       ],
                      *       "goals": [
@@ -1794,7 +2063,9 @@ export interface operations {
                      *           "title": "Ищу команду",
                      *           "scope": "GLOBAL"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "photos": [],
+                     *       "gender": "FEMALE"
                      *     }
                      */
                     "application/json": components["schemas"]["PublicProfile"];
@@ -1802,6 +2073,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1832,7 +2104,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "discoveryEnabled": true,
-                     *       "showAcademicGroup": false
+                     *       "showAcademicGroup": false,
+                     *       "profileAccess": "MATCHES_ONLY"
                      *     }
                      */
                     "application/json": components["schemas"]["ProfilePrivacy"];
@@ -1843,6 +2116,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1883,6 +2157,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1916,6 +2191,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -1938,12 +2214,15 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
     listTags: {
         parameters: {
             query?: {
+                /** @description INTEREST или SKILL. */
+                type?: components["schemas"]["TagType"];
                 /**
                  * @description Поиск по названию.
                  * @example Go
@@ -1983,18 +2262,20 @@ export interface operations {
                      *         {
                      *           "id": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
                      *           "title": "Go",
-                     *           "scope": "GLOBAL"
+                     *           "scope": "GLOBAL",
+                     *           "type": "SKILL"
                      *         }
                      *       ],
                      *       "nextCursor": null
                      *     }
                      */
-                    "application/json": components["schemas"]["CatalogTermPage"];
+                    "application/json": components["schemas"]["TagPage"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2010,10 +2291,11 @@ export interface operations {
                 /**
                  * @example {
                  *       "title": "Go",
-                 *       "scope": "GLOBAL"
+                 *       "scope": "GLOBAL",
+                 *       "type": "SKILL"
                  *     }
                  */
-                "application/json": components["schemas"]["CatalogTermCreate"];
+                "application/json": components["schemas"]["TagCreate"];
             };
         };
         responses: {
@@ -2027,10 +2309,11 @@ export interface operations {
                      * @example {
                      *       "id": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
                      *       "title": "Go",
-                     *       "scope": "GLOBAL"
+                     *       "scope": "GLOBAL",
+                     *       "type": "SKILL"
                      *     }
                      */
-                    "application/json": components["schemas"]["CatalogTerm"];
+                    "application/json": components["schemas"]["Tag"];
                 };
             };
             /** @description Создано значение с новым ID. */
@@ -2043,10 +2326,11 @@ export interface operations {
                      * @example {
                      *       "id": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
                      *       "title": "Go",
-                     *       "scope": "GLOBAL"
+                     *       "scope": "GLOBAL",
+                     *       "type": "SKILL"
                      *     }
                      */
-                    "application/json": components["schemas"]["CatalogTerm"];
+                    "application/json": components["schemas"]["Tag"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -2055,6 +2339,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2112,6 +2397,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2172,6 +2458,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2183,6 +2470,7 @@ export interface operations {
                  * @example TEAM
                  */
                 mode?: components["schemas"]["DiscoveryMode"];
+                gender?: components["schemas"]["Gender"];
                 /**
                  * @description Институты.
                  * @example [
@@ -2199,7 +2487,7 @@ export interface operations {
                  */
                 course?: number[];
                 /**
-                 * @description Выбранные теги.
+                 * @description UUID тегов; INTEREST в FRIENDS, SKILL в TEAM.
                  * @example [
                  *       "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
                  *     ]
@@ -2213,7 +2501,7 @@ export interface operations {
                  */
                 goalId?: components["schemas"]["Id"][];
                 /**
-                 * @description Искать студентов, заинтересованных в конкретном событии.
+                 * @description Обязателен при mode=EVENTS; участие проверяется в Event Service.
                  * @example 692eb923-518b-4b6a-9c44-71ac6727497e
                  */
                 eventId?: components["schemas"]["Id"];
@@ -2246,7 +2534,7 @@ export interface operations {
                      *         {
                      *           "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
                      *           "displayName": "Анна Петрова",
-                     *           "avatarUrl": null,
+                     *           "avatarUrl": "https://storage.example.com/photo.jpg",
                      *           "institute": "ИИТ",
                      *           "course": 2,
                      *           "bio": "Собираю команду на хакатон.",
@@ -2254,7 +2542,14 @@ export interface operations {
                      *             {
                      *               "id": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92",
                      *               "title": "Go",
-                     *               "scope": "GLOBAL"
+                     *               "scope": "GLOBAL",
+                     *               "type": "SKILL"
+                     *             },
+                     *             {
+                     *               "id": "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc98",
+                     *               "title": "Музыка",
+                     *               "scope": "GLOBAL",
+                     *               "type": "INTEREST"
                      *             }
                      *           ],
                      *           "goals": [
@@ -2266,7 +2561,8 @@ export interface operations {
                      *           ],
                      *           "sharedTagIds": [
                      *             "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
-                     *           ]
+                     *           ],
+                     *           "gender": "FEMALE"
                      *         }
                      *       ],
                      *       "nextCursor": null
@@ -2278,7 +2574,9 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2322,6 +2620,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2371,35 +2670,9 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    dismissIncomingLike: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /**
-                 * @description Отправитель входящего лайка.
-                 * @example d48b72dd-f191-4d2a-abb8-13213955e996
-                 */
-                fromUserId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Заявка скрыта. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2453,6 +2726,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2495,7 +2770,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2538,8 +2815,8 @@ export interface operations {
                      *         "avatarUrl": null
                      *       },
                      *       "status": "CANCELED",
-                     *       "chatStatus": "READY",
-                     *       "chatId": "16d9d59d-b262-4aaa-8256-012f477cf109",
+                     *       "chatStatus": null,
+                     *       "chatId": null,
                      *       "matchedAt": "2026-12-09T10:00:00Z"
                      *     }
                      */
@@ -2552,6 +2829,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2559,7 +2837,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Зарезервировано для поиска по имени собеседника. Пока не влияет на выдачу.
+                 * @description Поиск по имени собеседника без учёта регистра; курсор привязан к q.
                  * @example Анна
                  */
                 q?: string;
@@ -2598,7 +2876,9 @@ export interface operations {
                      *             "avatarUrl": null
                      *           },
                      *           "createdAt": "2026-12-09T10:00:00Z",
-                     *           "lastMessage": null
+                     *           "lastMessage": null,
+                     *           "unreadCount": 0,
+                     *           "peerLastReadMessageId": null
                      *         }
                      *       ],
                      *       "nextCursor": null
@@ -2609,76 +2889,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            503: components["responses"]["Unavailable"];
-        };
-    };
-    createChat: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "matchId": "78823658-a9dd-4f75-b38a-a4309ec0116a"
-                 *     }
-                 */
-                "application/json": components["schemas"]["CreateChatRequest"];
-            };
-        };
-        responses: {
-            /** @description Чат уже существует. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "chatId": "16d9d59d-b262-4aaa-8256-012f477cf109",
-                     *       "matchId": "78823658-a9dd-4f75-b38a-a4309ec0116a",
-                     *       "participant": {
-                     *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
-                     *         "displayName": "Анна Петрова",
-                     *         "avatarUrl": null
-                     *       },
-                     *       "createdAt": "2026-12-09T10:00:00Z",
-                     *       "lastMessage": null
-                     *     }
-                     */
-                    "application/json": components["schemas"]["CreateChatResponse"];
-                };
-            };
-            /** @description Чат создан. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "chatId": "16d9d59d-b262-4aaa-8256-012f477cf109",
-                     *       "matchId": "78823658-a9dd-4f75-b38a-a4309ec0116a",
-                     *       "participant": {
-                     *         "userId": "d48b72dd-f191-4d2a-abb8-13213955e996",
-                     *         "displayName": "Анна Петрова",
-                     *         "avatarUrl": null
-                     *       },
-                     *       "createdAt": "2026-12-09T10:00:00Z",
-                     *       "lastMessage": null
-                     *     }
-                     */
-                    "application/json": components["schemas"]["CreateChatResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2713,14 +2925,18 @@ export interface operations {
                      *         "avatarUrl": null
                      *       },
                      *       "createdAt": "2026-12-09T10:00:00Z",
-                     *       "lastMessage": null
+                     *       "lastMessage": null,
+                     *       "unreadCount": 0,
+                     *       "peerLastReadMessageId": null
                      *     }
                      */
                     "application/json": components["schemas"]["Chat"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2783,7 +2999,9 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2827,6 +3045,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2839,7 +3058,7 @@ export interface operations {
                  */
                 relation?: "created" | "joined";
                 /**
-                 * @description Теги мероприятий, если включена фильтрация по ним.
+                 * @description Фильтрация по UUID связанных тегов (OR внутри tagId).
                  * @example [
                  *       "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"
                  *     ]
@@ -2898,7 +3117,9 @@ export interface operations {
                      *               "displayName": "Анна Петрова",
                      *               "avatarUrl": null
                      *             }
-                     *           ]
+                     *           ],
+                     *           "isTag": false,
+                     *           "updatedAt": "2026-12-12T10:00:00Z"
                      *         }
                      *       ],
                      *       "nextCursor": null
@@ -2910,6 +3131,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2966,7 +3188,9 @@ export interface operations {
                      *           "avatarUrl": null
                      *         }
                      *       ],
-                     *       "description": "Собираемся в коворкинге после пар."
+                     *       "description": "Собираемся в коворкинге после пар.",
+                     *       "isTag": false,
+                     *       "updatedAt": "2026-12-12T10:00:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["EventDetail"];
@@ -2978,6 +3202,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3021,7 +3246,9 @@ export interface operations {
                      *           "avatarUrl": null
                      *         }
                      *       ],
-                     *       "description": "Собираемся в коворкинге после пар."
+                     *       "description": "Собираемся в коворкинге после пар.",
+                     *       "isTag": false,
+                     *       "updatedAt": "2026-12-12T10:00:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["EventDetail"];
@@ -3029,6 +3256,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description UUID мероприятия.
+                 * @example 692eb923-518b-4b6a-9c44-71ac6727497e
+                 */
+                eventId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3081,7 +3341,9 @@ export interface operations {
                      *           "avatarUrl": null
                      *         }
                      *       ],
-                     *       "description": "Собираемся в коворкинге после пар."
+                     *       "description": "Собираемся в коворкинге после пар.",
+                     *       "isTag": false,
+                     *       "updatedAt": "2026-12-12T10:00:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["EventDetail"];
@@ -3093,6 +3355,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3149,6 +3412,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3178,6 +3442,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3207,6 +3472,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3250,7 +3516,9 @@ export interface operations {
                      *         "avatarUrl": null
                      *       },
                      *       "createdAt": "2027-01-20T10:00:00Z",
-                     *       "lastMessage": null
+                     *       "lastMessage": null,
+                     *       "unreadCount": 0,
+                     *       "peerLastReadMessageId": null
                      *     }
                      */
                     "application/json": components["schemas"]["Chat"];
@@ -3260,6 +3528,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3309,7 +3578,8 @@ export interface operations {
                      *           "readAt": null
                      *         }
                      *       ],
-                     *       "nextCursor": null
+                     *       "nextCursor": null,
+                     *       "unreadCount": 1
                      *     }
                      */
                     "application/json": components["schemas"]["NotificationPage"];
@@ -3317,6 +3587,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3345,6 +3616,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3379,6 +3651,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3391,7 +3664,7 @@ export interface operations {
                  * @description Стабильный код категории из списка настроек.
                  * @example new_event
                  */
-                categoryCode: string;
+                categoryCode: components["schemas"]["NotificationCategoryCode"];
             };
             cookie?: never;
         };
@@ -3428,6 +3701,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3466,6 +3740,7 @@ export interface operations {
                 };
             };
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3491,6 +3766,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3536,6 +3812,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["UnprocessableContent"];
             429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3593,6 +3870,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3635,6 +3913,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3689,6 +3968,246 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createProfilePhotoUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sizeBytes": 123456,
+                 *       "position": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["PhotoUploadURLRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "uploadUrl": "https://storage.example.com/upload?signature=example",
+                     *       "objectKey": "example/object-key"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AvatarUploadURL"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    confirmProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "objectKey": "example/object-key"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AvatarUploadConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createProfileResumeUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sizeBytes": 123456
+                 *     }
+                 */
+                "application/json": components["schemas"]["ResumeUploadURLRequest"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "uploadUrl": "https://storage.example.com/upload?signature=example",
+                     *       "objectKey": "example/object-key"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AvatarUploadURL"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    confirmProfileResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "objectKey": "example/object-key"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AvatarUploadConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Успешно. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    removeProfileResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успешно. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableContent"];
+            500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
