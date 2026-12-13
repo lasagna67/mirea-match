@@ -55,6 +55,7 @@ func (b grpcProfile) GetPublicProfile(ctx context.Context, viewerID, profileUser
 		UserID: item.GetUserId(), DisplayName: item.GetDisplayName(), AvatarURL: item.AvatarUrl,
 		UniversityVerified: item.UniversityVerified, Institute: item.GetInstitute(), Course: int(item.GetCourse()),
 		AcademicGroup: item.GetAcademicGroup(), Bio: item.Bio, Tags: tags, Goals: goals,
+		Telegram: item.Telegram, PortfolioURL: item.PortfolioUrl,
 	}, nil
 }
 
@@ -101,14 +102,15 @@ func (b grpcProfile) UpdatePrivacy(ctx context.Context, userID string, changes P
 
 func toGRPCChanges(changes Changes) *profilev1.ProfileChanges {
 	result := &profilev1.ProfileChanges{
-		FirstName: changes.FirstName, LastName: changes.LastName, Institute: changes.Institute,
-		AcademicGroup: changes.AcademicGroup, Bio: changes.Bio,
+		Bio:    changes.Bio,
 		TagIds: toGRPCIDs(changes.TagIDs), GoalIds: toGRPCIDs(changes.GoalIDs),
 		InterestedEventIds: toGRPCIDs(changes.InterestedEventIDs),
 	}
-	if changes.Course != nil {
-		course := int32(*changes.Course)
-		result.Course = &course
+	if changes.TelegramPresent {
+		result.Telegram = &profilev1.ContactChange{Value: changes.Telegram}
+	}
+	if changes.PortfolioPresent {
+		result.PortfolioUrl = &profilev1.ContactChange{Value: changes.PortfolioURL}
 	}
 	return result
 }
@@ -132,6 +134,7 @@ func fromGRPCOwnProfile(item *profilev1.OwnProfile) (OwnProfile, error) {
 		UserID: item.GetUserId(), FirstName: item.GetFirstName(), LastName: item.GetLastName(),
 		Institute: item.GetInstitute(), Course: int(item.GetCourse()), AcademicGroup: item.GetAcademicGroup(),
 		Bio: item.Bio, TagIDs: item.GetTagIds(), GoalIDs: item.GetGoalIds(),
+		Telegram: item.Telegram, PortfolioURL: item.PortfolioUrl,
 		InterestedEventIDs: item.GetInterestedEventIds(), AvatarURL: item.AvatarUrl,
 		State: item.GetState(), UniversityManagedFields: item.GetUniversityManagedFields(), Privacy: privacy,
 	}, nil

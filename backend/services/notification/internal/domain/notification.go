@@ -35,12 +35,12 @@ func (n Notification) Validate() error {
 }
 
 type NotificationContext struct {
-	UserID    *string
-	EventID   *string
-	MatchID   *string
-	ChatID    *string
-	MessageID *string
-	ReportID  *string
+	UserID    *string `json:"userId,omitempty"`
+	EventID   *string `json:"eventId,omitempty"`
+	MatchID   *string `json:"matchId,omitempty"`
+	ChatID    *string `json:"chatId,omitempty"`
+	MessageID *string `json:"messageId,omitempty"`
+	ReportID  *string `json:"reportId,omitempty"`
 }
 
 func (c NotificationContext) Validate() error {

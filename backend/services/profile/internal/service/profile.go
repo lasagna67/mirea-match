@@ -18,6 +18,7 @@ import (
 type Service interface {
 	GetOwnProfile(ctx context.Context, userID string) (dto.OwnProfile, error)
 	GetPublicProfile(ctx context.Context, viewerID, profileUserID string) (dto.PublicProfile, error)
+	BatchGetPublicProfiles(ctx context.Context, viewerID string, userIDs []string) ([]dto.PublicProfilePreview, error)
 	ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (result dto.OwnProfile, created bool, err error)
 	UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error)
 	UpdatePrivacy(ctx context.Context, userID string, changes dto.PrivacyChanges) (dto.Privacy, error)
@@ -32,7 +33,7 @@ type Service interface {
 	UploadResume(ctx context.Context, userID string, objectKey string) (string, error)
 	RemoveResume(ctx context.Context, userID string) error
 	ListCatalog(ctx context.Context, userID string, kind dto.CatalogKind, query dto.CatalogQuery) (dto.CatalogPage, error)
-	CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
+	CreateCatalogTerm(ctx context.Context, userID, role string, kind dto.CatalogKind, term dto.CatalogTermInput) (result dto.CatalogTerm, created bool, err error)
 }
 
 type MatchCheck func(ctx context.Context, viewerID, profileUserID string) (bool, error)
@@ -76,6 +77,9 @@ func (s *ProfileService) GetOwnProfile(ctx context.Context, userID string) (dto.
 }
 
 func (s *ProfileService) ReplaceOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, bool, error) {
+	if err := validateContactChanges(changes); err != nil {
+		return dto.OwnProfile{}, false, err
+	}
 	profile, created, err := s.repository.ReplaceProfile(ctx, userID, changes)
 	if err != nil {
 		return dto.OwnProfile{}, false, err
@@ -85,6 +89,9 @@ func (s *ProfileService) ReplaceOwnProfile(ctx context.Context, userID string, c
 }
 
 func (s *ProfileService) UpdateOwnProfile(ctx context.Context, userID string, changes dto.Changes) (dto.OwnProfile, error) {
+	if err := validateContactChanges(changes); err != nil {
+		return dto.OwnProfile{}, err
+	}
 	profile, err := s.repository.UpdateProfile(ctx, userID, changes)
 	if err != nil {
 		return dto.OwnProfile{}, err
@@ -126,18 +133,31 @@ func (s *ProfileService) ListCatalog(ctx context.Context, userID string, kind dt
 	if query.Limit == 0 {
 		query.Limit = 20
 	}
-	if query.Limit < 1 || query.Limit > 100 || !utf8.ValidString(query.Query) || utf8.RuneCountInString(query.Query) > 80 {
+	if query.Limit < 1 || query.Limit > 100 || !utf8.ValidString(query.Query) ||
+		utf8.RuneCountInString(query.Query) > 80 || strings.ContainsRune(query.Query, 0) {
 		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
 	if query.EventID != "" && !validCatalogEventID(query.EventID) {
 		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
 	}
+	if query.TagType != "" && (kind != dto.CatalogTags || !validTagType(query.TagType)) {
+		return dto.CatalogPage{}, profileerrors.ErrInvalidCatalogInput
+	}
+	if kind == dto.CatalogTags && (query.Query != "" || query.TagType != "" || query.EventID != "") {
+		return s.repository.SearchTags(ctx, query)
+	}
 	return s.repository.ListCatalog(ctx, kind, query)
 }
 
-func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID string, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
+func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID, role string, kind dto.CatalogKind, term dto.CatalogTermInput) (dto.CatalogTerm, bool, error) {
 	if userID == "" {
 		return dto.CatalogTerm{}, false, profileerrors.ErrViewerRequired
+	}
+	if role != "ADMIN" {
+		return dto.CatalogTerm{}, false, profileerrors.ErrCatalogAdminRequired
+	}
+	if kind == dto.CatalogTags && !validTagType(term.TagType) || kind != dto.CatalogTags && term.TagType != "" {
+		return dto.CatalogTerm{}, false, profileerrors.ErrInvalidCatalogInput
 	}
 	term.Title = strings.TrimSpace(term.Title)
 	if !utf8.ValidString(term.Title) || term.Title == "" || utf8.RuneCountInString(term.Title) > 80 {
@@ -158,6 +178,10 @@ func (s *ProfileService) CreateCatalogTerm(ctx context.Context, userID string, k
 	return s.repository.CreateCatalogTerm(ctx, kind, term)
 }
 
+func validTagType(tagType dto.TagType) bool {
+	return tagType == dto.TagInterest || tagType == dto.TagSkill
+}
+
 func validCatalogEventID(id string) bool {
 	var value pgtype.UUID
 	return value.Scan(id) == nil
@@ -169,6 +193,8 @@ func ownProfile(profile dto.Profile) dto.OwnProfile {
 		FirstName:          profile.FirstName,
 		LastName:           profile.LastName,
 		Bio:                profile.Description,
+		Telegram:           profile.Telegram,
+		PortfolioURL:       profile.PortfolioURL,
 		TagIDs:             profile.TagIDs,
 		GoalIDs:            profile.GoalIDs,
 		InterestedEventIDs: profile.InterestedEventIDs,
@@ -202,11 +228,12 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	if err != nil {
 		return dto.PublicProfile{}, err
 	}
-	if err := s.checkPublicAccess(ctx, viewerID, profile); err != nil {
+	canSeeContacts, err := s.checkPublicAccess(ctx, viewerID, profile)
+	if err != nil {
 		return dto.PublicProfile{}, err
 	}
 
-	displayName := strings.TrimSpace(strings.TrimSpace(profile.FirstName) + " " + strings.TrimSpace(profile.LastName))
+	displayName := profileDisplayName(profile)
 	if displayName == "" {
 		return dto.PublicProfile{}, profileerrors.ErrProfileNotFound
 	}
@@ -246,25 +273,37 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	if profile.Privacy.ShowAcademicGroup && profile.AcademicGroup != nil {
 		result.AcademicGroup = *profile.AcademicGroup
 	}
+	if canSeeContacts {
+		result.Telegram = profile.Telegram
+		result.PortfolioURL = profile.PortfolioURL
+	}
 	return result, nil
 }
 
-func (s *ProfileService) checkPublicAccess(ctx context.Context, viewerID string, profile dto.Profile) error {
-	if strings.EqualFold(viewerID, profile.UserID) || profile.Privacy.ProfileAccess == "LINKS" {
-		return nil
+// checkPublicAccess also reports whether the viewer may see contact fields.
+func (s *ProfileService) checkPublicAccess(ctx context.Context, viewerID string, profile dto.Profile) (bool, error) {
+	if strings.EqualFold(viewerID, profile.UserID) {
+		return true, nil
+	}
+	if profile.Privacy.ProfileAccess == "LINKS" {
+		if s.hasActiveMatch == nil || (profile.Telegram == nil && profile.PortfolioURL == nil) {
+			return false, nil
+		}
+		matched, err := s.hasActiveMatch(ctx, viewerID, profile.UserID)
+		return matched && err == nil, nil
 	}
 	if profile.Privacy.ProfileAccess != "MATCHES_ONLY" {
-		return profileerrors.ErrProfileNotFound
+		return false, profileerrors.ErrProfileNotFound
 	}
 	if s.hasActiveMatch == nil {
-		return profileerrors.ErrMatchCheckUnavailable
+		return false, profileerrors.ErrMatchCheckUnavailable
 	}
 	matched, err := s.hasActiveMatch(ctx, viewerID, profile.UserID)
 	if err != nil {
-		return fmt.Errorf("%w: %w", profileerrors.ErrMatchCheckUnavailable, err)
+		return false, fmt.Errorf("%w: %w", profileerrors.ErrMatchCheckUnavailable, err)
 	}
 	if !matched {
-		return profileerrors.ErrProfileNotFound
+		return false, profileerrors.ErrProfileNotFound
 	}
-	return nil
+	return true, nil
 }

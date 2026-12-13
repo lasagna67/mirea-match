@@ -1,0 +1,519 @@
+Go
+Python
+Java
+JavaScript
+TypeScript
+C
+C++
+C#
+Rust
+Kotlin
+Swift
+PHP
+Ruby
+Dart
+Scala
+R
+Julia
+Lua
+Perl
+Haskell
+Elixir
+Erlang
+OCaml
+F#
+Objective-C
+Solidity
+Zig
+Fortran
+MATLAB
+Bash
+PowerShell
+SQL
+Assembly x86-64
+Assembly ARM
+Verilog
+VHDL
+SystemVerilog
+Scratch
+Groovy
+Clojure
+REST API
+gRPC
+Protocol Buffers
+WebSocket
+GraphQL
+JSON-RPC
+OpenAPI
+AsyncAPI
+OAuth 2.0
+OpenID Connect
+JWT
+HTTP
+HTTP/2
+TCP/IP
+UDP
+TLS
+Server-Sent Events
+Gin
+Echo (Go)
+Fiber
+Chi
+net/http (Go)
+Django
+Django REST Framework
+FastAPI
+Flask
+Spring Boot
+Spring Security
+ASP.NET Core
+Express.js
+NestJS
+Koa
+Laravel
+Symfony
+Ruby on Rails
+Actix Web
+Axum
+Tonic (Rust)
+Node.js
+Bun
+Deno
+Socket.IO
+Celery
+Pydantic
+SQLAlchemy
+GORM
+pgx
+sqlc
+Hibernate
+Prisma
+HTML
+CSS
+Sass
+Tailwind CSS
+Bootstrap
+React
+Next.js
+Vue.js
+Nuxt
+Angular
+Svelte
+SvelteKit
+SolidJS
+Vite
+Webpack
+Rollup
+esbuild
+Redux Toolkit
+Zustand
+Pinia
+TanStack Query
+React Router
+React Hook Form
+Storybook
+Web Components
+Canvas API
+SVG
+WebGL
+Three.js
+WebAssembly
+PWA
+Адаптивная вёрстка
+Семантическая вёрстка
+Веб-доступность (WCAG)
+CSS-анимации
+CSS Grid
+Flexbox
+React Native
+Flutter
+Jetpack Compose
+Android SDK
+SwiftUI
+UIKit
+Room
+Core Data
+Kotlin Multiplatform
+Expo
+Ionic
+Capacitor
+Electron
+PostgreSQL
+MySQL
+MariaDB
+SQLite
+MongoDB
+Redis
+ClickHouse
+Cassandra
+ScyllaDB
+Elasticsearch
+OpenSearch
+Neo4j
+DuckDB
+TimescaleDB
+InfluxDB
+Microsoft SQL Server
+Oracle Database
+Apache Kafka
+RabbitMQ
+NATS
+Apache Pulsar
+Apache Flink
+Apache Spark
+Apache Airflow
+dbt
+MinIO
+S3 API
+ETL
+ELT
+Нормализация баз данных
+Проектирование схем БД
+SQL-индексы
+Оптимизация SQL-запросов
+Транзакции SQL
+Репликация баз данных
+Партиционирование данных
+Курсорная пагинация
+PL/pgSQL
+Миграции БД
+Полнотекстовый поиск
+Git
+GitHub Actions
+GitLab CI/CD
+Jenkins
+TeamCity
+Docker
+Docker Compose
+Kubernetes
+Helm
+Kustomize
+Argo CD
+Terraform
+OpenTofu
+Ansible
+Packer
+Vagrant
+Linux-администрирование
+Nginx
+HAProxy
+Traefik
+Envoy
+Prometheus
+Grafana
+Loki
+OpenTelemetry
+Jaeger
+Zabbix
+Alertmanager
+AWS
+Yandex Cloud
+Google Cloud
+Microsoft Azure
+Cloudflare
+DNS
+DHCP
+NAT
+VPN
+WireGuard
+OpenVPN
+SSH
+iptables
+nftables
+Wireshark
+tcpdump
+BGP
+OSPF
+VLAN
+Сетевая маршрутизация
+Настройка балансировщиков
+Управление секретами
+Алгоритмы и структуры данных
+Объектно-ориентированное программирование
+Функциональное программирование
+Конкурентное программирование
+Многопоточность
+Goroutines и channels
+Профилирование Go (pprof)
+Управление памятью
+Системное программирование
+Микросервисная архитектура
+Clean Architecture
+Hexagonal Architecture
+Domain-Driven Design
+CQRS
+Event Sourcing
+Transactional Outbox
+Saga Pattern
+Идемпотентность API
+Распределённые системы
+Кэширование
+Шардирование
+Rate limiting
+Circuit Breaker
+Нагрузочное тестирование
+Модульное тестирование
+Интеграционное тестирование
+E2E-тестирование
+Контрактное тестирование
+Тестирование API
+Go testing
+Testify
+Pytest
+JUnit
+Jest
+Vitest
+Playwright
+Cypress
+Selenium
+k6
+Apache JMeter
+Postman
+Mocking
+TDD
+Статический анализ кода
+Code review
+Рефакторинг
+UML
+C4 Model
+Паттерны проектирования
+Отладка с GDB
+NumPy
+Pandas
+Polars
+SciPy
+Matplotlib
+Seaborn
+Plotly
+Jupyter Notebook
+Scikit-learn
+PyTorch
+TensorFlow
+Keras
+XGBoost
+LightGBM
+CatBoost
+OpenCV
+Pillow
+Hugging Face Transformers
+Sentence Transformers
+spaCy
+NLTK
+Gensim
+LangChain
+LlamaIndex
+ONNX
+MLflow
+DVC
+Weights & Biases
+FAISS
+Qdrant
+Milvus
+Векторный поиск
+RAG
+Промпт-инжиниринг
+Обучение нейросетей
+Дообучение LLM
+LoRA
+Компьютерное зрение
+Обработка естественного языка
+Распознавание речи
+Синтез речи
+Классификация данных
+Регрессионный анализ
+Кластеризация
+Рекомендательные системы
+Анализ временных рядов
+Feature Engineering
+A/B-тестирование
+Статистический анализ
+Визуализация данных
+Обработка пропущенных данных
+Оценка ML-моделей
+Обработка изображений
+Обнаружение объектов
+Сегментация изображений
+Анализ тональности
+Распознавание текста (OCR)
+Байесовская статистика
+Методы оптимизации
+Линейная алгебра
+Arduino
+ESP32
+STM32
+Raspberry Pi
+FreeRTOS
+Embedded C
+KiCad
+Altium Designer
+LTspice
+Proteus
+Logisim
+Vivado
+Quartus
+ModelSim
+FPGA-разработка
+Проектирование печатных плат
+Пайка SMD
+Работа с осциллографом
+Работа с мультиметром
+Цифровая схемотехника
+Аналоговая схемотехника
+Микроконтроллеры
+UART
+I2C
+SPI
+CAN bus
+Modbus
+MQTT
+ROS 2
+Gazebo
+SLAM
+Машинное зрение для робототехники
+ПИД-регулирование
+Системы автоматического управления
+SolidWorks
+AutoCAD
+КОМПАС-3D
+Fusion 360
+FreeCAD
+CATIA
+ANSYS
+Simulink
+3D-моделирование деталей
+FDM 3D-печать
+SLA 3D-печать
+Лазерная резка
+ЧПУ-программирование
+Техническое черчение
+Обработка цифровых сигналов
+Проектирование антенн
+OWASP Top 10
+Моделирование угроз
+Аудит безопасности API
+Анализ уязвимостей
+Пентест в разрешённой среде
+Burp Suite
+Nmap
+Security Information and Event Management (SIEM)
+Suricata
+Snort
+Wazuh
+Криптографические протоколы
+Управление PKI
+Контроль доступа (RBAC)
+Управление идентификацией (IAM)
+Безопасность контейнеров
+Анализ журналов безопасности
+Цифровая криминалистика
+Безопасность веб-приложений
+Безопасная разработка ПО
+Figma
+Adobe Photoshop
+Adobe Illustrator
+Adobe InDesign
+Affinity Designer
+Affinity Photo
+CorelDRAW
+Inkscape
+Krita
+Procreate
+GIMP
+Blender
+Autodesk Maya
+3ds Max
+Cinema 4D
+ZBrush
+Substance 3D Painter
+Unreal Engine
+Unity
+Godot
+Houdini
+Adobe Premiere Pro
+DaVinci Resolve
+Adobe After Effects
+Final Cut Pro
+Adobe Lightroom
+Capture One
+Audacity
+Reaper
+Ableton Live
+FL Studio
+Logic Pro
+OBS Studio
+TouchDesigner
+UX-исследования
+UI-дизайн
+Проектирование дизайн-систем
+Интерактивное прототипирование
+Юзабилити-тестирование
+Векторная графика
+Растровая графика
+3D-анимация
+Риггинг персонажей
+UV-развёртка
+Текстурирование
+Цветокоррекция видео
+Сведение звука
+Мастеринг аудио
+Студийная фотосъёмка
+Репортажная видеосъёмка
+Постановка света
+Монтаж видео
+Написание сценариев
+Редактура текстов
+Копирайтинг
+Вёрстка печатных изданий
+Разработка фирменного стиля
+Дизайн презентаций
+Раскадровка
+Композитинг
+Microsoft Excel
+Google Sheets
+Power BI
+Tableau
+DataLens
+Google Analytics 4
+Яндекс Метрика
+SEO
+Контекстная реклама
+Таргетированная реклама
+SMM
+Контент-маркетинг
+Email-маркетинг
+CRM-системы
+BPMN
+Моделирование бизнес-процессов
+Сбор требований
+Написание технических заданий
+Продуктовая аналитика
+Когортный анализ
+Юнит-экономика
+Финансовое моделирование
+Бюджетирование
+Бухгалтерский учёт
+1С:Предприятие
+Исследование рынка
+Customer Development
+Составление опросников
+Проведение глубинных интервью
+Анализ научных публикаций
+Академическое письмо
+LaTeX
+Zotero
+SPSS
+Stata
+QGIS
+ArcGIS
+Геоинформационный анализ
+Английский B1
+Английский B2
+Английский C1
+Немецкий B1
+Немецкий B2
+Французский B1
+Испанский B1
+Китайский HSK 3
+Японский JLPT N3
+Технический перевод
+Синхронный перевод

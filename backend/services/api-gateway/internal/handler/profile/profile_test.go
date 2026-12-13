@@ -75,7 +75,7 @@ func TestProfileReadRoutes(t *testing.T) {
 func TestProfileWriteRoutes(t *testing.T) {
 	const userID = "d48b72dd-f191-4d2a-abb8-13213955e996"
 	const csrf = "valid-csrf-token"
-	const full = `{"firstName":"Анна","lastName":"Петрова","institute":"ИИТ","course":2,"academicGroup":"ИКБО-10-25","tagIds":[],"goalIds":[]}`
+	const full = `{"tagIds":[],"goalIds":[],"telegram":"@anna_dev"}`
 	tests := []struct {
 		name, method, body, token string
 		status                    int
@@ -88,13 +88,15 @@ func TestProfileWriteRoutes(t *testing.T) {
 		{"clear tags", "PATCH", `{"tagIds":[]}`, csrf, 200, false, nil, true},
 		{"missing CSRF", "PATCH", `{"tagIds":[]}`, "", 403, false, nil, false},
 		{"invalid CSRF", "PUT", full, "wrong", 403, false, nil, false},
-		{"required fields absent", "PUT", `{"course":2}`, csrf, 422, false, nil, false},
+		{"required fields absent", "PUT", `{"telegram":"@anna_dev"}`, csrf, 422, false, nil, false},
+		{"university fields in put", "PUT", `{"firstName":"Анна","tagIds":[],"goalIds":[]}`, csrf, 400, false, nil, false},
 		{"empty patch", "PATCH", `{}`, csrf, 422, false, nil, false},
 		{"null is not an empty list", "PATCH", `{"tagIds":null}`, csrf, 422, false, nil, false},
 		{"duplicate tags", "PATCH", `{"tagIds":["cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92","cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92"]}`, csrf, 422, false, nil, false},
-		{"invalid course", "PATCH", `{"course":7}`, csrf, 422, false, nil, false},
+		{"university fields in patch", "PATCH", `{"course":2}`, csrf, 400, false, nil, false},
 		{"client cannot overwrite user ID", "PATCH", `{"userId":"someone-else"}`, csrf, 400, false, nil, false},
 		{"profile absent", "PATCH", `{"bio":""}`, csrf, 404, false, status.Error(codes.NotFound, "missing"), true},
+		{"profile absent on put", "PUT", full, csrf, 404, false, status.Error(codes.NotFound, "missing"), true},
 		{"conflict on university-controlled field", "PUT", full, csrf, 409, false, status.Error(codes.FailedPrecondition, "controlled"), true},
 	}
 	for _, tt := range tests {

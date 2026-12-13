@@ -24,6 +24,7 @@ func NewGRPCHandler(client notificationv1.NotificationServiceClient) Handler {
 	backend := grpcBackend{client: client}
 	return Handler{
 		listNotifications:        backend.listNotifications,
+		markAllNotificationsRead: backend.markAllNotificationsRead,
 		markNotificationRead:     backend.markNotificationRead,
 		listNotificationSettings: backend.listNotificationSettings,
 		setNotificationEnabled:   backend.setNotificationEnabled,
@@ -45,10 +46,13 @@ func (b grpcBackend) listNotifications(ctx context.Context, query ListQuery) (Pa
 	if result == nil || len(result.GetItems()) > query.Pagination.Limit {
 		return Page{}, status.Error(codes.Internal, "Notification returned an invalid page")
 	}
+	if result.GetUnreadCount() < 0 {
+		return Page{}, status.Error(codes.Internal, "invalid unread count")
+	}
 	if result.NextCursor != nil && (*result.NextCursor == "" || !validText(*result.NextCursor, 2048)) {
 		return Page{}, status.Error(codes.Internal, "Notification returned an invalid cursor")
 	}
-	page := Page{Items: make([]Notification, 0, len(result.GetItems())), NextCursor: result.NextCursor}
+	page := Page{Items: make([]Notification, 0, len(result.GetItems())), UnreadCount: result.GetUnreadCount(), NextCursor: result.NextCursor}
 	for _, item := range result.GetItems() {
 		notification, err := fromGRPCNotification(item)
 		if err != nil {
@@ -171,4 +175,11 @@ func fromGRPCNotification(item *notificationv1.Notification) (Notification, erro
 
 func validText(value string, maxLength int) bool {
 	return utf8.ValidString(value) && utf8.RuneCountInString(value) <= maxLength
+}
+
+func (b grpcBackend) markAllNotificationsRead(ctx context.Context, userID string) error {
+	ctx, cancel := context.WithTimeout(ctx, notificationRPCTimeout)
+	defer cancel()
+	_, err := b.client.MarkAllNotificationsRead(ctx, &notificationv1.MarkAllNotificationsReadRequest{UserId: userID})
+	return err
 }

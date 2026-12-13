@@ -46,7 +46,7 @@ func effectiveSetting(preference CategoryPreference) NotificationSetting {
 
 func defaultCategoryEnabled(code string) bool {
 	switch code {
-	case "new_match", "new_message", "new_event":
+	case "new_match", "new_message", "new_like", "match_cancelled":
 		return true
 	default:
 		return false

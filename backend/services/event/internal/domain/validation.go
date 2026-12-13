@@ -34,11 +34,26 @@ func validateChanges(title, description, date *string, tagIDs []string) error {
 		return ValidationError{Field: "description"}
 	case date != nil && !ValidDate(*date):
 		return ValidationError{Field: "date"}
-	case len(tagIDs) != 0:
+	case !ValidTagIDs(tagIDs, 10):
 		return ValidationError{Field: "tagIds"}
 	default:
 		return nil
 	}
+}
+
+func ValidTagIDs(ids []string, limit int) bool {
+	if len(ids) > limit {
+		return false
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		key := strings.ToLower(id)
+		if !ValidID(id) || seen[key] {
+			return false
+		}
+		seen[key] = true
+	}
+	return true
 }
 
 func validText(value string, maxLength int) bool {

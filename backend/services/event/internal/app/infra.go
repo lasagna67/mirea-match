@@ -8,6 +8,7 @@ import (
 
 	profilev1 "github.com/lasagna67/mirea-match/backend/api/gen/profile/v1"
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/config"
+	"github.com/lasagna67/mirea-match/backend/services/event/internal/kafka"
 	"github.com/lasagna67/mirea-match/backend/services/event/pkg/grpcserver"
 	"github.com/lasagna67/mirea-match/backend/services/event/pkg/logger"
 	"github.com/lasagna67/mirea-match/backend/services/event/pkg/postgres"
@@ -16,6 +17,7 @@ import (
 )
 
 type Infra struct {
+	producer    *kafka.Producer
 	server      *grpcserver.Server
 	postgres    *postgres.Postgres
 	profileConn *grpc.ClientConn
@@ -32,7 +34,12 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 		return nil, errors.Join(fmt.Errorf("create Profile gRPC client: %w", err), db.Close())
 	}
 
+	producer, err := kafka.NewProducer(cfg.KafkaBrokers)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("create Kafka producer: %w", err), profileConn.Close(), db.Close())
+	}
 	return &Infra{
+		producer:    producer,
 		server:      grpcserver.NewServer(cfg.GRPC, log),
 		postgres:    db,
 		profileConn: profileConn,
@@ -42,6 +49,7 @@ func NewInfra(cfg config.Config, log *logger.Logger) (*Infra, error) {
 
 func (infra *Infra) Close() error {
 	infra.server.Close()
+	infra.producer.Close()
 	return errors.Join(infra.postgres.Close(), infra.profileConn.Close())
 }
 

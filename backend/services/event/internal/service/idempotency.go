@@ -13,11 +13,12 @@ func createFingerprint(draft domain.EventDraft) ([]byte, error) {
 	payload, err := json.Marshal(struct {
 		Title, Description, Date string
 		TagsPresent              bool
+		TagIDs                   []string `json:",omitempty"`
 	}{
 		Title:       draft.Title,
 		Description: draft.Description,
 		Date:        draft.Date,
-		TagsPresent: draft.TagIDs != nil,
+		TagIDs:      draft.TagIDs, TagsPresent: draft.TagIDs != nil,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encode event creation payload: %w", err)

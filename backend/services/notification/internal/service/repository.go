@@ -8,13 +8,19 @@ import (
 )
 
 type Repository interface {
+	Enqueue(ctx context.Context, event domain.IncomingEvent) (bool, error)
+	ClaimInbox(ctx context.Context, types []string) (domain.InboxJob, bool, error)
+	RetryInbox(ctx context.Context, job domain.InboxJob, delay time.Duration, failed bool) error
+	SaveDispatch(ctx context.Context, job domain.InboxJob, batch domain.DispatchBatch, defaultEnabled bool) error
 	// ListNotifications selects the receiver's notifications and skips read items
 	// when UnreadOnly is set. It returns up to Limit items in (CreatedAt, ID)
 	// descending order, excluding the cursor item and earlier positions in that order.
-	ListNotifications(ctx context.Context, query ListQuery) ([]domain.Notification, error)
+	ListNotifications(ctx context.Context, query ListQuery) ([]domain.Notification, int64, error)
+	MarkAllNotificationsRead(ctx context.Context, receiverID string) error
 	// MarkNotificationRead preserves the first read time and returns
 	// domain.ErrNotificationNotFound for missing rows or domain.ErrForbidden for other receivers.
 	MarkNotificationRead(ctx context.Context, receiverID, notificationID string) error
+	ListEventSubscribers(ctx context.Context, after string, limit int) ([]string, error)
 	ListCategoryPreferences(ctx context.Context, userID string) ([]CategoryPreference, error)
 	SetCategoryPreference(ctx context.Context, setting domain.CategorySetting) (CategoryPreference, error)
 	// UpsertPushSubscription keeps the existing ID for the owner and rejects other owners.

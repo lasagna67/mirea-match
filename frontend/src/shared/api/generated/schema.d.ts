@@ -3641,8 +3641,8 @@ export interface operations {
                      *         {
                      *           "categoryCode": "new_event",
                      *           "title": "Новые мероприятия",
-                     *           "enabled": true,
-                     *           "defaultEnabled": true
+                     *           "enabled": false,
+                     *           "defaultEnabled": false
                      *         }
                      *       ]
                      *     }
@@ -3690,7 +3690,7 @@ export interface operations {
                      *       "categoryCode": "new_event",
                      *       "title": "Новые мероприятия",
                      *       "enabled": false,
-                     *       "defaultEnabled": true
+                     *       "defaultEnabled": false
                      *     }
                      */
                     "application/json": components["schemas"]["NotificationSetting"];

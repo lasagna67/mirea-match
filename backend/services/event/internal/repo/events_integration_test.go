@@ -75,6 +75,57 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		t.Fatalf("concurrent creates: %+v, %+v", first, second)
 	}
 	id := first.detail.ID
+	var isTag bool
+	var createdAt, updatedAt time.Time
+	const metadata = "SELECT is_tag, created_at, updated_at FROM events WHERE id = $1::text::uuid"
+	if err := pool.QueryRow(ctx, metadata, id).Scan(&isTag, &createdAt, &updatedAt); err != nil {
+		t.Fatal(err)
+	}
+	if isTag || !updatedAt.Equal(createdAt) {
+		t.Fatalf("unexpected defaults: is_tag=%v created_at=%v updated_at=%v", isTag, createdAt, updatedAt)
+	}
+	t.Run("one creation record survives replay and retry", func(t *testing.T) {
+		replay, err := events.CreateEvent(ctx, actor, input)
+		if err != nil || replay != first.detail {
+			t.Fatalf("replay: %+v %v", replay, err)
+		}
+		var count int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM event_outbox WHERE event_id=$1::text::uuid", id).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("outbox count=%d, err=%v", count, err)
+		}
+		record, found, err := store.ClaimEvent(ctx)
+		if err != nil || !found || record.EventID != id || record.Attempt != 1 {
+			t.Fatalf("claim: %+v %v", record, err)
+		}
+		var message domain.EventCreated
+		if err := json.Unmarshal(record.Payload, &message); err != nil {
+			t.Fatal(err)
+		}
+		if message.Type != "event.created" || message.EventID != id || message.AuthorID != owner || message.Title != input.Title || message.Date != date || message.TagIDs == nil || len(message.TagIDs) != 0 || !message.CreatedAt.Equal(createdAt) {
+			t.Fatalf("payload: %s", record.Payload)
+		}
+		if _, found, err := store.ClaimEvent(ctx); err != nil || found {
+			t.Fatalf("reserved record available: %v %v", found, err)
+		}
+		// Simulate a worker crash before acknowledgement, then expire the reservation.
+		if _, err := pool.Exec(ctx, "UPDATE event_outbox SET next_attempt_at=now() WHERE id=$1::text::uuid", record.ID); err != nil {
+			t.Fatal(err)
+		}
+		retry, found, err := store.ClaimEvent(ctx)
+		if err != nil || !found || retry.ID != record.ID || retry.Attempt != 2 || string(retry.Payload) != string(record.Payload) {
+			t.Fatalf("retry: %+v %v", retry, err)
+		}
+		if err := store.MarkPublished(ctx, record); err == nil {
+			t.Fatal("stale worker acknowledged retry")
+		}
+		if err := store.MarkPublished(ctx, retry); err != nil {
+			t.Fatal(err)
+		}
+		var published bool
+		if err := pool.QueryRow(ctx, "SELECT published_at IS NOT NULL FROM event_outbox WHERE id=$1::text::uuid", record.ID).Scan(&published); err != nil || !published {
+			t.Fatalf("published=%v, err=%v", published, err)
+		}
+	})
 	withEmptyTags := input
 	withEmptyTags.TagIDs = []string{}
 	if _, err := events.CreateEvent(ctx, actor, withEmptyTags); !errors.Is(err, domain.ErrIdempotencyConflict) {
@@ -94,6 +145,11 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		if !errors.As(err, &pgErr) || pgErr.Code != "23502" || errors.Is(err, service.ErrStorageUnavailable) ||
 			result != (domain.EventDetail{}) {
 			t.Fatalf("failed snapshot insert: %+v, %v", result, err)
+		}
+	})
+	t.Run("rollback leaves no pending creation", func(t *testing.T) {
+		if _, found, err := store.ClaimEvent(ctx); err != nil || found {
+			t.Fatalf("pending after rollback: %v %v", found, err)
 		}
 	})
 	t.Run("invalid stored snapshot", func(t *testing.T) {
@@ -117,6 +173,13 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 	updated, err := events.UpdateEvent(ctx, actor, id, changes)
 	if err != nil || updated.Title != input.Title || updated.Date != date {
 		t.Fatalf("owner edit: %+v, %v", updated, err)
+	}
+	var afterEdit time.Time
+	if err := pool.QueryRow(ctx, "SELECT updated_at FROM events WHERE id = $1::text::uuid", id).Scan(&afterEdit); err != nil {
+		t.Fatal(err)
+	}
+	if !afterEdit.After(updatedAt) {
+		t.Fatalf("updated_at did not advance: %v -> %v", updatedAt, afterEdit)
 	}
 	t.Run("past date", func(t *testing.T) {
 		past := "2000-01-01"
@@ -155,7 +218,7 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		t.Fatalf("event after rejected edits: %+v, %v", got, err)
 	}
 	for range 2 {
-		if err := events.JoinEvent(ctx, member, id); err != nil {
+		if err := events.JoinEvent(ctx, domain.Actor{ID: member, Roles: []string{"STUDENT"}}, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -168,7 +231,7 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		t.Fatalf("joined events: %+v, %v", joined, err)
 	}
 	for range 2 {
-		if err := events.LeaveEvent(ctx, member, id); err != nil {
+		if err := events.LeaveEvent(ctx, domain.Actor{ID: member, Roles: []string{"STUDENT"}}, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,4 +239,79 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 	if err != nil || detail.Joined || detail.MemberCount != 0 {
 		t.Fatalf("after leaving: %+v, %v", detail, err)
 	}
+
+	if _, err := store.UpdateEvent(ctx, owner, id, domain.EventChanges{TagIDs: []string{member}}); err != nil {
+		t.Fatal(err)
+	}
+	filtered, err := events.ListEvents(ctx, service.ListRequest{UserID: owner, TagIDs: []string{member}})
+	if err != nil || len(filtered.Items) != 1 || filtered.Items[0].ID != id {
+		t.Fatalf("tag filter: %+v %v", filtered, err)
+	}
+	if err := events.DeleteEvent(ctx, other, id); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("non-owner delete: %v", err)
+	}
+	if err := events.DeleteEvent(ctx, actor, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := events.GetEvent(ctx, owner, id); !errors.Is(err, domain.ErrEventNotFound) {
+		t.Fatalf("deleted event: %v", err)
+	}
+	if err := events.DeleteEvent(ctx, actor, id); !errors.Is(err, domain.ErrEventNotFound) {
+		t.Fatalf("repeat delete: %v", err)
+	}
+	var retained bool
+	if err := pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM events e JOIN event_tags t ON e.id=t.event_id WHERE e.id=$1::text::uuid AND t.tag_id=$2::text::uuid AND e.deleted_at IS NOT NULL)", id, member).Scan(&retained); err != nil || !retained {
+		t.Fatalf("history retained=%v, err=%v", retained, err)
+	}
+	filtered, err = events.ListEvents(ctx, service.ListRequest{UserID: owner, TagIDs: []string{member}})
+	if err != nil || len(filtered.Items) != 0 {
+		t.Fatalf("deleted event in tag filter: %+v %v", filtered, err)
+	}
+
+	t.Run("past events stay in storage", func(t *testing.T) {
+		const insert = `
+			INSERT INTO events (author_id, author_name, title, description, date)
+			VALUES ($1::text::uuid, 'Organizer', 'Meetup', 'Description', ` + moscowToday + ` + $2::integer)
+			RETURNING id::text
+		`
+		var pastID, todayID string
+		if err := pool.QueryRow(ctx, insert, owner, -1).Scan(&pastID); err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRow(ctx, insert, owner, 0).Scan(&todayID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := events.GetEvent(ctx, owner, pastID); !errors.Is(err, domain.ErrEventNotFound) {
+			t.Fatalf("past event: %v", err)
+		}
+		if _, err := events.GetEvent(ctx, owner, todayID); err != nil {
+			t.Fatalf("today's event: %v", err)
+		}
+		page, err := events.ListEvents(ctx, service.ListRequest{UserID: owner, Relation: service.RelationCreated})
+		if err != nil || len(page.Items) != 1 || page.Items[0].ID != todayID {
+			t.Fatalf("active list: %+v, %v", page, err)
+		}
+		var retained bool
+		err = pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM events WHERE id = $1::text::uuid AND deleted_at IS NULL)", pastID).Scan(&retained)
+		if err != nil || !retained {
+			t.Fatalf("past event retained=%v, err=%v", retained, err)
+		}
+	})
+
+	t.Run("create without key snapshots tags", func(t *testing.T) {
+		draft := input.EventDraft
+		draft.TagIDs = []string{member}
+		saved, err := store.CreateEvent(ctx, service.CreateParams{EventDraft: draft, AuthorID: owner, AuthorName: "Organizer"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		record, found, err := store.ClaimEvent(ctx)
+		if err != nil || !found || record.EventID != saved.ID {
+			t.Fatalf("claim: %+v %v", record, err)
+		}
+		var message domain.EventCreated
+		if err := json.Unmarshal(record.Payload, &message); err != nil || len(message.TagIDs) != 1 || message.TagIDs[0] != member {
+			t.Fatalf("tags: %s %v", record.Payload, err)
+		}
+	})
 }

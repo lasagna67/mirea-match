@@ -23,9 +23,12 @@ const (
 	EventService_GetEvent_FullMethodName             = "/event.v1.EventService/GetEvent"
 	EventService_CreateEvent_FullMethodName          = "/event.v1.EventService/CreateEvent"
 	EventService_UpdateEvent_FullMethodName          = "/event.v1.EventService/UpdateEvent"
+	EventService_DeleteEvent_FullMethodName          = "/event.v1.EventService/DeleteEvent"
 	EventService_ListEventMembers_FullMethodName     = "/event.v1.EventService/ListEventMembers"
 	EventService_JoinEvent_FullMethodName            = "/event.v1.EventService/JoinEvent"
 	EventService_LeaveEvent_FullMethodName           = "/event.v1.EventService/LeaveEvent"
+	EventService_CheckEventMembership_FullMethodName = "/event.v1.EventService/CheckEventMembership"
+	EventService_ListEventCandidates_FullMethodName  = "/event.v1.EventService/ListEventCandidates"
 	EventService_CheckEventMemberChat_FullMethodName = "/event.v1.EventService/CheckEventMemberChat"
 )
 
@@ -37,9 +40,12 @@ type EventServiceClient interface {
 	GetEvent(ctx context.Context, in *GetEventRequest, opts ...grpc.CallOption) (*GetEventResponse, error)
 	CreateEvent(ctx context.Context, in *CreateEventRequest, opts ...grpc.CallOption) (*CreateEventResponse, error)
 	UpdateEvent(ctx context.Context, in *UpdateEventRequest, opts ...grpc.CallOption) (*UpdateEventResponse, error)
+	DeleteEvent(ctx context.Context, in *DeleteEventRequest, opts ...grpc.CallOption) (*DeleteEventResponse, error)
 	ListEventMembers(ctx context.Context, in *ListEventMembersRequest, opts ...grpc.CallOption) (*ListEventMembersResponse, error)
 	JoinEvent(ctx context.Context, in *JoinEventRequest, opts ...grpc.CallOption) (*JoinEventResponse, error)
 	LeaveEvent(ctx context.Context, in *LeaveEventRequest, opts ...grpc.CallOption) (*LeaveEventResponse, error)
+	CheckEventMembership(ctx context.Context, in *CheckEventMembershipRequest, opts ...grpc.CallOption) (*CheckEventMembershipResponse, error)
+	ListEventCandidates(ctx context.Context, in *ListEventCandidatesRequest, opts ...grpc.CallOption) (*ListEventCandidatesResponse, error)
 	CheckEventMemberChat(ctx context.Context, in *CheckEventMemberChatRequest, opts ...grpc.CallOption) (*CheckEventMemberChatResponse, error)
 }
 
@@ -91,6 +97,16 @@ func (c *eventServiceClient) UpdateEvent(ctx context.Context, in *UpdateEventReq
 	return out, nil
 }
 
+func (c *eventServiceClient) DeleteEvent(ctx context.Context, in *DeleteEventRequest, opts ...grpc.CallOption) (*DeleteEventResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteEventResponse)
+	err := c.cc.Invoke(ctx, EventService_DeleteEvent_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *eventServiceClient) ListEventMembers(ctx context.Context, in *ListEventMembersRequest, opts ...grpc.CallOption) (*ListEventMembersResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListEventMembersResponse)
@@ -121,6 +137,26 @@ func (c *eventServiceClient) LeaveEvent(ctx context.Context, in *LeaveEventReque
 	return out, nil
 }
 
+func (c *eventServiceClient) CheckEventMembership(ctx context.Context, in *CheckEventMembershipRequest, opts ...grpc.CallOption) (*CheckEventMembershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckEventMembershipResponse)
+	err := c.cc.Invoke(ctx, EventService_CheckEventMembership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *eventServiceClient) ListEventCandidates(ctx context.Context, in *ListEventCandidatesRequest, opts ...grpc.CallOption) (*ListEventCandidatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListEventCandidatesResponse)
+	err := c.cc.Invoke(ctx, EventService_ListEventCandidates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *eventServiceClient) CheckEventMemberChat(ctx context.Context, in *CheckEventMemberChatRequest, opts ...grpc.CallOption) (*CheckEventMemberChatResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckEventMemberChatResponse)
@@ -139,9 +175,12 @@ type EventServiceServer interface {
 	GetEvent(context.Context, *GetEventRequest) (*GetEventResponse, error)
 	CreateEvent(context.Context, *CreateEventRequest) (*CreateEventResponse, error)
 	UpdateEvent(context.Context, *UpdateEventRequest) (*UpdateEventResponse, error)
+	DeleteEvent(context.Context, *DeleteEventRequest) (*DeleteEventResponse, error)
 	ListEventMembers(context.Context, *ListEventMembersRequest) (*ListEventMembersResponse, error)
 	JoinEvent(context.Context, *JoinEventRequest) (*JoinEventResponse, error)
 	LeaveEvent(context.Context, *LeaveEventRequest) (*LeaveEventResponse, error)
+	CheckEventMembership(context.Context, *CheckEventMembershipRequest) (*CheckEventMembershipResponse, error)
+	ListEventCandidates(context.Context, *ListEventCandidatesRequest) (*ListEventCandidatesResponse, error)
 	CheckEventMemberChat(context.Context, *CheckEventMemberChatRequest) (*CheckEventMemberChatResponse, error)
 	mustEmbedUnimplementedEventServiceServer()
 }
@@ -165,6 +204,9 @@ func (UnimplementedEventServiceServer) CreateEvent(context.Context, *CreateEvent
 func (UnimplementedEventServiceServer) UpdateEvent(context.Context, *UpdateEventRequest) (*UpdateEventResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UpdateEvent not implemented")
 }
+func (UnimplementedEventServiceServer) DeleteEvent(context.Context, *DeleteEventRequest) (*DeleteEventResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteEvent not implemented")
+}
 func (UnimplementedEventServiceServer) ListEventMembers(context.Context, *ListEventMembersRequest) (*ListEventMembersResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListEventMembers not implemented")
 }
@@ -173,6 +215,12 @@ func (UnimplementedEventServiceServer) JoinEvent(context.Context, *JoinEventRequ
 }
 func (UnimplementedEventServiceServer) LeaveEvent(context.Context, *LeaveEventRequest) (*LeaveEventResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method LeaveEvent not implemented")
+}
+func (UnimplementedEventServiceServer) CheckEventMembership(context.Context, *CheckEventMembershipRequest) (*CheckEventMembershipResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckEventMembership not implemented")
+}
+func (UnimplementedEventServiceServer) ListEventCandidates(context.Context, *ListEventCandidatesRequest) (*ListEventCandidatesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListEventCandidates not implemented")
 }
 func (UnimplementedEventServiceServer) CheckEventMemberChat(context.Context, *CheckEventMemberChatRequest) (*CheckEventMemberChatResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckEventMemberChat not implemented")
@@ -270,6 +318,24 @@ func _EventService_UpdateEvent_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EventService_DeleteEvent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteEventRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EventServiceServer).DeleteEvent(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EventService_DeleteEvent_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EventServiceServer).DeleteEvent(ctx, req.(*DeleteEventRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EventService_ListEventMembers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListEventMembersRequest)
 	if err := dec(in); err != nil {
@@ -324,6 +390,42 @@ func _EventService_LeaveEvent_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EventService_CheckEventMembership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckEventMembershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EventServiceServer).CheckEventMembership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EventService_CheckEventMembership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EventServiceServer).CheckEventMembership(ctx, req.(*CheckEventMembershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EventService_ListEventCandidates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListEventCandidatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EventServiceServer).ListEventCandidates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EventService_ListEventCandidates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EventServiceServer).ListEventCandidates(ctx, req.(*ListEventCandidatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EventService_CheckEventMemberChat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CheckEventMemberChatRequest)
 	if err := dec(in); err != nil {
@@ -366,6 +468,10 @@ var EventService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _EventService_UpdateEvent_Handler,
 		},
 		{
+			MethodName: "DeleteEvent",
+			Handler:    _EventService_DeleteEvent_Handler,
+		},
+		{
 			MethodName: "ListEventMembers",
 			Handler:    _EventService_ListEventMembers_Handler,
 		},
@@ -376,6 +482,14 @@ var EventService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LeaveEvent",
 			Handler:    _EventService_LeaveEvent_Handler,
+		},
+		{
+			MethodName: "CheckEventMembership",
+			Handler:    _EventService_CheckEventMembership_Handler,
+		},
+		{
+			MethodName: "ListEventCandidates",
+			Handler:    _EventService_ListEventCandidates_Handler,
 		},
 		{
 			MethodName: "CheckEventMemberChat",

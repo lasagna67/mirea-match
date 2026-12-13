@@ -19,6 +19,7 @@ type Config struct {
 	Logging         LoggingConfig
 	Postgres        PostgresConfig
 	ProfileGRPCAddr string
+	KafkaBrokers    []string
 }
 
 func ParseEnvConfig() (*Config, error) {
@@ -41,7 +42,17 @@ func ParseEnvConfig() (*Config, error) {
 		return nil, errors.New("EVENT_PROFILE_GRPC_ADDR must not be empty")
 	}
 
+	var brokers []string
+	for broker := range strings.SplitSeq(values.Get("KAFKA_BROKERS", "kafka:19092"), ",") {
+		if broker = strings.TrimSpace(broker); broker != "" {
+			brokers = append(brokers, broker)
+		}
+	}
+	if len(brokers) == 0 {
+		return nil, errors.New("EVENT_KAFKA_BROKERS must not be empty")
+	}
 	return &Config{
+		KafkaBrokers:    brokers,
 		AppName:         service,
 		Environment:     values.Get("ENVIRONMENT", "development"),
 		GRPC:            transport,
