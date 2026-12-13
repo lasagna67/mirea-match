@@ -9,7 +9,7 @@ export function AppLayout() {
   const role = useDemoSessionStore((state) => state.role)
   const cache = useQueryClient()
   useEffect(() => {
-    if (!role) return
+    if (!import.meta.env.DEV || !role) return
     let dispose: (() => void) | undefined
     let active = true
     void import('@/app/mocks/data/notifications').then(async ({ listenMockNotifications }) => {

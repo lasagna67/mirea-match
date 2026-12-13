@@ -5,7 +5,6 @@ import '@fontsource-variable/manrope'
 import '@/app/styles/index.css'
 
 import { App } from '@/app/App'
-import { enableMocking } from '@/app/mocks/enable-mocking'
 
 import { useThemeStore } from '@/shared/model/theme.store'
 
@@ -26,7 +25,10 @@ async function bootstrap() {
 
   import.meta.hot?.dispose(unsubscribe)
 
-  await enableMocking()
+  if (import.meta.env.DEV) {
+    const { enableMocking } = await import('@/app/mocks/enable-mocking')
+    await enableMocking()
+  }
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

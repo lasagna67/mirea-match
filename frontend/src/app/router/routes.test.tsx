@@ -16,7 +16,7 @@ it('signs in as a demo student and signs out from settings', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   const { user, router } = renderWithProviders(null, { routes, path: '/login' })
 
-  await user.selectOptions(screen.getByLabelText('Демоаккаунт'), 'student')
+  await user.selectOptions(await screen.findByLabelText('Демоаккаунт'), 'student')
   await user.click(screen.getByRole('button', { name: 'Войти через МИРЭА' }))
   expect(await screen.findByRole('group', { name: 'Режим поиска' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/search')

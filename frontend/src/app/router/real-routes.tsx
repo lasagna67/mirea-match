@@ -11,9 +11,6 @@ import {
   SessionOnboardingLayout,
   SessionProfileGuard,
 } from '@/app/layouts/SessionGuards'
-import { SessionLayout } from '@/app/layouts/SessionLayout'
-import { LoginPage } from '@/pages/login'
-import { NotFoundPage } from '@/pages/not-found'
 import { PageLoader } from '@/shared/ui/page-loader'
 
 export const realRoutes: RouteObject[] = [
@@ -24,7 +21,15 @@ export const realRoutes: RouteObject[] = [
       {
         Component: SessionBootstrap,
         children: [
-          { Component: GuestGuard, children: [{ path: 'login', Component: LoginPage }] },
+          {
+            Component: GuestGuard,
+            children: [
+              {
+                path: 'login',
+                lazy: async () => ({ Component: (await import('@/pages/login')).LoginPage }),
+              },
+            ],
+          },
           {
             Component: AuthGuard,
             children: [
@@ -46,7 +51,9 @@ export const realRoutes: RouteObject[] = [
                 ],
               },
               {
-                Component: SessionLayout,
+                lazy: async () => ({
+                  Component: (await import('@/app/layouts/SessionLayout')).SessionLayout,
+                }),
                 children: [
                   { index: true, Component: SessionHome },
                   {
@@ -177,7 +184,10 @@ export const realRoutes: RouteObject[] = [
           },
         ],
       },
-      { path: '*', Component: NotFoundPage },
+      {
+        path: '*',
+        lazy: async () => ({ Component: (await import('@/pages/not-found')).NotFoundPage }),
+      },
     ],
   },
 ]
