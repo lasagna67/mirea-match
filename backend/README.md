@@ -40,8 +40,8 @@ Auth хранит аккаунты в PostgreSQL, а сессии в Redis. Comp
 | --- | --- |
 | `make` или `make help` | Показывает основные команды. |
 | `make pull` | Загружает образы, указанные в Compose. |
-| `make infra-up` | Запускает PostgreSQL и Redis и ждёт их готовности. |
-| `make up` | Запускает PostgreSQL и Redis, применяет миграции и собирает и запускает Go-сервисы. |
+| `make infra-up` | Запускает PostgreSQL, Redis, Kafka и MinIO, ждёт готовности и инициализирует topics и bucket. |
+| `make up` | Поднимает инфраструктуру, применяет миграции и собирает и запускает Go-сервисы. |
 | `make down` | Останавливает стек и сохраняет тома PostgreSQL и Redis. |
 | `make logs` | Показывает логи контейнеров в реальном времени. |
 | `make migrate-create SERVICE=auth NAME=create_users` | Создаёт SQL-миграцию в `services/auth/migrations`. |
@@ -58,3 +58,9 @@ Auth хранит аккаунты в PostgreSQL, а сессии в Redis. Comp
 Для интеграционных тестов Auth задайте `AUTH_TEST_POSTGRES_DSN` и `AUTH_TEST_REDIS_URL` для временных PostgreSQL и Redis. Перед тестами примените миграции Auth к тестовой базе.
 
 Для миграций доступны `auth`, `match`, `chat`, `profile`, `event`, `notification` и `moderation`. Goose хранит историю миграций в каждой базе.
+
+## Локальные тестовые аккаунты
+
+Явный запуск: `make seed-dev DEV_SEED=1`. Требуются development env и работающий
+Profile со штатным каталогом. Dev-миграции не входят в обычный запуск стека.
+Аккаунты, UUID, пароль и проверка Gateway: [dev seed](infrastructure/dev-seed/README.md).

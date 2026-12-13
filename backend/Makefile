@@ -31,7 +31,7 @@ GOOSE = $(COMPOSE) run --rm \
 	goose -dir /migrations/$(SERVICE)
 
 # Export only the selected database password
-migrate-up migrate-down migrate-status: export PGPASSWORD = $($(SERVICE_UPPER)_DB_PASSWORD)
+migrate-up migrate-down migrate-status seed-dev-service: export PGPASSWORD = $($(SERVICE_UPPER)_DB_PASSWORD)
 
 .PHONY: help \
 	pull infra-up up down logs ps \
@@ -67,6 +67,7 @@ help:
 	@echo "  make migrate-status SERVICE=auth"
 	@echo "  make migrate-create SERVICE=auth NAME=create_users"
 	@echo "  make migrate-all"
+	@echo "  make seed-dev DEV_SEED=1 (local development only)"
 	@echo ""
 	@echo "Protocol Buffers:"
 	@echo "  make proto-gen"
@@ -113,7 +114,9 @@ pull:
 	$(COMPOSE) pull
 
 infra-up:
-	$(COMPOSE) up -d --wait postgres auth-redis
+	$(COMPOSE) up -d --wait postgres auth-redis kafka minio
+	$(COMPOSE) run --rm kafka-init
+	$(COMPOSE) run --rm minio-init
 
 up: infra-up
 	$(MAKE) migrate-all
@@ -171,6 +174,27 @@ migrate-all:
 	for service in $(SERVICES); do \
 		$(MAKE) migrate-up SERVICE=$$service; \
 	done
+
+# Dev seeds live outside service migrations and use their own Goose version table.
+.PHONY: seed-dev seed-dev-service check-dev-seed
+check-dev-seed:
+	@test "$(DEV_SEED)" = 1 || { echo "Explicit dev opt-in required: make seed-dev DEV_SEED=1"; exit 1; }
+	@test "$$(sed -n 's/^AUTH_ENVIRONMENT=//p' services/auth/.env)" = development
+	@test "$$(sed -n 's/^PROFILE_ENVIRONMENT=//p' services/profile/.env)" = development
+
+seed-dev: check-dev-seed
+	$(MAKE) infra-up
+	$(MAKE) migrate-up SERVICE=auth
+	$(MAKE) migrate-up SERVICE=profile
+	$(MAKE) seed-dev-service SERVICE=auth
+	$(COMPOSE) run --rm --no-deps -v "$(CURDIR)/infrastructure/dev-seed:/dev-seed:ro" --entrypoint /bin/sh minio-init /dev-seed/upload-photos.sh
+	$(MAKE) seed-dev-service SERVICE=profile
+
+seed-dev-service: check-dev-seed check-password
+	@case "$(SERVICE)" in auth|profile) ;; *) echo "Dev seeds support only auth and profile"; exit 1 ;; esac
+	$(COMPOSE) run --rm -e PGUSER=$(SERVICE)_user -e PGDATABASE=$(SERVICE)_db -e PGPASSWORD \
+		-v "$(CURDIR)/infrastructure/dev-seed:/dev-seed:ro" \
+		goose -table dev_seed_version -dir /dev-seed/$(SERVICE) up
 
 # Protocol Buffers
 

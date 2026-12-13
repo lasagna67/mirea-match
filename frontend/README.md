@@ -13,6 +13,62 @@ npm run dev
 достаточно Vite и браузера с поддержкой Service Worker. Если в существующем
 `.env.local` задан `VITE_API_MODE=real`, запустите `VITE_API_MODE=mock npm run dev`.
 
+### Локальная интеграция с backend
+
+В `frontend/.env.local` задайте `VITE_API_MODE=real` и
+`API_PROXY_TARGET=http://127.0.0.1:8080`. После изменения env перезапустите Vite.
+Открывайте http://localhost:5173: HTTP `/api` и WebSocket `/api/v1/ws/chat`
+проходят через Vite на Gateway с сохранением браузерного Origin. В
+`backend/services/api-gateway/.env` укажите
+`API_GATEWAY_AUTH_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`.
+Прямой cross-origin доступ браузера к порту 8080 для этого запуска не нужен.
+Cookies остаются HttpOnly, Secure и SameSite=Lax; используйте localhost.
+В Real MSW не запускается. Для возврата в Mock: `VITE_API_MODE=mock npm run dev`.
+
+Запуск из корня репозитория без изменения notification и presence:
+
+```bash
+cd backend
+docker compose config --quiet
+make infra-up
+for service in auth profile match chat event moderation; do
+  make migrate-up SERVICE="$service" || exit 1
+done
+docker compose build auth profile match chat event moderation api-gateway
+docker compose up -d --no-deps auth profile match chat event moderation api-gateway
+cd ../frontend
+npm run dev
+```
+
+Все backend env-файлы должны существовать на основе соответствующих
+`.env.example`. Пароли в `backend/.env` должны соответствовать существующим
+ролям PostgreSQL; копирование примера не меняет пароли в сохранённом volume.
+Notification в командах выше остаётся в текущем состоянии; полный запуск
+актуального backend требует отдельно согласовать его миграции и пересборку.
+Тестовые аккаунты STUDENT, TEACHER и ADMIN создаются явно через
+`make seed-dev DEV_SEED=1` из `backend/` после запуска Profile. Фиксированные UUID,
+credentials и профиль для onboarding описаны в [dev seed](../backend/infrastructure/dev-seed/README.md).
+
+Проверка инфраструктуры и proxy (ответ `/me` без сессии — 401):
+
+```bash
+cd backend
+docker compose ps
+curl --fail http://127.0.0.1:8080/health
+curl --fail http://127.0.0.1:8080/ready
+docker compose exec auth-redis redis-cli ping
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list
+curl --fail http://127.0.0.1:9000/minio/health/ready
+curl -i http://localhost:5173/api/v1/me
+for service in auth profile match chat event moderation; do
+  make migrate-status SERVICE="$service" || exit 1
+done
+```
+
+После входа в браузере проверьте cookies и статус 101 соединения
+`/api/v1/ws/chat` во вкладке Network. Для проверки доступа к MinIO загрузите
+фото через UI: preflight и PUT по подписанному URL должны завершиться успешно.
+
 ## HTTP-контракт
 
 Канонический контракт Gateway хранится в [backend/api/openapi.yaml](../backend/api/openapi.yaml).
