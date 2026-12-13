@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 
+import { setTimeout as settleSockets } from 'node:timers/promises'
+
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 
@@ -72,8 +74,10 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
+  // Drain MSW registration and close events before resetting handlers and fixtures.
+  await settleSockets(0)
   server.resetHandlers()
   restoreFixtures.forEach((restore) => restore())
 
