@@ -103,14 +103,16 @@ func TestListNotificationsPreservesRepositoryError(t *testing.T) {
 }
 
 type notificationRepoStub struct {
+	Repository
 	list            func(context.Context, ListQuery) ([]domain.Notification, error)
 	markRead        func(context.Context, string, string) error
 	listPreferences func(context.Context, string) ([]CategoryPreference, error)
 	setPreference   func(context.Context, domain.CategorySetting) (CategoryPreference, error)
 }
 
-func (r notificationRepoStub) ListNotifications(ctx context.Context, query ListQuery) ([]domain.Notification, error) {
-	return r.list(ctx, query)
+func (r notificationRepoStub) ListNotifications(ctx context.Context, query ListQuery) ([]domain.Notification, int64, error) {
+	items, err := r.list(ctx, query)
+	return items, 0, err
 }
 
 func (r notificationRepoStub) MarkNotificationRead(ctx context.Context, receiverID, notificationID string) error {

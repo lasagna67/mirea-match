@@ -64,3 +64,18 @@ func (r *Notifications) SetCategoryPreference(ctx context.Context, setting domai
 	}
 	return preference, nil
 }
+
+// Only an explicit opt-in makes a user eligible for event announcements.
+func (r *Notifications) ListEventSubscribers(ctx context.Context, after string, limit int) ([]string, error) {
+	const query = `
+SELECT s.user_id::text FROM notification_settings s
+JOIN notification_categories c ON c.id=s.category_id
+WHERE c.code='new_event' AND s.is_enabled
+  AND ($1::text='' OR s.user_id>nullif($1::text,'')::uuid)
+ORDER BY s.user_id LIMIT $2`
+	rows, err := r.pool.Query(ctx, query, after, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list event subscribers: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}

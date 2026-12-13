@@ -11,6 +11,8 @@ import (
 
 	notificationv1 "github.com/lasagna67/mirea-match/backend/api/gen/notification/v1"
 	"github.com/lasagna67/mirea-match/backend/services/notification/internal/config"
+	"github.com/lasagna67/mirea-match/backend/services/notification/internal/domain"
+	"github.com/lasagna67/mirea-match/backend/services/notification/internal/repo"
 	"github.com/lasagna67/mirea-match/backend/services/notification/pkg/logger"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -145,12 +147,12 @@ RETURNING id::text`
 
 	req := &notificationv1.ListNotificationsRequest{UserId: receiver, UnreadOnly: true, Limit: 1}
 	page = list(t, req)
-	if len(page.Items) != 1 || page.Items[0].GetNotificationId() != first || page.GetNextCursor() == "" {
+	if page.GetUnreadCount() != 2 || len(page.Items) != 1 || page.Items[0].GetNotificationId() != first || page.GetNextCursor() == "" {
 		t.Fatalf("unexpected first unread page: %v", page)
 	}
 	req.Cursor = page.GetNextCursor()
 	page = list(t, req)
-	if len(page.Items) != 1 || page.Items[0].GetNotificationId() != second || page.NextCursor != nil {
+	if page.GetUnreadCount() != 2 || len(page.Items) != 1 || page.Items[0].GetNotificationId() != second || page.NextCursor != nil {
 		t.Fatalf("unexpected last unread page: %v", page)
 	}
 	empty := list(t, &notificationv1.ListNotificationsRequest{UserId: "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc95"})
@@ -197,6 +199,50 @@ RETURNING id::text`
 		}
 	})
 
+	t.Run("MarkAllNotificationsRead", func(t *testing.T) {
+		for range 2 {
+			if _, err := client.MarkAllNotificationsRead(ctx, &notificationv1.MarkAllNotificationsReadRequest{UserId: receiver}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		page := list(t, &notificationv1.ListNotificationsRequest{UserId: receiver})
+		if page.GetUnreadCount() != 0 || len(page.Items) != 3 || !page.Items[0].GetReadAt().AsTime().Equal(readAt) || page.Items[2].ReadAt == nil {
+			t.Fatalf("after read-all: %v", page)
+		}
+		if foreign := list(t, &notificationv1.ListNotificationsRequest{UserId: otherReceiver}); foreign.GetUnreadCount() != 1 {
+			t.Fatalf("foreign page: %v", foreign)
+		}
+	})
+
+	t.Run("concurrent redelivery", func(t *testing.T) {
+		store := repo.NewNotifications(pool)
+		sourceID := eventID
+		item := domain.Notification{ReceiverID: receiver, CategoryCode: categoryCode, Title: "Delivery", Payload: domain.NotificationContext{MessageID: &sourceID}}
+		type result struct {
+			created bool
+			err     error
+		}
+		results := make(chan result, 2)
+		for range 2 {
+			go func() {
+				created, err := store.InsertFromEvent(ctx, sourceID, item)
+				results <- result{created, err}
+			}()
+		}
+		a, b := <-results, <-results
+		if a.err != nil || b.err != nil || a.created == b.created {
+			t.Fatalf("deliveries: %+v %+v", a, b)
+		}
+		page := list(t, &notificationv1.ListNotificationsRequest{UserId: receiver, UnreadOnly: true})
+		if page.GetUnreadCount() != 1 || len(page.Items) != 1 || page.Items[0].GetPayload().GetMessageId() != sourceID {
+			t.Fatalf("after replay: %v", page)
+		}
+		item.ReceiverID = otherReceiver
+		if created, err := store.InsertFromEvent(ctx, sourceID, item); err != nil || !created {
+			t.Fatalf("second receiver: %v %v", created, err)
+		}
+	})
+
 	t.Run("ListNotificationSettings", func(t *testing.T) {
 		t.Cleanup(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -233,12 +279,19 @@ RETURNING id::text`
 		set(false)
 		overrides := get(receiver)
 		defaults := get(otherReceiver)
-		for _, code := range []string{"new_event", "new_match", "new_message"} {
-			if item := defaults[code]; item == nil || !item.GetDefaultEnabled() || !item.GetEnabled() || item.GetTitle() == "" {
+		for _, code := range []string{"new_event", "new_match", "new_message", "new_like", "match_cancelled"} {
+			wantDefault := code != "new_event"
+			if item := defaults[code]; item == nil || item.GetDefaultEnabled() != wantDefault || item.GetEnabled() != wantDefault || item.GetTitle() == "" {
 				t.Fatalf("unexpected default setting for %s: %v", code, item)
 			}
-			if item := overrides[code]; item == nil || !item.GetDefaultEnabled() || item.GetEnabled() != (code != "new_message") {
+			if item := overrides[code]; item == nil || item.GetDefaultEnabled() != wantDefault || item.GetEnabled() != (wantDefault && code != "new_message") {
 				t.Fatalf("unexpected effective setting for %s: %v", code, item)
+			}
+		}
+		for _, enabled := range []bool{true, false} {
+			result, err := client.SetNotificationEnabled(ctx, &notificationv1.SetNotificationEnabledRequest{UserId: receiver, CategoryCode: "new_event", Enabled: &enabled})
+			if err != nil || result.GetSetting().GetEnabled() != enabled || result.GetSetting().GetDefaultEnabled() {
+				t.Fatalf("event setting: %v %v", result, err)
 			}
 		}
 		set(true)

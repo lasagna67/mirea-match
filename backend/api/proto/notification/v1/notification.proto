@@ -8,6 +8,7 @@ option go_package = "github.com/lasagna67/mirea-match/backend/api/gen/notificati
 
 service NotificationService {
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc MarkAllNotificationsRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse);
   rpc MarkNotificationRead(MarkNotificationReadRequest) returns (MarkNotificationReadResponse);
   rpc ListNotificationSettings(ListNotificationSettingsRequest) returns (ListNotificationSettingsResponse);
   rpc SetNotificationEnabled(SetNotificationEnabledRequest) returns (SetNotificationEnabledResponse);
@@ -28,6 +29,8 @@ message ListNotificationsRequest {
 message ListNotificationsResponse {
   repeated Notification items = 1;
   optional string next_cursor = 2;
+  // Total for the receiver, independent of filters and cursor.
+  int64 unread_count = 3;
 }
 
 message Notification {
@@ -108,3 +111,9 @@ message DeletePushSubscriptionRequest {
 }
 
 message DeletePushSubscriptionResponse {}
+
+message MarkAllNotificationsReadRequest {
+  string user_id = 1;
+}
+
+message MarkAllNotificationsReadResponse {}

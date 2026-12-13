@@ -33,7 +33,7 @@ func toListRequest(req *notificationv1.ListNotificationsRequest) (service.ListRe
 
 func toNotificationList(page service.NotificationPage) *notificationv1.ListNotificationsResponse {
 	response := &notificationv1.ListNotificationsResponse{
-		Items: make([]*notificationv1.Notification, 0, len(page.Items)), NextCursor: page.NextCursor,
+		Items: make([]*notificationv1.Notification, 0, len(page.Items)), NextCursor: page.NextCursor, UnreadCount: page.UnreadCount,
 	}
 	for _, item := range page.Items {
 		response.Items = append(response.Items, toNotification(item))

@@ -52,13 +52,14 @@ func TestNotificationListOverGRPC(t *testing.T) {
 		t.Fatalf("unexpected Notification request: %v", got)
 	}
 	var page struct {
-		Items      []map[string]json.RawMessage `json:"items"`
-		NextCursor *string                      `json:"nextCursor"`
+		Items       []map[string]json.RawMessage `json:"items"`
+		NextCursor  *string                      `json:"nextCursor"`
+		UnreadCount int64                        `json:"unreadCount"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Items) != 1 || page.NextCursor == nil || *page.NextCursor != "next-page" {
+	if page.UnreadCount != 7 || len(page.Items) != 1 || page.NextCursor == nil || *page.NextCursor != "next-page" {
 		t.Fatalf("unexpected page: %s", response.Body)
 	}
 	item := page.Items[0]
@@ -72,7 +73,7 @@ func TestNotificationListOverGRPC(t *testing.T) {
 	if got.request.GetUnreadOnly() || got.request.GetLimit() != 20 || got.request.GetCursor() != "next-page" {
 		t.Fatalf("unexpected next page request: %v", got.request)
 	}
-	if response.Body.String() != "{\"items\":[],\"nextCursor\":null}\n" {
+	if response.Body.String() != "{\"items\":[],\"nextCursor\":null,\"unreadCount\":0}\n" {
 		t.Fatalf("unexpected empty page: %s", response.Body)
 	}
 	call("?cursor=invalid", "test-session", http.StatusBadRequest)
@@ -205,7 +206,7 @@ func (s *gatewayNotificationServer) ListNotifications(ctx context.Context, req *
 	next := "next-page"
 	id := testEventID
 	return &notificationv1.ListNotificationsResponse{
-		NextCursor: &next,
+		NextCursor: &next, UnreadCount: 7,
 		Items: []*notificationv1.Notification{{
 			NotificationId: "cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc95", CategoryCode: "new_event", Title: "New event",
 			CreatedAt: timestamppb.New(time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)),
@@ -232,5 +233,33 @@ func (s *gatewayNotificationServer) MarkNotificationRead(ctx context.Context, re
 		return nil, status.Error(codes.Unavailable, "unavailable")
 	default:
 		return s.UnimplementedNotificationServiceServer.MarkNotificationRead(ctx, req)
+	}
+}
+
+func (s *gatewayNotificationServer) MarkAllNotificationsRead(ctx context.Context, req *notificationv1.MarkAllNotificationsReadRequest) (*notificationv1.MarkAllNotificationsReadResponse, error) {
+	if req.GetUserId() != eventActorID {
+		return nil, status.Error(codes.PermissionDenied, "wrong receiver")
+	}
+	return &notificationv1.MarkAllNotificationsReadResponse{}, nil
+}
+
+func TestMarkAllNotificationsReadOverGRPC(t *testing.T) {
+	app := newNotificationTestApp(t, &gatewayNotificationServer{})
+	for _, tc := range []struct {
+		session, csrf string
+		want          int
+	}{
+		{"", "", 401}, {"test-session", "", 403}, {"test-session", "test-csrf", 204},
+	} {
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/notifications/read-all?userId="+testEventID, nil)
+		if tc.session != "" {
+			req.AddCookie(&http.Cookie{Name: "matcher_session", Value: tc.session})
+		}
+		req.Header.Set("X-CSRF-Token", tc.csrf)
+		resp := httptest.NewRecorder()
+		app.infra.server.Mux().ServeHTTP(resp, req)
+		if resp.Code != tc.want || (tc.want == 204 && resp.Body.Len() != 0) {
+			t.Fatalf("want %d got %d %s", tc.want, resp.Code, resp.Body)
+		}
 	}
 }

@@ -92,8 +92,8 @@ x-decisions:
     - 'Резюме: предлагается та же политика, что для контактов.'
   notification-types:
     status: agreed
-    fixed: Лента и Web Push; new_match, new_message, new_event, new_like, match_cancelled. По умолчанию включены;
-      отключение категории действует на будущие записи и Push. Новое мероприятие — студентам. Все прочитаны через
+    fixed: Лента и Web Push; new_match, new_message, new_event, new_like, match_cancelled. По умолчанию включены все категории, кроме new_event;
+      отключение категории действует на будущие записи и Push. Новое мероприятие — подписавшимся пользователям. Все прочитаны через
       PUT /notifications/read-all.
   moderation-workflow:
     status: agreed
@@ -2807,8 +2807,8 @@ paths:
                 items:
                 - categoryCode: new_event
                   title: Новые мероприятия
-                  enabled: true
-                  defaultEnabled: true
+                  enabled: false
+                  defaultEnabled: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '503':
@@ -2864,7 +2864,7 @@ paths:
                 categoryCode: new_event
                 title: Новые мероприятия
                 enabled: false
-                defaultEnabled: true
+                defaultEnabled: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
