@@ -33,7 +33,7 @@ function ProfileTerms({
       : ids
   const lookup = new Map(terms.data?.map(({ id, title }) => [id, title]))
   return (
-    <section className="space-y-3 border-t border-border py-4">
+    <section className="space-y-3 border-t border-border py-4 md:max-[1025px]:pb-0">
       <h2 className="font-extrabold lg:text-section">{title}</h2>
       {!visibleIds.length && <p className="text-sm text-secondary">Пока ничего не добавлено</p>}
       {ids.length > 0 && terms.isPending && (
@@ -68,7 +68,7 @@ export function OwnProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мой профиль"
-        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6"
         action={
           <Link
             to="/profile/settings"
@@ -79,7 +79,7 @@ export function OwnProfilePage() {
           </Link>
         }
       />
-      <div className="mx-auto w-full max-w-content space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-content space-y-4 px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {query.isPending && <p role="status">Загрузка профиля…</p>}
         {query.isError && (
           <div className="space-y-3">
@@ -91,9 +91,9 @@ export function OwnProfilePage() {
         )}
         {account && (
           <div className="space-y-4 rounded-card border border-border bg-background p-5">
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4 md:max-[1025px]:flex-nowrap">
               <Avatar name={name || account.email} src={profile?.avatarUrl} size="xl" />
-              <div className="min-w-0 space-y-1 wrap-anywhere">
+              <div className="min-w-0 space-y-1 wrap-anywhere md:max-[1025px]:flex-1">
                 {name && <h2 className="text-xl font-extrabold">{name}</h2>}
                 <p className="text-sm text-secondary">{account.email}</p>
                 <p className="text-sm text-secondary">{account.role}</p>

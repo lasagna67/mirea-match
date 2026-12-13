@@ -78,29 +78,33 @@ export function UserProfilePage() {
         title="Анкета студента"
         onBack={goBack}
         action={<ReportUserButton key={userId} targetUserId={userId ?? ''} />}
-        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6"
       />
 
-      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {!userId ? (
-          <Card>
+          <Card className="md:max-[1025px]:p-5">
             <p>Анкета не найдена</p>
           </Card>
         ) : isPending ? (
-          <div role="status" aria-label="Загрузка анкеты" className="grid gap-4 lg:grid-cols-2">
+          <div
+            role="status"
+            aria-label="Загрузка анкеты"
+            className="grid gap-4 md:max-[1025px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-cols-2"
+          >
             <div className="h-80 animate-pulse rounded-card bg-tag" />
 
             <div className="h-80 animate-pulse rounded-card bg-tag" />
           </div>
         ) : isError ? (
-          <Card className="space-y-4">
+          <Card className="space-y-4 md:max-[1025px]:p-5">
             <p className="text-error">{error.message}</p>
 
             <Button onClick={() => void refetch()}>Повторить</Button>
           </Card>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:items-start">
-            <div className="space-y-3">
+          <div className="grid gap-5 md:max-[1025px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:max-[1025px]:items-start md:max-[1025px]:gap-4 lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:items-start">
+            <div className="space-y-3 md:max-[1025px]:min-w-0 md:max-[1025px]:space-y-4">
               <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-card bg-selected">
                 {candidate.photos[0] ? (
                   <img
@@ -120,7 +124,7 @@ export function UserProfilePage() {
               </div>
 
               {candidate.photos.length > 1 && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 md:max-[1025px]:gap-4">
                   {candidate.photos.slice(1).map(({ id, url }, index) => (
                     <img
                       key={id}
@@ -135,9 +139,9 @@ export function UserProfilePage() {
               )}
             </div>
 
-            <Card className="space-y-5">
+            <Card className="space-y-5 md:max-[1025px]:min-w-0 md:max-[1025px]:space-y-4 md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere">
               <div className="space-y-2">
-                <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">
+                <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl md:max-[1025px]:text-2xl">
                   {candidate.displayName}
                 </h2>
 
@@ -188,7 +192,7 @@ function ProfileContacts({ profile }: { profile: Awaited<ReturnType<typeof getPu
   const portfolio =
     profile.portfolioUrl && /^https?:\/\//.test(profile.portfolioUrl) ? profile.portfolioUrl : null
   return profile.telegram || portfolio ? (
-    <section className="space-y-2 border-t border-border pt-4">
+    <section className="space-y-2 border-t border-border pt-4 md:max-[1025px]:space-y-3">
       <h2 className="font-extrabold">Контакты</h2>
       {profile.telegram && <p className="text-sm break-all">Telegram: {profile.telegram}</p>}
       {portfolio && (
@@ -223,22 +227,22 @@ export function PublicProfilePage() {
       <PageHeader
         title="Анкета пользователя"
         action={data && !profile.isError && <ReportUserButton real targetUserId={data.userId} />}
-        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6"
       />
-      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {profile.isPending ? (
           <p role="status" className="text-sm text-muted">
             Загрузка анкеты…
           </p>
         ) : profile.isError ? (
-          <Card className="space-y-4">
+          <Card className="space-y-4 md:max-[1025px]:p-5">
             <p role="alert" className="text-error">
               {notFound ? 'Анкета недоступна.' : 'Не удалось загрузить анкету.'}
             </p>
             {!notFound && <Button onClick={() => void profile.refetch()}>Повторить</Button>}
           </Card>
         ) : data ? (
-          <Card className="space-y-5">
+          <Card className="space-y-5 md:max-[1025px]:min-w-0 md:max-[1025px]:space-y-4 md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere">
             <div className="flex items-center gap-4">
               <Avatar name={data.displayName} src={data.avatarUrl ?? undefined} size="lg" />
               <div className="min-w-0 wrap-anywhere">
