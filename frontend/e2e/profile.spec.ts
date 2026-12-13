@@ -28,8 +28,8 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   await expect(firstName).toHaveAttribute('readonly', '')
   await expect(page.getByLabel('Учебная группа')).toHaveValue('ИКБО-10-25')
   await page.getByLabel('О себе').fill('Ищу команду.')
-  await page.getByLabel('Telegram').fill('@anna')
-  await page.getByLabel('Портфолио').fill('https://example.test/anna')
+  await page.getByLabel('Telegram').fill('@anna_dev')
+  await page.getByLabel('Портфолио').fill('https://github.com/anna')
   const photos = page.getByRole('region', { name: 'Фотографии', exact: true })
   await photos.getByLabel('Загрузить фото').setInputFiles('public/Scream.jpg')
   await expect(photos.getByRole('img', { name: 'Предпросмотр фотографии' })).toBeVisible()
@@ -68,8 +68,8 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   expect(saved.request().headers()['x-demo-role']).toBeUndefined()
   expect(saved.request().postDataJSON()).toEqual({
     bio: 'Ищу команду.',
-    telegram: '@anna',
-    portfolioUrl: 'https://example.test/anna',
+    telegram: '@anna_dev',
+    portfolioUrl: 'https://github.com/anna',
     tagIds: expect.arrayContaining([
       'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92',
       'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc91',

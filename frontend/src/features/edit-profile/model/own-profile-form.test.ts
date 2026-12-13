@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { OwnProfile } from '@/entities/profile'
+import { contactErrors } from '@/entities/profile'
 import { toForm, toPatch, toReplace, validateProfile } from './own-profile-form'
 
 const profile: OwnProfile = {
@@ -14,8 +15,8 @@ const profile: OwnProfile = {
   avatarUrl: null,
   photos: [],
   resumeUrl: null,
-  telegram: '@anna',
-  portfolioUrl: 'https://example.test/anna',
+  telegram: '@anna_dev',
+  portfolioUrl: 'https://github.com/anna',
   universityManagedFields: ['firstName', 'lastName', 'institute', 'academicGroup', 'course'],
   privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
 }
@@ -40,8 +41,8 @@ describe('profile form mapping', () => {
       bio: '',
       tagIds: [],
       goalIds: [],
-      telegram: '@anna',
-      portfolioUrl: 'https://example.test/anna',
+      telegram: '@anna_dev',
+      portfolioUrl: 'https://github.com/anna',
     })
     expect(toReplace(toForm(null))).toEqual({
       bio: '',
@@ -64,9 +65,27 @@ describe('profile form mapping', () => {
       }),
     ).toEqual({
       bio: 'Максимум 1000 символов.',
-      portfolioUrl: 'Укажите ссылку HTTP или HTTPS.',
+      portfolioUrl: contactErrors.portfolioUrl,
       tagIds: 'Выберите уникальные значения из справочника.',
       goalIds: 'Выберите уникальные значения из справочника.',
     })
   })
+})
+
+it('clears empty form contacts with null without trimming nonempty values', () => {
+  const values = {
+    ...toForm(profile),
+    telegram: ' @anna_dev ',
+    portfolioUrl: ' https://github.com/anna ',
+  }
+  expect(validateProfile(values)).toMatchObject(contactErrors)
+  expect(toPatch(values, profile)).toEqual({
+    telegram: values.telegram,
+    portfolioUrl: values.portfolioUrl,
+  })
+  expect(toReplace(values)).toMatchObject({
+    telegram: values.telegram,
+    portfolioUrl: values.portfolioUrl,
+  })
+  expect(validateProfile({ ...values, telegram: '', portfolioUrl: '' })).toEqual({})
 })

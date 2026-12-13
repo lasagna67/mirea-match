@@ -28,3 +28,5 @@ export { getPublicProfile } from './api/public-profile.api'
 export { getProfileSession } from './api/own-profile.queries'
 export { createProfileMediaURL, confirmProfileMedia, removeProfileMedia } from './api/avatar.api'
 export type { ProfileMedia } from './api/avatar.api'
+
+export { validateProfileContacts, contactErrors } from './model/contacts'

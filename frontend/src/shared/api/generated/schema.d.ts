@@ -914,6 +914,10 @@ export interface components {
             /** @enum {string} */
             profileAccess: "LINKS" | "MATCHES_ONLY";
         };
+        /** @description Telegram: @ и 5–32 латинские буквы, цифры или _. Окончание bot запрещено без учёта регистра. Пустая строка и пробелы недопустимы; null очищает значение, отсутствие поля в PATCH сохраняет его. */
+        TelegramContact: string | null;
+        /** @description HTTP(S)-ссылка до 2048 Unicode-символов на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com, figma.com, kaggle.com, habr.com, linkedin.com или hh.ru, включая www-алиасы. Регистр схемы и домена не учитывается. Порт, userinfo, обратный слеш, пробелы и управляющие символы запрещены. Пустая строка недопустима; null очищает значение, отсутствие поля в PATCH сохраняет его. Значение не обрезается по краям. */
+        PortfolioURL: string | null;
         ProfileReplace: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
             bio?: string;
@@ -923,9 +927,8 @@ export interface components {
             goalIds: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            telegram?: string | null;
-            /** Format: uri */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["TelegramContact"];
+            portfolioUrl?: components["schemas"]["PortfolioURL"];
         };
         ProfilePatch: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */
@@ -936,9 +939,8 @@ export interface components {
             goalIds?: components["schemas"]["Id"][];
             /** @description Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS Discovery. */
             interestedEventIds?: components["schemas"]["Id"][];
-            telegram?: string | null;
-            /** Format: uri */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["TelegramContact"];
+            portfolioUrl?: components["schemas"]["PortfolioURL"];
         };
         /** @description Состояние вычисляется сервером. Незавершённая анкета допускает пустые фото/описание/теги. Университетские поля только для чтения; неприменимые к роли отсутствуют. */
         OwnProfile: {
@@ -966,9 +968,8 @@ export interface components {
             privacy: components["schemas"]["ProfilePrivacy"];
             /** @description Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать. */
             universityManagedFields: ("firstName" | "lastName" | "institute" | "academicGroup" | "course")[];
-            telegram: string | null;
-            /** Format: uri */
-            portfolioUrl: string | null;
+            telegram: components["schemas"]["TelegramContact"];
+            portfolioUrl: components["schemas"]["PortfolioURL"];
             photos: components["schemas"]["ProfilePhoto"][];
             /**
              * Format: uri
@@ -1009,12 +1010,9 @@ export interface components {
              */
             resumeUrl?: string | null;
             /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
-            telegram?: string | null;
-            /**
-             * Format: uri
-             * @description Только владелец или активный мэтч; иначе поле отсутствует.
-             */
-            portfolioUrl?: string | null;
+            telegram?: components["schemas"]["TelegramContact"];
+            /** @description Только владелец или активный мэтч; иначе поле отсутствует. */
+            portfolioUrl?: components["schemas"]["PortfolioURL"];
         };
         ProfileCard: {
             userId: components["schemas"]["Id"];

@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { validateProfileContacts } from '@/entities/profile'
 
 import { createCatalogHandlers } from './catalog'
 
@@ -145,11 +146,34 @@ export function testOwnProfileHandlers(
       ),
       http.put<never, ProfileReplace>(endpoint, async ({ request }) => {
         const status = stored ? 200 : 201
-        return HttpResponse.json(write(await request.json(), true), { status })
+        const changes = await request.json()
+        const errors = validateProfileContacts(changes)
+        if (Object.keys(errors).length)
+          return profileFailure(
+            422,
+            Object.entries(errors).map(([field, message]) => ({
+              field,
+              code: 'INVALID_VALUE',
+              message,
+            })),
+          )
+        return HttpResponse.json(write(changes, true), { status })
       }),
-      http.patch<never, ProfilePatch>(endpoint, async ({ request }) =>
-        stored ? HttpResponse.json(write(await request.json())) : profileFailure(404),
-      ),
+      http.patch<never, ProfilePatch>(endpoint, async ({ request }) => {
+        if (!stored) return profileFailure(404)
+        const changes = await request.json()
+        const errors = validateProfileContacts(changes)
+        if (Object.keys(errors).length)
+          return profileFailure(
+            422,
+            Object.entries(errors).map(([field, message]) => ({
+              field,
+              code: 'INVALID_VALUE',
+              message,
+            })),
+          )
+        return HttpResponse.json(write(changes))
+      }),
       http.patch<never, ProfilePrivacyPatch>(`${endpoint}/privacy`, async ({ request }) => {
         if (!stored) return profileFailure(404)
         stored = { ...stored, privacy: { ...stored.privacy, ...(await request.json()) } }

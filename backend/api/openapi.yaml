@@ -3755,6 +3755,21 @@ components:
       - showAcademicGroup
       - profileAccess
       additionalProperties: false
+    TelegramContact:
+      type:
+      - string
+      - 'null'
+      minLength: 6
+      maxLength: 33
+      pattern: '^@(?![A-Za-z0-9_]*[bB][oO][tT]$)[A-Za-z0-9_]{5,32}$(?![\s\S])'
+      description: 'Telegram: @ и 5–32 латинские буквы, цифры или _. Окончание bot запрещено без учёта регистра. Пустая строка и пробелы недопустимы; null очищает значение, отсутствие поля в PATCH сохраняет его.'
+    PortfolioURL:
+      type:
+      - string
+      - 'null'
+      maxLength: 2048
+      pattern: '^(?![\s\S]*[\\\u0000-\u0020\u007F])[hH][tT][tT][pP](?:[sS])?://(?:[wW][wW][wW]\.)?(?:[gG][iI][tT][hH][uU][bB]\.[cC][oO][mM]|[gG][iI][tT][lL][aA][bB]\.[cC][oO][mM]|[bB][iI][tT][bB][uU][cC][kK][eE][tT]\.[oO][rR][gG]|[bB][eE][hH][aA][nN][cC][eE]\.[nN][eE][tT]|[dD][rR][iI][bB][bB][bB][lL][eE]\.[cC][oO][mM]|[fF][iI][gG][mM][aA]\.[cC][oO][mM]|[kK][aA][gG][gG][lL][eE]\.[cC][oO][mM]|[hH][aA][bB][rR]\.[cC][oO][mM]|[lL][iI][nN][kK][eE][dD][iI][nN]\.[cC][oO][mM]|[hH][hH]\.[rR][uU])(?:/(?:[^?#%]|%[0-9A-Fa-f]{2})*)?(?:\?[^#]*)?(?:#(?:[^%]|%[0-9A-Fa-f]{2})*)?$'
+      description: 'HTTP(S)-ссылка до 2048 Unicode-символов на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com, figma.com, kaggle.com, habr.com, linkedin.com или hh.ru, включая www-алиасы. Регистр схемы и домена не учитывается. Порт, userinfo, обратный слеш, пробелы и управляющие символы запрещены. Пустая строка недопустима; null очищает значение, отсутствие поля в PATCH сохраняет его. Значение не обрезается по краям.'
     ProfileReplace:
       type: object
       properties:
@@ -3785,18 +3800,9 @@ components:
           description: Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS
             Discovery.
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/TelegramContact'
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/PortfolioURL'
       required:
       - tagIds
       - goalIds
@@ -3831,18 +3837,9 @@ components:
           description: Существующая связь custom_tags; интерес не равен участию и не используется как допуск к EVENTS
             Discovery.
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/TelegramContact'
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/PortfolioURL'
       additionalProperties: false
       minProperties: 1
     OwnProfile:
@@ -3927,18 +3924,9 @@ components:
           uniqueItems: true
           description: Все предзаполненные университетские поля, неприменимые к роли могут отсутствовать.
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/TelegramContact'
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/PortfolioURL'
         photos:
           type: array
           items:
@@ -4039,19 +4027,10 @@ components:
           format: uri
           description: Временная ссылка; null или отсутствие при отсутствии файла/прав. Политика доступа — x-open-items.resume-policy.
         telegram:
-          type:
-          - string
-          - 'null'
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/TelegramContact'
           description: Только владелец или активный мэтч; иначе поле отсутствует.
         portfolioUrl:
-          type:
-          - string
-          - 'null'
-          format: uri
-          pattern: ^https?://
-          maxLength: 2048
+          $ref: '#/components/schemas/PortfolioURL'
           description: Только владелец или активный мэтч; иначе поле отсутствует.
       required:
       - userId

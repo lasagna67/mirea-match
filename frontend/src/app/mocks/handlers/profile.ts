@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
-import { getProfileCompletion } from '@/entities/profile'
+import { getProfileCompletion, validateProfileContacts } from '@/entities/profile'
 import type { Role } from '@/entities/session'
 import type { components } from '@/shared/api'
 
@@ -111,6 +111,23 @@ async function save(request: Request, replace: boolean) {
   }
   if (!Object.keys(raw).length || Object.keys(raw).some((key) => !editable.includes(key)))
     return invalid()
+  const contactErrors = validateProfileContacts(raw)
+  if (Object.keys(contactErrors).length)
+    return HttpResponse.json(
+      {
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Проверьте контакты.',
+          requestId: crypto.randomUUID(),
+          fields: Object.entries(contactErrors).map(([field, message]) => ({
+            field,
+            code: 'INVALID_VALUE',
+            message,
+          })),
+        },
+      },
+      { status: 422 },
+    )
   const previous = demoProfile(role)
   const next = {
     bio: 'bio' in raw ? raw.bio : replace ? '' : previous.bio,
@@ -134,14 +151,7 @@ async function save(request: Request, replace: boolean) {
       50,
     ) ||
     !validIds(next.tagIds, mockCatalog.tags, 10) ||
-    !validIds(next.goalIds, mockCatalog.goals, 3) ||
-    (next.telegram !== null &&
-      (typeof next.telegram !== 'string' || !next.telegram || [...next.telegram].length > 128)) ||
-    (next.portfolioUrl !== null &&
-      (typeof next.portfolioUrl !== 'string' ||
-        next.portfolioUrl.length > 2048 ||
-        !/^https?:\/\//.test(next.portfolioUrl) ||
-        !URL.canParse(next.portfolioUrl)))
+    !validIds(next.goalIds, mockCatalog.goals, 3)
   )
     return invalid()
   const tags = next.tagIds.flatMap((id) => mockCatalog.tags.filter((tag) => tag.id === id))
@@ -239,8 +249,8 @@ const publicProfileHandler = http.get('/api/v1/profiles/:userId', ({ request, pa
     })),
     ...(matched
       ? {
-          telegram: `@${profile.userId.replaceAll('-', '_')}`,
-          portfolioUrl: 'https://example.test/portfolio',
+          telegram: `@${profile.userId.replaceAll('-', '').slice(0, 32)}`,
+          portfolioUrl: 'https://github.com/demo-portfolio',
         }
       : {}),
   } satisfies components['schemas']['PublicProfile'])

@@ -96,8 +96,8 @@ it('projects matched contacts only for the current participant', async () => {
     'student',
   )
   expect(matched).toMatchObject({
-    telegram: '@c3c60240_64a8_56df_bedd_f255e8d95141',
-    portfolioUrl: 'https://example.test/portfolio',
+    telegram: '@c3c6024064a856dfbeddf255e8d95141',
+    portfolioUrl: 'https://github.com/demo-portfolio',
   })
   await expect(
     getPublicProfile('c3c60240-64a8-56df-bedd-f255e8d95141', undefined, 'admin'),
