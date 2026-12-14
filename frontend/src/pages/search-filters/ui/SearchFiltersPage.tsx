@@ -120,6 +120,7 @@ function FilterForm({ initial }: { initial: SearchFilters }) {
           <Card>
             <CatalogFilter
               kind="tags"
+              type={draft.mode === 'TEAM' ? 'SKILL' : 'INTEREST'}
               label="Теги"
               value={draft.mode === 'TEAM' ? draft.skills : draft.interests}
               onChange={(value) => update(draft.mode === 'TEAM' ? 'skills' : 'interests', value)}

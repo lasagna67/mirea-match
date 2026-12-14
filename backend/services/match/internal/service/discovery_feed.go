@@ -170,6 +170,20 @@ func (s *Match) discoveryProfiles(ctx context.Context, req *matchv1.ListDiscover
 			continue
 		}
 		group.Go(func() error {
+			own, err := s.profiles.GetOwnProfile(loadCtx, &profilev1.GetOwnProfileRequest{UserId: id})
+			if err != nil {
+				if profileHidden(err) {
+					return nil
+				}
+				return err
+			}
+			candidate := own.GetProfile()
+			if candidate == nil || !strings.EqualFold(candidate.GetUserId(), id) {
+				return status.Error(codes.Internal, "Profile returned an invalid discovery state")
+			}
+			if candidate.GetState() != "COMPLETE" || (candidate.GetPrivacy() != nil && !candidate.GetPrivacy().GetDiscoveryEnabled()) {
+				return nil
+			}
 			profile, err := s.publicProfile(loadCtx, viewerID, id)
 			if err != nil {
 				return err
