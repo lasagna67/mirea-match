@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router'
+import type { ReactNode } from 'react'
 
 import { useOwnProfile, useSaveProfilePrivacy } from '@/entities/profile'
 import { useSessionStore } from '@/entities/session'
@@ -8,7 +9,7 @@ import { Card } from '@/shared/ui/card'
 import { PageHeader } from '@/shared/ui/page-header'
 import { Switch } from '@/shared/ui/switch'
 
-export function OwnProfileSettingsPage() {
+export function OwnProfileSettingsPage({ accountAction }: { accountAction?: ReactNode }) {
   const navigate = useNavigate()
   const userId = useSessionStore((state) => state.account?.userId ?? '')
   const loggingOut = useSessionStore((state) => state.loggingOut)
@@ -24,9 +25,9 @@ export function OwnProfileSettingsPage() {
       <PageHeader
         title="Настройки"
         onBack={() => void navigate('/profile')}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[640px] md:bg-transparent md:px-6 md:py-6"
       />
-      <div className="mx-auto max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
+      <div className="mx-auto w-full max-w-[640px] space-y-4 px-4 pb-8 md:px-6">
         <Card className="flex items-center justify-between gap-4">
           <h2 className="font-extrabold">Тёмная тема</h2>
           <Switch
@@ -100,6 +101,9 @@ export function OwnProfileSettingsPage() {
             </p>
           )}
         </Card>
+        {accountAction && (
+          <div className="[&_button]:w-full [&_button]:text-error">{accountAction}</div>
+        )}
       </div>
     </section>
   )

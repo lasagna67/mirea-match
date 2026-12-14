@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react'
-
 import { useQuery } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
 import { Link } from 'react-router'
@@ -8,33 +6,10 @@ import { ProfileHeader, profileQueries, useOwnProfile } from '@/entities/profile
 
 import { useDemoSessionStore } from '@/entities/session'
 
-import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { PageHeader } from '@/shared/ui/page-header'
 
-function ProfileSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3 border-b border-border py-4 last:border-b-0">
-      <h2 className="text-base font-extrabold text-foreground lg:text-section">{title}</h2>
-
-      {children}
-    </section>
-  )
-}
-
-function ProfileTags({ tags }: { tags: string[] }) {
-  if (!tags.length) {
-    return <p className="text-sm text-muted">Пока ничего не добавлено</p>
-  }
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {tags.map((tag) => (
-        <Badge key={tag}>{tag}</Badge>
-      ))}
-    </div>
-  )
-}
+import { ProfileSection, ProfileTags } from './profile-sections'
 
 export function ProfilePage() {
   const role = useDemoSessionStore((state) => state.role)
@@ -47,7 +22,7 @@ export function ProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мой профиль"
-        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6"
         action={
           <Link
             to="/profile/settings"
@@ -59,7 +34,7 @@ export function ProfilePage() {
         }
       />
 
-      <div className="mx-auto max-w-content space-y-4 px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-content space-y-4 px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {isPending ? (
           <div role="status" aria-label="Загрузка профиля" className="space-y-4">
             <div className="h-48 animate-pulse rounded-card bg-tag" />
@@ -74,10 +49,13 @@ export function ProfilePage() {
           </div>
         ) : (
           <>
-            <ProfileHeader profile={profile} />
+            <ProfileHeader
+              profile={profile}
+              editPath={profile.state === 'INCOMPLETE' ? '/onboarding' : '/profile/edit'}
+            />
 
-            <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr] lg:items-start">
-              <div className="bg-background lg:rounded-card lg:border lg:border-border lg:px-5">
+            <div className="grid gap-4 md:max-[1025px]:grid-cols-1 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+              <div className="bg-background md:max-[1025px]:min-w-0 md:max-[1025px]:rounded-card md:max-[1025px]:border md:max-[1025px]:border-border md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere lg:rounded-card lg:border lg:border-border lg:px-5">
                 <ProfileSection title="О себе">
                   <p className="text-sm leading-relaxed whitespace-pre-wrap text-secondary">
                     {profile.bio || 'Описание не добавлено'}
@@ -97,7 +75,7 @@ export function ProfilePage() {
                 </ProfileSection>
               </div>
 
-              <div className="bg-background lg:rounded-card lg:border lg:border-border lg:px-5">
+              <div className="bg-background md:max-[1025px]:min-w-0 md:max-[1025px]:rounded-card md:max-[1025px]:border md:max-[1025px]:border-border md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere lg:rounded-card lg:border lg:border-border lg:px-5">
                 {profile.photos.length > 0 && (
                   <ProfileSection title="Фотографии">
                     <div className="grid grid-cols-3 gap-2">
@@ -119,7 +97,22 @@ export function ProfilePage() {
                   <div className="space-y-2 text-sm text-secondary">
                     <p>Telegram: {profile.telegram || 'Не указан'}</p>
 
-                    <p className="break-all">Портфолио: {profile.github || 'Не указано'}</p>
+                    <p className="break-all">
+                      Портфолио:{' '}
+                      {profile.github && /^https?:\/\//i.test(profile.github) ? (
+                        <a
+                          aria-label="Портфолио"
+                          className="text-primary underline"
+                          href={profile.github}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {profile.github}
+                        </a>
+                      ) : (
+                        'Не указано'
+                      )}
+                    </p>
                     {ownProfile?.resumeUrl && (
                       <a
                         className="text-primary underline"

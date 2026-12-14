@@ -1,12 +1,9 @@
 export type SearchMode = 'FRIENDS' | 'TEAM' | 'EVENTS'
 
-export type Gender = 'MALE' | 'FEMALE'
-
 export type SearchFilters = {
   mode: SearchMode
   interests: string[]
   skills: string[]
-  gender: Gender | ''
   eventId: string
   goalIds: string[]
   institutes: string[]

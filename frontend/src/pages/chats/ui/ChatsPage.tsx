@@ -16,7 +16,7 @@ export function ChatsPage() {
 
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
-      <PageHeader title="Сообщения" className="shrink-0 border-b border-border" />
+      <PageHeader title="Сообщения" className="h-16 min-h-16 border-b border-border px-4 py-0" />
 
       <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
         {/* Список диалогов */}

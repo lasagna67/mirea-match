@@ -8,6 +8,7 @@ import (
 )
 
 type ProfileProvider interface {
+	ResolveTags(ctx context.Context, userID, eventID string, ids []string) ([]domain.Tag, error)
 	ValidateTags(ctx context.Context, userID, eventID string, ids []string) error
 	OrganizerName(ctx context.Context, userID string) (string, error)
 	// VisibleProfiles returns only the public projections this viewer may see.
@@ -31,4 +32,19 @@ func (s *Service) resolveOrganizerName(ctx context.Context, authorID string) (st
 		return "", domain.ErrAuthorNameUnavailable
 	}
 	return name, nil
+}
+
+func (s *Service) fillTags(ctx context.Context, userID string, event *domain.EventCard) error {
+	if len(event.TagIDs) == 0 {
+		return nil
+	}
+	if s.profiles == nil {
+		return ErrProfilesUnavailable
+	}
+	tags, err := s.profiles.ResolveTags(ctx, userID, event.ID, event.TagIDs)
+	if err != nil {
+		return err
+	}
+	event.Tags = tags
+	return nil
 }

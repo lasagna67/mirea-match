@@ -6,9 +6,6 @@ import { DemoGuard, DemoGuestGuard, DemoHomeRedirect } from '@/app/layouts/DemoG
 
 import { ProfileGuard } from '@/app/layouts/ProfileGuard'
 
-import { LoginPage } from '@/pages/login'
-import { NotFoundPage } from '@/pages/not-found'
-
 import { RootLayout } from '@/app/layouts/RootLayout'
 
 import { PageLoader } from '@/shared/ui/page-loader'
@@ -21,7 +18,12 @@ export const routes: RouteObject[] = [
     children: [
       {
         Component: DemoGuestGuard,
-        children: [{ path: '/login', Component: LoginPage }],
+        children: [
+          {
+            path: '/login',
+            lazy: async () => ({ Component: (await import('@/pages/login')).LoginPage }),
+          },
+        ],
       },
       {
         Component: DemoGuard,
@@ -35,6 +37,12 @@ export const routes: RouteObject[] = [
             Component: AppLayout,
 
             children: [
+              {
+                path: 'notifications',
+                lazy: async () => ({
+                  Component: (await import('@/pages/notifications')).NotificationsPage,
+                }),
+              },
               {
                 Component: ProfileGuard,
 
@@ -149,7 +157,7 @@ export const routes: RouteObject[] = [
       },
       {
         path: '*',
-        Component: NotFoundPage,
+        lazy: async () => ({ Component: (await import('@/pages/not-found')).NotFoundPage }),
       },
     ],
   },

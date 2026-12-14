@@ -43,7 +43,10 @@ export function Navigation({
   const items = navigationItems.filter(
     (item) =>
       item.roles.includes(role) &&
-      (profileReady || item.id === 'reports' || (item.id === 'events' && role !== 'student')),
+      (profileReady ||
+        item.id === 'profile' ||
+        item.id === 'reports' ||
+        (item.id === 'events' && role !== 'student')),
   )
   const theme = useThemeStore((state) => state.theme)
   const toggleTheme = useThemeStore((state) => state.toggleTheme)
@@ -76,14 +79,13 @@ export function Navigation({
 
   const isSearchRoute = pathname === '/search' || pathname.startsWith('/search/')
 
-  const searchPath = !env.enableMocks
-    ? '/search'
-    : isSearchRoute
+  const searchPath =
+    isSearchRoute && (pathname === '/search' || pathname === '/search/filters' || Boolean(search))
       ? getSearchPath(readSearchParams(new URLSearchParams(search)))
       : lastSearchPath
 
   useEffect(() => {
-    if (env.enableMocks && isSearchRoute) {
+    if (isSearchRoute) {
       rememberSearch(searchPath)
     }
   }, [isSearchRoute, searchPath, rememberSearch])
@@ -164,7 +166,7 @@ export function Navigation({
                       )}
                     </span>
 
-                    <span className="md:max-lg:sr-only">{label}</span>
+                    <span className="max-w-full truncate md:max-lg:sr-only">{label}</span>
                   </>
                 )}
               </NavLink>

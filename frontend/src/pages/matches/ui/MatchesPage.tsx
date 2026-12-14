@@ -68,9 +68,12 @@ export function MatchesPage() {
 
   return (
     <section className="min-h-full md:bg-surface">
-      <PageHeader title="Мэтчи" className="md:bg-transparent md:px-8 md:py-6" />
+      <PageHeader
+        title="Мэтчи"
+        className="mx-auto w-full max-w-[1200px] md:bg-transparent md:px-8 md:py-6"
+      />
 
-      <div className="mx-auto max-w-[1200px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-8 md:px-8">
         <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
           {/* Входящие заявки */}
           <section className="min-w-0 space-y-3">
@@ -158,6 +161,7 @@ export function MatchesPage() {
                 <MatchCard
                   key={match.matchId}
                   match={match}
+                  profilePath={`/search/${encodeURIComponent(match.participant.userId)}${search}`}
                   to={
                     match.chatStatus === 'READY' && match.chatId
                       ? `/chats/${encodeURIComponent(match.chatId)}`

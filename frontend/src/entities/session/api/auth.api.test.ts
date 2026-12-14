@@ -60,3 +60,51 @@ it('leaves auth POSTs to browser Origin and omits authorization and CSRF', async
   await expect(authApi.refresh()).rejects.toMatchObject({ status: 429 })
   expect(capture).toHaveBeenCalledExactlyOnceWith('', null, null)
 })
+
+it.each(['STUDENT', 'TEACHER', 'ADMIN'] as const)(
+  'normalizes Gateway roles for %s in login, me and refresh',
+  async (role) => {
+    const response = {
+      ...testSession,
+      account: {
+        userId: testSession.account.userId,
+        email: testSession.account.email,
+        profileState: testSession.account.profileState,
+        roles: [role],
+      },
+    }
+    server.use(
+      http.post('/api/v1/auth/login', () => HttpResponse.json(response)),
+      http.get('/api/v1/me', () => HttpResponse.json(response)),
+      http.post('/api/v1/auth/refresh', () => HttpResponse.json(response)),
+    )
+    const expected = { ...testSession, account: { ...testSession.account, role } }
+    await expect(
+      authApi.login({ email: response.account.email, password: 'test-only' }),
+    ).resolves.toEqual(expected)
+    await expect(authApi.me()).resolves.toEqual(expected)
+    await expect(authApi.refresh()).resolves.toEqual(expected)
+  },
+)
+
+it.each([{ roles: [] }, { roles: ['STUDENT', 'ADMIN'] }, { roles: ['UNKNOWN'] }])(
+  'rejects missing, ambiguous or unknown Gateway roles: $roles',
+  async ({ roles }) => {
+    server.use(
+      http.post('/api/v1/auth/login', () =>
+        HttpResponse.json({
+          ...testSession,
+          account: {
+            userId: testSession.account.userId,
+            email: testSession.account.email,
+            profileState: 'COMPLETE',
+            roles,
+          },
+        }),
+      ),
+    )
+    await expect(
+      authApi.login({ email: testSession.account.email, password: 'test-only' }),
+    ).rejects.toThrow('Некорректная роль в ответе сервера')
+  },
+)

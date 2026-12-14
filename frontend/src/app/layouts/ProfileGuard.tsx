@@ -13,18 +13,13 @@ type ProfileGuardProps = {
 export function ProfileGuard({ mode = 'search' }: ProfileGuardProps) {
   const role = useDemoSessionStore((state) => state.role)
 
-  const {
-    data: profile,
-    isError,
-    error,
-    refetch,
-  } = useQuery(profileQueries.own(role === 'student' ? role : null))
+  const { data: profile, isError, error, refetch } = useQuery(profileQueries.own(role))
 
   if (!role) {
     return <Navigate to="/login" replace />
   }
 
-  if (role !== 'student') {
+  if (mode === 'search' && role !== 'student') {
     return <Navigate to="/events" replace />
   }
 
@@ -55,9 +50,8 @@ export function ProfileGuard({ mode = 'search' }: ProfileGuardProps) {
   if (mode === 'search' && profile.state === 'INCOMPLETE') {
     return <Navigate to="/onboarding" replace />
   }
-
   if (mode === 'onboarding' && profile.state === 'COMPLETE') {
-    return <Navigate to="/search" replace />
+    return <Navigate to={role === 'student' ? '/search' : '/events'} replace />
   }
 
   return <Outlet context={profile} />

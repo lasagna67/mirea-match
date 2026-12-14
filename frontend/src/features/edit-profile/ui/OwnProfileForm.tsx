@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { getProfileCompletion, getProfileSession, useSaveOwnProfile } from '@/entities/profile'
@@ -35,7 +35,6 @@ export function OwnProfileForm({
   onSaved: () => void
   demoRole?: Role
 }) {
-  const genderId = useId()
   const [baseline, setBaseline] = useState(profile)
   const [values, setValues] = useState(() => toForm(profile))
   const [errors, setErrors] = useState<ProfileFormErrors>({})
@@ -54,7 +53,6 @@ export function OwnProfileForm({
   const { fields: progress, isComplete: complete } = getProfileCompletion({
     photos: profile.photos ?? [],
     bio: validation.bio ? '' : values.bio,
-    gender: demoRole ? values.gender : undefined,
     tags,
   })
   const disabled = busy || loggingOut || Object.values(creating).some(Boolean)
@@ -101,10 +99,8 @@ export function OwnProfileForm({
       return
     }
 
-    const needsReplace =
-      baseline.state === 'INCOMPLETE' &&
-      (demoRole ? !baseline.gender && Boolean(values.gender) : !baseline.tagIds?.length)
-    const replace = needsReplace ? toReplace(values) : undefined
+    const replace =
+      baseline.state === 'INCOMPLETE' && !baseline.tagIds?.length ? toReplace(values) : undefined
     const patch = toPatch(values, baseline)
     if (!replace && !Object.keys(patch).length) {
       if (onboarding && !demoRole) await retryCheck()
@@ -146,9 +142,7 @@ export function OwnProfileForm({
     <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
       {onboarding && <ProfileProgress fields={progress} />}
       <fieldset disabled={busy || loggingOut || syncNeeded} className="min-w-0">
-        <div
-          className={onboarding || demoRole ? 'grid items-start gap-5 lg:grid-cols-2' : 'space-y-5'}
-        >
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           <section
             className="min-w-0 space-y-5 rounded-card border border-border bg-background p-4 md:p-5"
             aria-labelledby="own-profile-personal"
@@ -166,26 +160,6 @@ export function OwnProfileForm({
                   readOnly
                 />
               ))}
-              {demoRole && (
-                <div className="flex flex-col gap-1.5 text-sm font-semibold">
-                  <label htmlFor={genderId}>Пол</label>
-                  <select
-                    id={genderId}
-                    name="gender"
-                    value={values.gender}
-                    className="min-w-0 rounded-button border border-input-border bg-background p-3 text-field font-normal"
-                    onChange={(event) => {
-                      const gender = event.target.value
-                      if (gender === '' || gender === 'MALE' || gender === 'FEMALE')
-                        setValues({ ...values, gender })
-                    }}
-                  >
-                    <option value="">Не выбран</option>
-                    <option value="MALE">Мужской</option>
-                    <option value="FEMALE">Женский</option>
-                  </select>
-                </div>
-              )}
             </div>
             <ProfileMediaEditor
               profile={profile}
@@ -307,11 +281,7 @@ export function OwnProfileForm({
           disabled={disabled || (needsComplete && !complete)}
           className={onboarding ? 'w-full sm:w-auto' : undefined}
         >
-          {onboarding
-            ? 'Завершить заполнение'
-            : demoRole
-              ? 'Сохранить изменения'
-              : 'Сохранить анкету'}
+          {onboarding ? 'Завершить заполнение' : 'Сохранить изменения'}
         </Button>
       )}
     </form>

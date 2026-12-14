@@ -13,6 +13,66 @@ npm run dev
 достаточно Vite и браузера с поддержкой Service Worker. Если в существующем
 `.env.local` задан `VITE_API_MODE=real`, запустите `VITE_API_MODE=mock npm run dev`.
 
+### Локальная интеграция с backend
+
+В `frontend/.env.local` задайте `VITE_API_MODE=real` и
+`API_PROXY_TARGET=http://127.0.0.1:8080`. После изменения env перезапустите Vite.
+Открывайте http://localhost:5173: HTTP `/api` и WebSocket `/api/v1/ws/chat`
+проходят через Vite на Gateway с сохранением браузерного Origin. В
+`backend/services/api-gateway/.env` укажите
+`API_GATEWAY_AUTH_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`.
+Прямой cross-origin доступ браузера к порту 8080 для этого запуска не нужен.
+Cookies остаются HttpOnly, Secure и SameSite=Lax; используйте localhost.
+В Real MSW не запускается. Для возврата в Mock: `VITE_API_MODE=mock npm run dev`.
+
+Запуск из корня репозитория без изменения notification и presence:
+
+```bash
+cd backend
+docker compose config --quiet
+make infra-up
+for service in auth profile match chat event moderation; do
+  make migrate-up SERVICE="$service" || exit 1
+done
+docker compose build auth profile match chat event moderation api-gateway
+docker compose up -d --no-deps auth profile match chat event moderation api-gateway
+cd ../frontend
+npm run dev
+```
+
+Все backend env-файлы должны существовать на основе соответствующих
+`.env.example`. Пароли в `backend/.env` должны соответствовать существующим
+ролям PostgreSQL; копирование примера не меняет пароли в сохранённом volume.
+Notification в командах выше остаётся в текущем состоянии; полный запуск
+актуального backend требует отдельно согласовать его миграции и пересборку.
+Тестовые аккаунты STUDENT, TEACHER и ADMIN создаются явно через
+`make seed-dev DEV_SEED=1` из `backend/` после запуска Profile. Фиксированные UUID,
+credentials и профиль для onboarding описаны в [dev seed](../backend/infrastructure/dev-seed/README.md).
+
+Проверка инфраструктуры и proxy (ответ `/me` без сессии — 401):
+
+```bash
+cd backend
+docker compose ps
+curl --fail http://127.0.0.1:8080/health
+curl --fail http://127.0.0.1:8080/ready
+docker compose exec auth-redis redis-cli ping
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list
+curl --fail http://127.0.0.1:9000/minio/health/ready
+curl -i http://localhost:5173/api/v1/me
+for service in auth profile match chat event moderation; do
+  make migrate-status SERVICE="$service" || exit 1
+done
+```
+
+После входа в браузере проверьте cookies и статус 101 соединения
+`/api/v1/ws/chat` во вкладке Network. Для проверки доступа к MinIO загрузите
+фото через UI: preflight и PUT по подписанному URL должны завершиться успешно.
+
+Отдельный полный Real E2E suite с настоящим backend: `npm run test:e2e:real`.
+Предусловия, сценарии и ограничения описаны в [Real E2E](e2e-real/README.md).
+В стандартный запуск Mock E2E эти тесты не входят.
+
 ## HTTP-контракт
 
 Канонический контракт Gateway хранится в [backend/api/openapi.yaml](../backend/api/openapi.yaml).
@@ -69,9 +129,9 @@ Zustand хранит аккаунт, роли и состояние анкеты
 | ADMIN   | Да                                      | Да                       | Да              |
 
 RoleGuard показывает отказ при прямом переходе без нужной роли. Gateway
-проверяет авторизацию API. В Real анкета и приватность доступны через Gateway.
-Модерация и публичная анкета используют Gateway. Поиск, мэтчи и чаты
-показывают состояние «ещё не подключён к серверу».
+проверяет авторизацию API. В Real анкеты, приватность, справочники, поиск,
+мэтчи, мероприятия, чаты и модерация используют Gateway. WebSocket чата
+подключается к `/api/v1/ws/chat` на том же origin.
 
 ## Анкета и онбординг
 
@@ -80,8 +140,8 @@ RoleGuard показывает отказ при прямом переходе �
 и `PATCH /me/profile/privacy`. Экран анкеты берёт email и роли из сессии.
 Форма хранит свой черновик и преобразует его в `ProfileReplace` или `ProfilePatch`.
 Редактирование отправляет изменившиеся поля. Очистка описания отправляет
-`bio: ""`, а очистка списка отправляет пустой массив. Gateway отклоняет `null`
-в полях записи.
+`bio: ""`, а очистка списка отправляет пустой массив. Контакты очищаются
+через `null`; для описания и массивов `null` недопустим.
 
 После bootstrap онбординг получает текущую анкету и подставляет доступные поля.
 Если записи ещё нет, Profile Service отдаёт пустой `OwnProfile` с состоянием
@@ -92,11 +152,12 @@ RoleGuard показывает отказ при прямом переходе �
 `INCOMPLETE` форма остаётся открытой. Если запись прошла, а проверка сессии
 не удалась, кнопку «Проверить сессию» можно нажать без повторной записи.
 
-Profile Service одинаково определяет `COMPLETE` для всех ролей. Требуются
-имя и фамилия (до 80 символов каждое), институт (до 120), учебная группа
-(до 32) и целый курс от 1 до 6. Для `PUT` обязательны массивы тегов и целей.
-Они могут быть пустыми. Описание до 1000 символов и аватар необязательны.
-Экран показывает возвращённый `avatarUrl` или инициалы.
+Для `COMPLETE` нужны 1–3 фотографии, непустое описание до 1000 символов,
+хотя бы один глобальный интерес (`INTEREST`) и один глобальный навык (`SKILL`).
+Цели необязательны. Университетские поля доступны только для чтения. Для `PUT`
+обязательны массивы тегов и целей; пустые массивы сохраняют анкету незаполненной,
+если отсутствуют необходимые интересы и навыки. Экран показывает возвращённый
+`avatarUrl` или инициалы.
 
 ### Справочники и приватность
 
@@ -121,12 +182,12 @@ handlers для real-контракта включаются тестами от
 
 ## Фотография профиля
 
-В Real на экранах «Мой профиль» и «Редактирование» можно выбрать JPEG, PNG
+В Real на экране «Редактирование» можно выбрать JPEG, PNG
 или WebP размером от 1 байта до 10 МиБ (10 485 760 байт), посмотреть локальное
 превью и загрузить фотографию. До подтверждения сервером текущая фотография
 отображается рядом с превью. Удаление запрашивает подтверждение. Загрузку
-можно отменить до отправки запроса подтверждения. Аватар необязателен для
-онбординга. Mock и Hybrid сохраняют демонстрационные экраны. Контрактные
+можно отменить до отправки запроса подтверждения. Для завершения
+онбординга нужна хотя бы одна фотография; первая становится аватаром. Mock и Hybrid сохраняют демонстрационные экраны. Контрактные
 фикстуры MSW и Playwright покрывают Real без локального MinIO в CI.
 
 1. `POST /api/v1/me/profile/avatar/upload-url` принимает `{ sizeBytes }`
@@ -355,13 +416,14 @@ DISMISSED на отдельной жалобе. Запишите ID и итог�
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mock`   | Режим локальной разработки по умолчанию. Вход выполняется выбором демороли, API обслуживает MSW, прокси Gateway отключён.                                     |
 | `hybrid` | Демосессия и MSW обслуживают сценарии вне allowlist. Только пары метода и полного пути из `src/shared/api/routing.ts` могут идти в Gateway. Список пока пуст. |
-| `real`   | Auth, Profile, Event, Moderation и справочники работают через Gateway по `/api/v1`. Это единственный режим в production.                                      |
+| `real`   | Auth, Profile, Discovery, Match, Event, Chat, Moderation и справочники работают через Gateway по `/api/v1`. Это единственный режим в production.              |
 
 В Mock неизвестный запрос к `/api/v1` из приложения получает `501 MOCK_HANDLER_MISSING`.
-Изменения демонстрационных данных живут в памяти вкладки до перезагрузки,
-а выбранная демороль восстанавливается из `sessionStorage`.
-Vitest использует MSW. Playwright проверяет Mock через браузерный MSW,
-а отдельные Real-сценарии запускает на локальной HTTP-фикстуре.
+Часть демонстрационных данных, включая переписки, сохраняется между
+перезагрузками; выбранная демороль восстанавливается из `sessionStorage`.
+Vitest использует MSW. Стандартный `npm run test:e2e` проверяет Mock и HTTP-фикстуру.
+Отдельный `npm run test:e2e:real` использует настоящий локальный backend и dev seed
+без MSW; инструкции и ограничения — в [Real E2E](e2e-real/README.md).
 
 Для Hybrid разрешайте только маршруты, которые не зависят от аккаунта,
 сессии или идентификаторов из фикстур. При ошибке реального запроса клиент
@@ -377,11 +439,10 @@ Vitest использует MSW. Playwright проверяет Mock через �
    отдельным значением. Запустите backend и проверьте готовность через
    `curl -fsS http://127.0.0.1:8080/ready`. Для Auth нужны Auth с PostgreSQL
    и Redis, Profile и Gateway. [README backend](../backend/README.md)
-2. Если в вашей ревизии backend доступен Auth Seed, создайте тестовые аккаунты
-   командой `make seed-auth ALLOW_AUTH_SEED=1` из `backend/` после миграций
-   Auth. Возьмите email и пароль из инструкции Auth Seed для локальных
-   STUDENT, TEACHER и ADMIN. Если цели `seed-auth` нет, используйте локальный
-   стенд ревизии, где Auth Seed уже добавлен. Seed создаёт аккаунты без анкет.
+2. Из `backend/` запустите `make seed-dev DEV_SEED=1` в подготовленном dev-окружении.
+   Аккаунты STUDENT, TEACHER и ADMIN и credentials описаны в
+   [dev seed](../backend/infrastructure/dev-seed/README.md). Student5 оставлен
+   незаполненным для проверки онбординга; остальные профили заполнены.
 3. Запустите фронтенд и откройте `http://localhost:5173`.
 
    ```bash
@@ -389,7 +450,10 @@ Vitest использует MSW. Playwright проверяет Mock через �
    ```
 
    Vite проксирует `/api` в Gateway. В production фронтенд и `/api/v1`
-   обслуживаются с одного origin.
+   обслуживаются с одного origin. Reverse proxy должен передавать WebSocket
+   Upgrade для `/api/v1/ws/chat`; при HTTPS браузер использует `wss:`. В Gateway
+   укажите фактический origin сайта в `API_GATEWAY_AUTH_ALLOWED_ORIGINS`.
+   `API_PROXY_TARGET` действует только для Vite dev/preview и не задаёт URL в JS-бандле.
 
 4. Войдите под каждой ролью. Проверьте cookies и статус `GET /me` в инструментах
    браузера, перезагрузите страницу, затем удалите только `matcher_session`
@@ -398,8 +462,8 @@ Vitest использует MSW. Playwright проверяет Mock через �
    для неверного пароля и экран повторной попытки при недоступном Gateway.
 
 5. Используйте отдельный синтетический STUDENT без анкеты. Заполните форму,
-   найдите существующий тег или цель, создайте новое значение и проверьте
-   UUID в запросе `PUT /me/profile`. Откройте «Мой профиль» после перехода
+   выберите существующие интерес и навык, загрузите фотографию и проверьте
+   UUID в запросе `PUT /me/profile`. Новые справочные значения создаёт ADMIN. Откройте «Мой профиль» после перехода
    в поиск, перезагрузите страницу, измените описание и приватность.
    Выйдите, войдите под другим синтетическим аккаунтом и проверьте изоляцию.
    Затем повторно войдите под первым и проверьте сохранённую анкету.
@@ -473,6 +537,10 @@ Playwright поднимает Vite с MSW на порту 4173 с выключе
 Prettier, Vitest с покрытием и production build. Отдельный job устанавливает
 Chromium с системными зависимостями и запускает Playwright. Оба job
 публикуют отчёты как artifacts и при падении тестов. Порог покрытия пока не установлен.
+`ci.yml` выбирает reusable Frontend/Backend CI по изменённым файлам; required check
+для Rulesets — `CI Gate`. Docs-only PR не запускает сборки; push в master
+проверяет обе части. Для OpenAPI без frontend-изменений backend/API-валидация
+обязательна, а frontend compatibility информационный. Real E2E запускается отдельно вручную.
 
 ## Визуальный аудит
 

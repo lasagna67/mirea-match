@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
@@ -27,7 +28,7 @@ func TestCreateEventPreservesStoredFingerprint(t *testing.T) {
 		return existing, true, nil
 	}}, nil)
 	result, err := events.CreateEvent(t.Context(), actor, input)
-	if err != nil || result != existing {
+	if err != nil || !reflect.DeepEqual(result, existing) {
 		t.Fatalf("got %+v, %v, want stored event %+v", result, err, existing)
 	}
 }

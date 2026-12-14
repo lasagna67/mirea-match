@@ -4,10 +4,9 @@ import { apiClient } from '@/shared/api'
 
 import type { components, operations } from '@/shared/api'
 
-export type DemoGender = 'MALE' | 'FEMALE'
-export type OwnProfile = components['schemas']['OwnProfile'] & { gender?: DemoGender | null }
-export type ProfileReplace = components['schemas']['ProfileReplace'] & { gender?: DemoGender }
-export type ProfilePatch = components['schemas']['ProfilePatch'] & { gender?: DemoGender }
+export type OwnProfile = components['schemas']['OwnProfile']
+export type ProfileReplace = components['schemas']['ProfileReplace']
+export type ProfilePatch = components['schemas']['ProfilePatch']
 export type ProfilePrivacy = components['schemas']['ProfilePrivacy']
 export type ProfilePrivacyPatch = components['schemas']['ProfilePrivacyPatch']
 
@@ -21,37 +20,21 @@ export const ownProfileApi = {
     return (await apiClient.get<Response>('/me/profile', profileRequest(signal, demoRole))).data
   },
   async replaceOwn(input: ProfileReplace, signal?: AbortSignal, demoRole?: Role) {
-    const { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl } = input
+    const { bio, tagIds, goalIds, interestedEventIds, telegram, portfolioUrl } = input
     return (
       await apiClient.put<OwnProfile>(
         '/me/profile',
-        {
-          bio,
-          tagIds,
-          goalIds,
-          interestedEventIds,
-          gender: demoRole ? gender : undefined,
-          telegram,
-          portfolioUrl,
-        },
+        { bio, tagIds, goalIds, interestedEventIds, telegram, portfolioUrl },
         profileRequest(signal, demoRole),
       )
     ).data
   },
   async updateOwn(input: ProfilePatch, signal?: AbortSignal, demoRole?: Role) {
-    const { bio, tagIds, goalIds, interestedEventIds, gender, telegram, portfolioUrl } = input
+    const { bio, tagIds, goalIds, interestedEventIds, telegram, portfolioUrl } = input
     return (
       await apiClient.patch<OwnProfile>(
         '/me/profile',
-        {
-          bio,
-          tagIds,
-          goalIds,
-          interestedEventIds,
-          gender: demoRole ? gender : undefined,
-          telegram,
-          portfolioUrl,
-        },
+        { bio, tagIds, goalIds, interestedEventIds, telegram, portfolioUrl },
         profileRequest(signal, demoRole),
       )
     ).data

@@ -5,7 +5,6 @@ import { registerSessionRecovery } from '@/shared/api'
 import { env } from '@/shared/config/env'
 
 import { realRoutes } from './real-routes'
-import { routes } from './routes'
 
 const useDemoRoutes = import.meta.env.DEV && env.enableMocks
 
@@ -14,4 +13,7 @@ if (!useDemoRoutes) {
   import.meta.hot?.dispose(unregister)
 }
 
-export const router = createBrowserRouter(useDemoRoutes ? routes : realRoutes)
+const selectedRoutes =
+  import.meta.env.DEV && env.enableMocks ? (await import('./routes')).routes : realRoutes
+
+export const router = createBrowserRouter(selectedRoutes)

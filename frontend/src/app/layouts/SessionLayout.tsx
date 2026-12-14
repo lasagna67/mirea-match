@@ -4,7 +4,6 @@ import type { Role } from '@/entities/session'
 import type { components } from '@/shared/api'
 
 import { AppShell } from './AppShell'
-import { SessionAccountMenu } from './SessionAccountMenu'
 
 const shellRoles = {
   ADMIN: 'admin',
@@ -20,12 +19,5 @@ export function SessionLayout() {
   const role = shellRoles[account.role]
   const profileReady = account.profileState === 'COMPLETE'
 
-  return (
-    <AppShell
-      accountId={account.userId}
-      role={role}
-      profileReady={profileReady}
-      accountAction={<SessionAccountMenu email={account.email} profileReady={profileReady} />}
-    />
-  )
+  return <AppShell accountId={account.userId} role={role} profileReady={profileReady} />
 }

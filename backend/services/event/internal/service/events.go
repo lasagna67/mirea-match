@@ -11,7 +11,14 @@ func (s *Service) GetEvent(ctx context.Context, userID, eventID string) (domain.
 	if err := validateEventIDs(userID, eventID); err != nil {
 		return domain.EventDetail{}, err
 	}
-	return s.events.GetEvent(ctx, userID, eventID)
+	event, err := s.events.GetEvent(ctx, userID, eventID)
+	if err != nil {
+		return domain.EventDetail{}, err
+	}
+	if err := s.fillTags(ctx, userID, &event.EventCard); err != nil {
+		return domain.EventDetail{}, err
+	}
+	return event, nil
 }
 
 func (s *Service) JoinEvent(ctx context.Context, actor domain.Actor, eventID string) error {

@@ -60,10 +60,10 @@ export function EventCreatePage({ real = false }: { real?: boolean }) {
       <PageHeader
         title={isEdit ? 'Редактирование' : 'Новое мероприятие'}
         onBack={goBack}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[640px] md:bg-transparent md:px-6 md:py-6"
       />
 
-      <div className="mx-auto max-w-[640px] px-4 pb-8 md:px-6">
+      <div className="mx-auto w-full max-w-[640px] px-4 pb-8 md:px-6">
         {isEdit && (loadingEvent || (!real && profile.isPending)) ? (
           <div role="status" aria-label="Загрузка" className="space-y-4">
             <div className="h-32 animate-pulse rounded-card bg-tag" />

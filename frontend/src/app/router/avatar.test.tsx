@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -62,12 +62,10 @@ async function setup(avatarUrl: string | null = currentUrl) {
   })
   server.use(...fixture.handlers)
   const view = renderWithProviders(<Screen />)
-  const input = await screen.findByLabelText(
-    avatarUrl ? 'Заменить фотографию' : 'Выбрать фотографию',
-  )
+  const input = await screen.findByLabelText(avatarUrl ? 'Заменить фотографию' : 'Загрузить фото')
   const file = new File(['abc'], 'avatar.png', { type: 'image/png' })
-  // jsdom's Blob is a different implementation from Node fetch's Blob.
-  fireEvent.change(input, { target: { files: [file] } })
+  expect(input).toBeEnabled()
+  await view.user.upload(input, file)
   expect(screen.getByRole('img', { name: 'Предпросмотр фотографии' })).toBeVisible()
   return { ...view, fixture, file }
 }
@@ -199,11 +197,33 @@ it('shows a saved mutation when profile refresh fails and retries only the read'
 })
 
 it('keeps the previous avatar until deletion is confirmed and clears the query cache entry', async () => {
-  const { queryClient, user } = await setup()
+  const { queryClient, user, fixture } = await setup()
+  await user.click(screen.getByRole('button', { name: 'Убрать предпросмотр' }))
+  const remove = vi.fn()
+  server.use(
+    http.delete(endpoint, ({ request }) => {
+      remove(request.headers.get('x-csrf-token'))
+      fixture.profile.avatarUrl = null
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Удалить фотографию' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Удалить фотографию?' })
+  expect(dialog).toBeVisible()
+  expect(remove).not.toHaveBeenCalled()
+  await user.click(within(dialog).getByRole('button', { name: 'Отмена' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(remove).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Удалить фотографию' }))
   expect(screen.getByRole('img', { name: 'Тестовая анкета' })).toHaveAttribute('src', currentUrl)
-  await user.click(screen.getByRole('button', { name: 'Да, удалить' }))
+  await user.click(
+    within(screen.getByRole('dialog', { name: 'Удалить фотографию?' })).getByRole('button', {
+      name: 'Удалить',
+    }),
+  )
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   await screen.findByText('Фотография удалена.')
+  expect(remove).toHaveBeenCalledExactlyOnceWith('avatar-csrf')
   expect(queryClient.getQueryData(['profile', 'real', userId])).toMatchObject({ avatarUrl: null })
 })
 

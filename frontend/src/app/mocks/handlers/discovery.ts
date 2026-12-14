@@ -22,7 +22,7 @@ export const discoveryHandlers = [
     const url = new URL(request.url)
     const query = url.searchParams
     const filters = readSearchParams(query)
-    const { mode, eventId, gender } = filters
+    const { mode, eventId } = filters
     if (mode === 'EVENTS') {
       if (!eventId) return mockProfileError(422, 'VALIDATION_FAILED', 'Выберите мероприятие')
       if (!findActiveEvent(eventId))
@@ -32,11 +32,11 @@ export const discoveryHandlers = [
     }
     const tagIds = query.getAll('tagId')
     const goalIds = query.getAll('goalId')
-    const tagType = mode === 'FRIENDS' ? 'INTEREST' : mode === 'TEAM' ? 'SKILL' : null
     if (
-      tagIds.some((id) => !mockCatalog.tags.some((tag) => tag.id === id && tag.type === tagType)) ||
+      tagIds.some(
+        (id) => !mockCatalog.tags.some((tag) => tag.id === id && tag.scope === 'GLOBAL'),
+      ) ||
       goalIds.some((id) => !mockCatalog.goals.some((goal) => goal.id === id)) ||
-      (query.has('gender') && !gender) ||
       ['tagId', 'goalId', 'course', 'institute'].some((key) => {
         const values = query.getAll(key)
         return values.length > 20 || new Set(values).size !== values.length || values.includes('')
@@ -53,12 +53,14 @@ export const discoveryHandlers = [
           candidate.discoveryEnabled !== false &&
           candidate.profile.userId !== own.userId,
       )
-      .map(({ profile, gender: candidateGender }) => {
-        const tags = mockCatalog.tags.filter(
-          (tag) =>
-            tag.scope === 'GLOBAL' &&
-            (tag.type === 'INTEREST' ? profile.interests : profile.skills).includes(tag.title),
-        )
+      .map(({ profile }) => {
+        const tags = mockCatalog.tags
+          .filter(
+            (tag) =>
+              tag.scope === 'GLOBAL' &&
+              (tag.type === 'INTEREST' ? profile.interests : profile.skills).includes(tag.title),
+          )
+          .map(({ id, title, scope, eventId, origin }) => ({ id, title, scope, eventId, origin }))
         return {
           userId: profile.userId,
           displayName: `${profile.firstName} ${profile.lastName}`,
@@ -68,17 +70,15 @@ export const discoveryHandlers = [
           institute: profile.institute,
           ...(profile.course === null ? {} : { course: profile.course }),
           bio: profile.bio,
-          gender: candidateGender,
           tags,
           goals: mockCatalog.goals.filter(
             (goal) => goal.scope === 'GLOBAL' && profile.goals.includes(goal.title),
           ),
           sharedTagIds: tags.filter((tag) => ownIds.has(tag.id)).map(({ id }) => id),
-        } satisfies components['schemas']['ProfileCard'] & { gender: typeof candidateGender }
+        } satisfies components['schemas']['ProfileCard']
       })
       .filter(
         (profile) =>
-          (!gender || profile.gender === gender) &&
           (!tagIds.length || profile.tags.some(({ id }) => tagIds.includes(id))) &&
           (!goalIds.length || profile.goals.some(({ id }) => goalIds.includes(id))) &&
           (!filters.institutes.length || filters.institutes.includes(profile.institute)) &&
@@ -86,10 +86,9 @@ export const discoveryHandlers = [
           (mode !== 'EVENTS' || eventMembers(eventId).has(profile.userId)),
       )
     function rank(profile: (typeof ranked)[number]) {
-      if (mode === 'FRIENDS')
-        return profile.tags.filter((tag) => tag.type === 'INTEREST' && ownIds.has(tag.id)).length
+      if (mode === 'FRIENDS') return profile.tags.filter((tag) => ownIds.has(tag.id)).length
       if (mode === 'EVENTS')
-        return Number(profile.goals.some(({ title }) => title === 'Найти компанию на мероприятие'))
+        return profile.goals.filter(({ id }) => own.goalIds?.includes(id)).length
       return 0
     }
     ranked.sort((a, b) => rank(b) - rank(a) || a.userId.localeCompare(b.userId))

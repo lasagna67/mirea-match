@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { OwnProfile } from '@/entities/profile'
+import { contactErrors } from '@/entities/profile'
 import { toForm, toPatch, toReplace, validateProfile } from './own-profile-form'
 
 const profile: OwnProfile = {
@@ -14,9 +15,8 @@ const profile: OwnProfile = {
   avatarUrl: null,
   photos: [],
   resumeUrl: null,
-  gender: 'FEMALE',
-  telegram: '@anna',
-  portfolioUrl: 'https://example.test/anna',
+  telegram: '@anna_dev',
+  portfolioUrl: 'https://github.com/anna',
   universityManagedFields: ['firstName', 'lastName', 'institute', 'academicGroup', 'course'],
   privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
 }
@@ -24,7 +24,7 @@ const profile: OwnProfile = {
 describe('profile form mapping', () => {
   it('hydrates optional values, skips unchanged fields and omits university fields from writes', () => {
     const values = toForm(profile)
-    expect(values).toMatchObject({ bio: '', tagIds: [], goalIds: [], gender: 'FEMALE' })
+    expect(values).toMatchObject({ bio: '', tagIds: [], goalIds: [] })
     expect(toPatch(values, profile)).toEqual({})
     expect(toPatch({ ...values, bio: '' }, { ...profile, bio: 'Биография' })).toEqual({ bio: '' })
     expect(
@@ -38,12 +38,18 @@ describe('profile form mapping', () => {
       portfolioUrl: null,
     })
     expect(toReplace(values)).toEqual({
-      gender: 'FEMALE',
       bio: '',
       tagIds: [],
       goalIds: [],
-      telegram: '@anna',
-      portfolioUrl: 'https://example.test/anna',
+      telegram: '@anna_dev',
+      portfolioUrl: 'https://github.com/anna',
+    })
+    expect(toReplace(toForm(null))).toEqual({
+      bio: '',
+      tagIds: [],
+      goalIds: [],
+      telegram: null,
+      portfolioUrl: null,
     })
     expect(toReplace(toForm(null))).not.toHaveProperty('gender')
   })
@@ -60,9 +66,27 @@ describe('profile form mapping', () => {
       }),
     ).toEqual({
       bio: 'Максимум 1000 символов.',
-      portfolioUrl: 'Укажите ссылку HTTP или HTTPS.',
+      portfolioUrl: contactErrors.portfolioUrl,
       tagIds: 'Выберите уникальные значения из справочника.',
       goalIds: 'Выберите уникальные значения из справочника.',
     })
   })
+})
+
+it('clears empty form contacts with null without trimming nonempty values', () => {
+  const values = {
+    ...toForm(profile),
+    telegram: ' @anna_dev ',
+    portfolioUrl: ' https://github.com/anna ',
+  }
+  expect(validateProfile(values)).toMatchObject(contactErrors)
+  expect(toPatch(values, profile)).toEqual({
+    telegram: values.telegram,
+    portfolioUrl: values.portfolioUrl,
+  })
+  expect(toReplace(values)).toMatchObject({
+    telegram: values.telegram,
+    portfolioUrl: values.portfolioUrl,
+  })
+  expect(validateProfile({ ...values, telegram: '', portfolioUrl: '' })).toEqual({})
 })

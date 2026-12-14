@@ -13,6 +13,7 @@ service MatchService {
   rpc ListIncomingLikes(ListIncomingLikesRequest) returns (ListIncomingLikesResponse);
   rpc ListConfirmedMatches(ListConfirmedMatchesRequest) returns (ListConfirmedMatchesResponse);
   rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
+  rpc HasActiveMatch(HasActiveMatchRequest) returns (HasActiveMatchResponse);
 }
 
 message ListDiscoveryCandidatesRequest {
@@ -85,4 +86,14 @@ message Match {
   string chat_status = 4;
   optional string chat_id = 5;
   google.protobuf.Timestamp matched_at = 6;
+}
+
+// Access check without loading profiles or chat status (avoids Profile/Match recursion).
+message HasActiveMatchRequest {
+  string viewer_id = 1;
+  string profile_user_id = 2;
+}
+
+message HasActiveMatchResponse {
+  bool matched = 1;
 }

@@ -6,10 +6,14 @@ import { Avatar } from '@/shared/ui/avatar'
 import type { Profile } from '../model/types'
 
 type ProfileHeaderProps = {
-  profile: Profile
+  profile: Pick<
+    Profile,
+    'firstName' | 'lastName' | 'photos' | 'institute' | 'course' | 'academicGroup'
+  >
+  editPath?: string
 }
 
-export function ProfileHeader({ profile }: ProfileHeaderProps) {
+export function ProfileHeader({ profile, editPath = '/profile/edit' }: ProfileHeaderProps) {
   const fullName = `${profile.firstName} ${profile.lastName}`
 
   const academicInfo = [
@@ -21,7 +25,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
     .join(' · ')
 
   return (
-    <section className="relative isolate grid gap-4 overflow-hidden rounded-card bg-selected p-4 xl:grid-cols-[auto_1fr_auto] xl:items-center xl:p-7">
+    <section className="relative isolate grid gap-4 overflow-hidden rounded-card bg-selected p-4 md:max-[1025px]:grid-cols-[auto_minmax(0,1fr)] md:max-[1025px]:items-center md:max-[1025px]:p-5 xl:grid-cols-[auto_1fr_auto] xl:items-center xl:p-7">
       <svg
         viewBox="0 0 400 400"
         fill="none"
@@ -50,7 +54,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
         className="border-3 border-background"
       />
 
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 space-y-1 md:max-[1025px]:wrap-anywhere">
         <h2 className="text-2xl font-extrabold break-words text-foreground md:text-3xl">
           {fullName}
         </h2>
@@ -61,8 +65,8 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
       </div>
 
       <Link
-        to="/profile/edit"
-        className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition-colors hover:bg-accent"
+        to={editPath}
+        className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition-colors hover:bg-accent md:max-[1025px]:col-span-2"
       >
         <Pencil size={16} />
         Редактировать профиль

@@ -1,14 +1,7 @@
 name: Frontend CI
 
 on:
-  push:
-    branches:
-      - master
-
-  pull_request:
-    branches:
-      - master
-
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -109,3 +102,15 @@ jobs:
           path: |
             frontend/playwright-report/
             frontend/test-results/
+
+  result:
+    name: Frontend result
+    if: always()
+    needs: [check, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all frontend checks
+        env:
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: test "$CHECK" = success && test "$E2E" = success

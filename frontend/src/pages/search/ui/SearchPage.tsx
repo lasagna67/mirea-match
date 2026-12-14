@@ -1,8 +1,8 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 import { Link, useSearchParams } from 'react-router'
 
-import { SearchX, SlidersHorizontal } from 'lucide-react'
+import { Bell, SearchX, SlidersHorizontal } from 'lucide-react'
 
 import {
   discoveryQueries,
@@ -10,8 +10,12 @@ import {
   getDefaultFilters,
   readSearchParams,
   searchModes,
+  useSearchNavigationStore,
   writeSearchParams,
 } from '@/entities/discovery'
+
+import { notificationQueries } from '@/entities/notification'
+import { useDemoSessionStore, useSessionStore } from '@/entities/session'
 
 import { EventSelect, SearchModes } from '@/features/search-filters'
 
@@ -27,6 +31,13 @@ import { CandidateSwiper } from '@/features/swipe-candidate'
 
 export function SearchPage({ real = false }: { real?: boolean }) {
   const navigate = useNavigate()
+  const candidateId = useSearchNavigationStore((state) => state.candidateId)
+  const rememberSearch = useSearchNavigationStore((state) => state.rememberSearch)
+  const accountId = useSessionStore((state) => state.account?.userId)
+  const demoRole = useDemoSessionStore((state) => state.role)
+  const { data: unreadCount = 0 } = useQuery(
+    notificationQueries.unreadCount(accountId, accountId ? undefined : (demoRole ?? undefined)),
+  )
 
   const [params, setParams] = useSearchParams()
 
@@ -51,6 +62,10 @@ export function SearchPage({ real = false }: { real?: boolean }) {
   } = useInfiniteQuery(discoveryQueries.list(filters))
 
   const candidates = data?.pages.flatMap((page) => page.items) ?? []
+  const remembered = candidates.find((candidate) => candidate.userId === candidateId)
+  const visibleCandidates = remembered
+    ? [remembered, ...candidates.filter((candidate) => candidate.userId !== candidateId)]
+    : candidates
 
   const requiresEvent = filters.mode === 'EVENTS' && !filters.eventId
 
@@ -68,31 +83,45 @@ export function SearchPage({ real = false }: { real?: boolean }) {
             </>
           )
         }
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6"
         action={
-          <Link
-            to={`/search/filters?${search}`}
-            aria-label={`Фильтры: ${activeCount}`}
-            className={cn(
-              'relative grid size-11 place-items-center rounded-full border transition-colors',
+          <div className="flex items-center gap-3">
+            <Link
+              to="/notifications"
+              aria-label="Уведомления"
+              className="relative grid size-11 place-items-center rounded-full border border-border bg-background text-foreground transition-colors"
+            >
+              <Bell size={20} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </Link>
+            <Link
+              to={`/search/filters?${search}`}
+              aria-label={`Фильтры: ${activeCount}`}
+              className={cn(
+                'relative grid size-11 place-items-center rounded-full border transition-colors',
 
-              activeCount
-                ? 'border-primary bg-selected text-primary'
-                : 'border-border bg-background text-foreground',
-            )}
-          >
-            <SlidersHorizontal size={20} />
+                activeCount
+                  ? 'border-primary bg-selected text-primary'
+                  : 'border-border bg-background text-foreground',
+              )}
+            >
+              <SlidersHorizontal size={20} />
 
-            {activeCount > 0 && (
-              <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
-                {activeCount}
-              </span>
-            )}
-          </Link>
+              {activeCount > 0 && (
+                <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
+                  {activeCount}
+                </span>
+              )}
+            </Link>
+          </div>
         }
       />
 
-      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:justify-center">
           <div className="mx-auto w-full max-w-[440px] space-y-4">
             <SearchModes
@@ -151,11 +180,12 @@ export function SearchPage({ real = false }: { real?: boolean }) {
             ) : (
               <CandidateSwiper
                 key={search}
-                candidates={candidates}
+                candidates={visibleCandidates}
                 mode={filters.mode}
-                onOpenProfile={(userId) =>
+                onOpenProfile={(userId) => {
+                  rememberSearch(`/search?${search}`, userId)
                   navigate(`/search/${encodeURIComponent(userId)}?${search}`)
-                }
+                }}
                 onMatch={(matchId) => navigate(`/matches/${encodeURIComponent(matchId)}/success`)}
                 onResetFilters={() => setParams(writeSearchParams(getDefaultFilters(filters.mode)))}
               />

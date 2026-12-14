@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { getSearchPath, readSearchParams } from '@/entities/discovery'
+import { getSearchPath, readSearchParams, useSearchNavigationStore } from '@/entities/discovery'
 
 import { getPublicProfile } from '@/entities/profile'
 import { useDemoSessionStore, useSessionStore } from '@/entities/session'
@@ -75,122 +75,144 @@ export function UserProfilePage() {
   return (
     <section className="min-h-full md:bg-surface">
       <PageHeader
-        title="Анкета студента"
+        title="Анкета пользователя"
         onBack={goBack}
         action={<ReportUserButton key={userId} targetUserId={userId ?? ''} />}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6 [&>button]:hidden md:[&>button]:flex"
       />
 
-      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {!userId ? (
-          <Card>
+          <Card className="md:max-[1025px]:p-5">
             <p>Анкета не найдена</p>
           </Card>
         ) : isPending ? (
-          <div role="status" aria-label="Загрузка анкеты" className="grid gap-4 lg:grid-cols-2">
+          <div
+            role="status"
+            aria-label="Загрузка анкеты"
+            className="grid gap-4 md:max-[1025px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-cols-2"
+          >
             <div className="h-80 animate-pulse rounded-card bg-tag" />
 
             <div className="h-80 animate-pulse rounded-card bg-tag" />
           </div>
         ) : isError ? (
-          <Card className="space-y-4">
+          <Card className="space-y-4 md:max-[1025px]:p-5">
             <p className="text-error">{error.message}</p>
 
             <Button onClick={() => void refetch()}>Повторить</Button>
           </Card>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:items-start">
-            <div className="space-y-3">
-              <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-card bg-selected">
-                {candidate.photos[0] ? (
-                  <img
-                    src={candidate.photos[0].url}
-                    alt={`${candidate.displayName}`}
-                    loading="eager"
-                    decoding="async"
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <Avatar
-                    name={`${candidate.displayName}`}
-                    size="xl"
-                    className="size-32 bg-background text-5xl"
-                  />
-                )}
-              </div>
-
-              {candidate.photos.length > 1 && (
-                <div className="grid grid-cols-2 gap-3">
-                  {candidate.photos.slice(1).map(({ id, url }, index) => (
-                    <img
-                      key={id}
-                      src={url}
-                      alt={`Фотография ${index + 2}`}
-                      loading="lazy"
-                      decoding="async"
-                      className="aspect-square w-full rounded-card object-cover"
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <Card className="space-y-5">
-              <div className="space-y-2">
-                <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">
-                  {candidate.displayName}
-                </h2>
-
-                <p className="text-sm text-secondary">
-                  {[
-                    candidate.institute,
-                    candidate.course && `${candidate.course} курс`,
-                    candidate.academicGroup,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-
-              <section className="space-y-2">
-                <h2 className="font-extrabold">О себе</h2>
-
-                <p className="text-sm leading-relaxed whitespace-pre-wrap text-secondary">
-                  {candidate.bio || 'Описание не указано'}
-                </p>
-              </section>
-
-              <ProfileTags
-                title="Интересы"
-                tags={candidate.tags
-                  .filter((tag) => tag.type === 'INTEREST')
-                  .map(({ title }) => title)}
-              />
-
-              <ProfileTags
-                title="Hard skills"
-                tags={candidate.tags
-                  .filter((tag) => tag.type === 'SKILL')
-                  .map(({ title }) => title)}
-              />
-
-              <ProfileTags title="Цели" tags={candidate.goals.map(({ title }) => title)} />
-              {!isFetching && <ProfileContacts profile={candidate} />}
-            </Card>
-          </div>
+          <PublicProfileContent candidate={candidate} showContacts={!isFetching} />
         )}
       </div>
     </section>
   )
 }
 
+function PublicProfileContent({
+  candidate,
+  showContacts,
+}: {
+  candidate: Awaited<ReturnType<typeof getPublicProfile>>
+  showContacts: boolean
+}) {
+  return (
+    <div className="grid gap-5 md:max-[1025px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:max-[1025px]:items-start md:max-[1025px]:gap-4 lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:items-start">
+      <div className="space-y-3 md:max-[1025px]:min-w-0 md:max-[1025px]:space-y-4">
+        <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-card bg-selected">
+          {candidate.photos[0] ? (
+            <img
+              src={candidate.photos[0].url}
+              alt={`${candidate.displayName}`}
+              loading="eager"
+              decoding="async"
+              className="size-full object-cover"
+            />
+          ) : (
+            <Avatar
+              name={`${candidate.displayName}`}
+              size="xl"
+              className="size-32 bg-background text-5xl"
+            />
+          )}
+        </div>
+
+        {candidate.photos.length > 1 && (
+          <div className="grid grid-cols-2 gap-3 md:max-[1025px]:gap-4">
+            {candidate.photos.slice(1).map(({ id, url }, index) => (
+              <img
+                key={id}
+                src={url}
+                alt={`Фотография ${index + 2}`}
+                loading="lazy"
+                decoding="async"
+                className="aspect-square w-full rounded-card object-cover"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Card className="space-y-5 md:max-[1025px]:min-w-0 md:max-[1025px]:space-y-4 md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere">
+        <div className="space-y-2">
+          <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl md:max-[1025px]:text-2xl">
+            {candidate.displayName}
+          </h2>
+
+          <p className="text-sm text-secondary">
+            {[
+              candidate.institute,
+              candidate.course && `${candidate.course} курс`,
+              candidate.academicGroup,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+
+        <section className="space-y-2">
+          <h2 className="font-extrabold">О себе</h2>
+
+          <p className="text-sm leading-relaxed whitespace-pre-wrap text-secondary">
+            {candidate.bio || 'Описание не указано'}
+          </p>
+        </section>
+
+        <ProfileTags
+          title="Интересы"
+          tags={candidate.tags.filter((tag) => tag.type === 'INTEREST').map(({ title }) => title)}
+        />
+
+        <ProfileTags
+          title="Hard skills"
+          tags={candidate.tags.filter((tag) => tag.type === 'SKILL').map(({ title }) => title)}
+        />
+
+        <ProfileTags title="Цели" tags={candidate.goals.map(({ title }) => title)} />
+        {showContacts && <ProfileContacts profile={candidate} />}
+      </Card>
+    </div>
+  )
+}
+
 function ProfileContacts({ profile }: { profile: Awaited<ReturnType<typeof getPublicProfile>> }) {
   const portfolio =
-    profile.portfolioUrl && /^https?:\/\//.test(profile.portfolioUrl) ? profile.portfolioUrl : null
-  return profile.telegram || portfolio ? (
-    <section className="space-y-2 border-t border-border pt-4">
+    profile.portfolioUrl && /^https?:\/\//i.test(profile.portfolioUrl) ? profile.portfolioUrl : null
+  return profile.telegram || portfolio || profile.resumeUrl ? (
+    <section className="space-y-2 border-t border-border pt-4 md:max-[1025px]:space-y-3">
       <h2 className="font-extrabold">Контакты</h2>
       {profile.telegram && <p className="text-sm break-all">Telegram: {profile.telegram}</p>}
+      {profile.resumeUrl && (
+        <a
+          className="text-sm font-bold text-primary underline"
+          href={profile.resumeUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Открыть резюме
+        </a>
+      )}
       {portfolio && (
         <a
           className="text-sm font-bold text-primary underline"
@@ -206,6 +228,10 @@ function ProfileContacts({ profile }: { profile: Awaited<ReturnType<typeof getPu
 }
 
 export function PublicProfilePage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [params] = useSearchParams()
+  const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
   const { userId = '' } = useParams()
   const accountId = useSessionStore((state) => state.account?.userId)
   const profile = useQuery({
@@ -222,66 +248,33 @@ export function PublicProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Анкета пользователя"
+        onBack={() =>
+          navigate(
+            location.state?.from === 'matches'
+              ? '/matches'
+              : params.has('mode')
+                ? getSearchPath(readSearchParams(params))
+                : lastSearchPath,
+            { replace: true },
+          )
+        }
         action={data && !profile.isError && <ReportUserButton real targetUserId={data.userId} />}
-        className="md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6 [&>button]:hidden md:[&>button]:flex"
       />
-      <div className="mx-auto max-w-[1100px] px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {profile.isPending ? (
           <p role="status" className="text-sm text-muted">
             Загрузка анкеты…
           </p>
         ) : profile.isError ? (
-          <Card className="space-y-4">
+          <Card className="space-y-4 md:max-[1025px]:p-5">
             <p role="alert" className="text-error">
               {notFound ? 'Анкета недоступна.' : 'Не удалось загрузить анкету.'}
             </p>
             {!notFound && <Button onClick={() => void profile.refetch()}>Повторить</Button>}
           </Card>
         ) : data ? (
-          <Card className="space-y-5">
-            <div className="flex items-center gap-4">
-              <Avatar name={data.displayName} src={data.avatarUrl ?? undefined} size="lg" />
-              <div className="min-w-0 wrap-anywhere">
-                <h2 className="text-xl font-extrabold">{data.displayName}</h2>
-                <p className="text-sm text-secondary">
-                  {[data.institute, data.course && `${data.course} курс`, data.academicGroup]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-            </div>
-            {data.bio && <p className="text-sm wrap-anywhere whitespace-pre-wrap">{data.bio}</p>}
-            {data.tags?.length ? (
-              <>
-                <ProfileTags
-                  title="Интересы"
-                  tags={data.tags
-                    .filter((tag) => tag.type === 'INTEREST')
-                    .map(({ title }) => title)}
-                />
-                <ProfileTags
-                  title="Hard skills"
-                  tags={data.tags.filter((tag) => tag.type === 'SKILL').map(({ title }) => title)}
-                />
-              </>
-            ) : null}
-            {data.photos?.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {data.photos.map(({ id, url, position }) => (
-                  <img
-                    key={id}
-                    src={url}
-                    alt={`Фото ${position}`}
-                    className="aspect-square w-full rounded-button object-cover"
-                  />
-                ))}
-              </div>
-            )}
-            {!profile.isFetching && <ProfileContacts profile={data} />}
-            {data.goals?.length ? (
-              <ProfileTags title="Цели" tags={data.goals.map(({ title }) => title)} />
-            ) : null}
-          </Card>
+          <PublicProfileContent candidate={data} showContacts={!profile.isFetching} />
         ) : null}
       </div>
     </section>

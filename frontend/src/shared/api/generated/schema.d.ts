@@ -909,12 +909,9 @@ export interface components {
             /** @enum {string} */
             profileAccess: "LINKS" | "MATCHES_ONLY";
         };
-        /** @description Имя пользователя Telegram с @ и 5–32 латинскими буквами, цифрами или подчёркиваниями. Имена с окончанием bot запрещены без учёта регистра. */
+        /** @description Telegram: @ и 5–32 латинские буквы, цифры или _. Окончание bot запрещено без учёта регистра. Пустая строка и пробелы недопустимы; null очищает значение, отсутствие поля в PATCH сохраняет его. */
         ProfileTelegram: string | null;
-        /**
-         * Format: uri
-         * @description HTTP(S)-ссылка на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com, figma.com, kaggle.com, habr.com, linkedin.com или hh.ru. Допускаются варианты с www. Учётные данные и явный порт в адресе запрещены.
-         */
+        /** @description HTTP(S)-ссылка до 2048 Unicode-символов на github.com, gitlab.com, bitbucket.org, behance.net, dribbble.com, figma.com, kaggle.com, habr.com, linkedin.com или hh.ru, включая www-алиасы. Регистр схемы и домена не учитывается. Порт, userinfo, обратный слеш, пробелы и управляющие символы запрещены. Пустая строка недопустима; null очищает значение, отсутствие поля в PATCH сохраняет его. Значение не обрезается по краям. */
         ProfilePortfolioURL: string | null;
         ProfileReplace: {
             /** @description Соответствует profiles.description; в карточке может быть сокращено. */

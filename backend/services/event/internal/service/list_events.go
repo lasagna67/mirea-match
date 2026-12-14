@@ -36,6 +36,15 @@ func (s *Service) ListEvents(ctx context.Context, request ListRequest) (EventPag
 	if err != nil {
 		return EventPage{}, err
 	}
+	visible := len(items)
+	if visible > limit {
+		visible = limit
+	}
+	for i := 0; i < visible; i++ {
+		if err := s.fillTags(ctx, request.UserID, &items[i]); err != nil {
+			return EventPage{}, err
+		}
+	}
 	if len(items) <= limit {
 		return EventPage{Items: items}, nil
 	}

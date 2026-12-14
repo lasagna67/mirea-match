@@ -1,6 +1,16 @@
 package domain
 
+type Tag struct {
+	ID      string
+	Title   string
+	Scope   string
+	EventID *string
+	Origin  string
+}
+
 type EventCard struct {
+	TagIDs      []string
+	Tags        []Tag
 	ID          string
 	Title       string
 	Summary     string

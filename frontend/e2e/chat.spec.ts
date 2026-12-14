@@ -64,7 +64,16 @@ test('two Mock sessions exchange messages, replies, typing and read receipts wit
       .getByText('Уточним время встречи?', { exact: true }),
   ).toHaveCount(2)
 
-  await student.getByRole('button', { name: 'Назад', exact: true }).last().click()
+  const back = student.getByRole('button', { name: 'Назад', exact: true })
+
+  if (student.viewportSize()!.width < 768) {
+    await expect(back).toBeVisible()
+    await back.click()
+    await expect(student).toHaveURL(/\/chats$/)
+  } else {
+    await expect(back).toBeHidden()
+  }
+
   await student.getByRole('link', { name: 'Профиль' }).click()
   await student.getByRole('link', { name: 'Настройки' }).click()
   student.once('dialog', (dialog) => dialog.accept())
@@ -83,4 +92,32 @@ test('two Mock sessions exchange messages, replies, typing and read receipts wit
   }, path)
   await expect(student.getByRole('heading', { name: 'Диалог недоступен' })).toBeVisible()
   await expect(student.getByText('Подойдёт 15:00.')).toHaveCount(0)
+})
+
+test('opens the profile and existing chat of a match without exposing removed cancellation controls', async ({
+  page,
+  context,
+}) => {
+  const receiver = await context.newPage()
+  await login(page, 'student')
+  await login(receiver, 'student')
+  await page.goto('/matches')
+  const match = page.getByRole('link', { name: 'Открыть профиль Александр Иванов', exact: true })
+  const chat = match
+    .locator('..')
+    .getByRole('link', { name: 'Открыть переписку', exact: true })
+    .filter({ hasText: 'Открыть переписку' })
+  await expect(chat).toBeVisible()
+  const chatPath = await chat.getAttribute('href')
+  if (!chatPath) throw new Error('Missing chat URL')
+  await expect(page.getByRole('button', { name: 'Отменить мэтч' })).toHaveCount(0)
+  await receiver.goto(chatPath)
+  await expect(receiver.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
+  await match.click()
+  await expect(page.getByRole('heading', { name: 'Александр Иванов' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Контакты' })).toBeVisible()
+  await page.goBack()
+  await expect(match).toBeVisible()
+  await expect(receiver).toHaveURL(new RegExp(`${chatPath}$`))
+  await expect(receiver.getByRole('textbox', { name: 'Сообщение' })).toBeVisible()
 })

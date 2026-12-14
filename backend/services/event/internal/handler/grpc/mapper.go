@@ -39,12 +39,17 @@ func toEventDetail(detail domain.EventDetail) *eventv1.EventDetail {
 }
 
 func toEventCard(item domain.EventCard) *eventv1.EventCard {
-	return &eventv1.EventCard{
+	card := &eventv1.EventCard{
 		EventId: item.ID, Title: item.Title, Summary: item.Summary, Date: item.Date,
 		Organizer:   &eventv1.UserPreview{UserId: item.AuthorID, DisplayName: item.AuthorName},
 		MemberCount: item.MemberCount,
 		Joined:      item.Joined,
 	}
+	for _, tag := range item.Tags {
+		origin := tag.Origin
+		card.Tags = append(card.Tags, &eventv1.EventTag{Id: tag.ID, Title: tag.Title, Scope: tag.Scope, EventId: tag.EventID, Origin: &origin})
+	}
+	return card
 }
 
 func toMemberList(page service.MemberPage) *eventv1.ListEventMembersResponse {

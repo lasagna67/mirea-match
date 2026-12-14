@@ -13,6 +13,7 @@ import {
   mockEventMembers,
   mockEvents,
 } from '../data/events'
+import { notifyMockUser } from '../data/notifications'
 import { mockPage } from '../data/page'
 import { mockProfiles } from '../data/profiles'
 import { mockDemoRole, mockProfileError, uuidPattern } from './catalog'
@@ -162,6 +163,17 @@ async function saveEvent(request: Request, id?: string) {
   }
   if (current) mockEvents.items[mockEvents.items.indexOf(current)] = event
   else mockEvents.items.push(event)
+  if (!current) {
+    for (const recipient of Object.values(mockProfiles)) {
+      if (recipient.userId !== organizer.userId)
+        notifyMockUser(recipient.userId, `event:${event.eventId}`, {
+          categoryCode: 'new_event',
+          title: 'Новое мероприятие',
+          content: event.title,
+          payload: { eventId: event.eventId, userId: organizer.userId },
+        })
+    }
+  }
   syncEventTag(event)
   if (scopedKey) mockEventCreates.set(scopedKey, { body, event: structuredClone(event) })
   return HttpResponse.json(event, { status: current ? 200 : 201 })

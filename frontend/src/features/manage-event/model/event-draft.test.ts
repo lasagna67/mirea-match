@@ -37,3 +37,11 @@ it('keeps the creation key for an identical retry and rotates it for a changed p
   expect(getCreateAttempt({ ...draft, title: 'Другой заголовок' }, first).key).not.toBe(first.key)
   expect(getCreateAttempt(draft).key).not.toBe(first.key)
 })
+
+it('does not send an unsupported false isTag when the Real response omits it', () => {
+  const realEvent = structuredClone(event)
+  Reflect.deleteProperty(realEvent, 'isTag')
+  expect(realEvent).not.toHaveProperty('isTag')
+  expect(getEventPatch(draft, realEvent)).toEqual({})
+  expect(getEventPatch({ ...draft, title: 'Изменено' }, realEvent)).toEqual({ title: 'Изменено' })
+})

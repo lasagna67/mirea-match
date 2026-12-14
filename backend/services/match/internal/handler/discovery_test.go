@@ -199,6 +199,7 @@ func (s swipeStoreStub) ListIncoming(_ context.Context, viewerID string, before 
 }
 
 type discoveryProfilesStub struct {
+	own       func(string) *profilev1.OwnProfile
 	mu        sync.Mutex
 	state     string
 	tags      []string
@@ -209,6 +210,9 @@ type discoveryProfilesStub struct {
 }
 
 func (s *discoveryProfilesStub) GetOwnProfile(_ context.Context, req *profilev1.GetOwnProfileRequest, _ ...grpc.CallOption) (*profilev1.GetOwnProfileResponse, error) {
+	if s.own != nil {
+		return &profilev1.GetOwnProfileResponse{Profile: s.own(req.GetUserId())}, nil
+	}
 	return &profilev1.GetOwnProfileResponse{Profile: &profilev1.OwnProfile{
 		UserId: req.GetUserId(), State: s.state, TagIds: s.tags, GoalIds: s.goals, Privacy: s.privacy,
 	}}, nil
@@ -235,4 +239,37 @@ type discoveryEventStub func(*eventv1.ListEventCandidatesRequest) (*eventv1.List
 
 func (s discoveryEventStub) ListEventCandidates(_ context.Context, req *eventv1.ListEventCandidatesRequest, _ ...grpc.CallOption) (*eventv1.ListEventCandidatesResponse, error) {
 	return s(req)
+}
+
+func (s swipeStoreStub) HasActiveMatch(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func TestDiscoveryExcludesIncompleteAndHiddenCandidates(t *testing.T) {
+	const hidden = "de000000-0000-4000-8000-000000000002"
+	const incomplete = "de000000-0000-4000-8000-000000000003"
+	const visible = "de000000-0000-4000-8000-000000000004"
+	profiles := &discoveryProfilesStub{
+		own: func(id string) *profilev1.OwnProfile {
+			state := "COMPLETE"
+			if id == incomplete {
+				state = "INCOMPLETE"
+			}
+			return &profilev1.OwnProfile{UserId: id, State: state, Privacy: &profilev1.Privacy{DiscoveryEnabled: id != hidden}}
+		},
+		public: func(id string) (*profilev1.PublicProfile, error) {
+			if id != visible {
+				t.Errorf("ineligible profile was loaded: %s", id)
+			}
+			return &profilev1.PublicProfile{UserId: id, DisplayName: "Visible"}, nil
+		},
+	}
+	students := discoveryStudentsStub(func(*authv1.ListStudentIdsRequest) *authv1.ListStudentIdsResponse {
+		return &authv1.ListStudentIdsResponse{UserIds: []string{discoveryViewer, hidden, incomplete, visible}}
+	})
+	h := New(service.New(students, profiles, swipeStoreStub{}, nil, nil))
+	result, err := h.ListDiscoveryCandidates(t.Context(), &matchv1.ListDiscoveryCandidatesRequest{ViewerId: discoveryViewer, Mode: "TEAM"})
+	if err != nil || len(result.GetItems()) != 1 || result.GetItems()[0].GetUserId() != visible {
+		t.Fatalf("feed=%v err=%v", result, err)
+	}
 }

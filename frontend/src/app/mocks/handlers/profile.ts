@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
-import { getProfileCompletion } from '@/entities/profile'
+import { getProfileCompletion, validateProfileContacts } from '@/entities/profile'
 import type { OwnProfile } from '@/entities/profile'
 import type { Role } from '@/entities/session'
 import type { components } from '@/shared/api'
@@ -22,15 +22,7 @@ const universityFields: OwnProfile['universityManagedFields'] = [
   'course',
   'academicGroup',
 ]
-const editable = [
-  'bio',
-  'tagIds',
-  'goalIds',
-  'interestedEventIds',
-  'gender',
-  'telegram',
-  'portfolioUrl',
-]
+const editable = ['bio', 'tagIds', 'goalIds', 'interestedEventIds', 'telegram', 'portfolioUrl']
 const unauthorized = () => mockProfileError(401, 'UNAUTHENTICATED', 'Необходимо войти в аккаунт')
 const invalid = () => mockProfileError(422, 'VALIDATION_FAILED', 'Некорректные данные анкеты')
 
@@ -72,7 +64,6 @@ export function demoProfile(role: Role): OwnProfile {
   const { isComplete } = getProfileCompletion({
     photos,
     bio: profile.bio,
-    gender: profile.gender,
     tags,
   })
   return {
@@ -83,7 +74,6 @@ export function demoProfile(role: Role): OwnProfile {
     ...(profile.course === null ? {} : { course: profile.course }),
     ...(profile.academicGroup === null ? {} : { academicGroup: profile.academicGroup }),
     universityManagedFields: universityFields.filter((field) => profile[field] !== null),
-    gender: profile.gender,
     bio: profile.bio,
     ...ids,
     interestedEventIds: profile.interestedEventIds ?? [],
@@ -120,10 +110,26 @@ async function save(request: Request, replace: boolean) {
   }
   if (!Object.keys(raw).length || Object.keys(raw).some((key) => !editable.includes(key)))
     return invalid()
+  const contactErrors = validateProfileContacts(raw)
+  if (Object.keys(contactErrors).length)
+    return HttpResponse.json(
+      {
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Проверьте контакты.',
+          requestId: crypto.randomUUID(),
+          fields: Object.entries(contactErrors).map(([field, message]) => ({
+            field,
+            code: 'INVALID_VALUE',
+            message,
+          })),
+        },
+      },
+      { status: 422 },
+    )
   const previous = demoProfile(role)
   const next = {
     bio: 'bio' in raw ? raw.bio : replace ? '' : previous.bio,
-    gender: 'gender' in raw ? raw.gender : replace ? undefined : previous.gender,
     tagIds: 'tagIds' in raw ? raw.tagIds : replace ? undefined : previous.tagIds,
     goalIds: 'goalIds' in raw ? raw.goalIds : replace ? undefined : previous.goalIds,
     telegram: 'telegram' in raw ? raw.telegram : replace ? null : previous.telegram,
@@ -138,23 +144,13 @@ async function save(request: Request, replace: boolean) {
   if (
     typeof next.bio !== 'string' ||
     [...next.bio].length > 1000 ||
-    (next.gender !== 'MALE' &&
-      next.gender !== 'FEMALE' &&
-      (replace || 'gender' in raw || next.gender !== null)) ||
     !validIds(
       next.interestedEventIds,
       mockEvents.items.map(({ eventId }) => ({ id: eventId })),
       50,
     ) ||
     !validIds(next.tagIds, mockCatalog.tags, 10) ||
-    !validIds(next.goalIds, mockCatalog.goals, 3) ||
-    (next.telegram !== null &&
-      (typeof next.telegram !== 'string' || !next.telegram || [...next.telegram].length > 128)) ||
-    (next.portfolioUrl !== null &&
-      (typeof next.portfolioUrl !== 'string' ||
-        next.portfolioUrl.length > 2048 ||
-        !/^https?:\/\//.test(next.portfolioUrl) ||
-        !URL.canParse(next.portfolioUrl)))
+    !validIds(next.goalIds, mockCatalog.goals, 3)
   )
     return invalid()
   const tags = next.tagIds.flatMap((id) => mockCatalog.tags.filter((tag) => tag.id === id))
@@ -164,7 +160,6 @@ async function save(request: Request, replace: boolean) {
     goalIds: next.goalIds,
     interestedEventIds: next.interestedEventIds,
     bio: next.bio,
-    gender: next.gender,
     telegram: next.telegram ?? '',
     github: next.portfolioUrl ?? '',
     interests: tags.filter((tag) => tag.type === 'INTEREST').map(({ title }) => title),
@@ -253,8 +248,8 @@ const publicProfileHandler = http.get('/api/v1/profiles/:userId', ({ request, pa
     })),
     ...(matched
       ? {
-          telegram: `@${profile.userId.replaceAll('-', '_')}`,
-          portfolioUrl: 'https://example.test/portfolio',
+          telegram: `@${profile.userId.replaceAll('-', '').slice(0, 32)}`,
+          portfolioUrl: 'https://github.com/demo-portfolio',
         }
       : {}),
   } satisfies components['schemas']['PublicProfile'])

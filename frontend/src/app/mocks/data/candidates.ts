@@ -1,10 +1,9 @@
-import type { Candidate, Gender } from '@/entities/discovery'
+import type { Candidate } from '@/entities/discovery'
 
 import { eventMembers, mockEvents } from './events'
 
 type MockCandidate = {
   profile: Candidate
-  gender: Gender
   eventIds: string[]
   complete?: boolean
   discoveryEnabled?: boolean
@@ -29,7 +28,6 @@ export const mockCandidates: MockCandidate[] = [
       goals: ['Найти команду'],
     },
 
-    gender: 'MALE',
     eventIds: eventIds.slice(0, 1),
   },
   {
@@ -48,7 +46,6 @@ export const mockCandidates: MockCandidate[] = [
       goals: ['Найти друзей', 'Найти команду'],
     },
 
-    gender: 'FEMALE',
     eventIds,
   },
   {
@@ -67,7 +64,6 @@ export const mockCandidates: MockCandidate[] = [
       goals: ['Найти команду'],
     },
 
-    gender: 'MALE',
     eventIds: [],
   },
   {
@@ -86,7 +82,6 @@ export const mockCandidates: MockCandidate[] = [
       goals: ['Найти компанию на мероприятие'],
     },
 
-    gender: 'FEMALE',
     eventIds,
   },
 ]

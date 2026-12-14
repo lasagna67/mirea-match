@@ -57,7 +57,7 @@ func discoveryTerms(terms []*profilev1.CatalogTerm) []httpdto.CatalogTerm {
 	for _, term := range terms {
 		if term != nil {
 			items = append(items, httpdto.CatalogTerm{
-				ID: term.GetId(), Title: term.GetTitle(), Scope: term.GetScope(), EventID: term.GetEventId(), Origin: term.GetOrigin(),
+				ID: term.GetId(), Title: term.GetTitle(), Scope: term.GetScope(), EventID: term.GetEventId(), Origin: term.GetOrigin(), Type: term.GetTagType(),
 			})
 		}
 	}

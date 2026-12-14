@@ -173,3 +173,31 @@ func TestAllMembersHidden(t *testing.T) {
 		t.Fatalf("got %+v, %v", profiles, err)
 	}
 }
+
+type tagClient struct {
+	profilev1.ProfileServiceClient
+	calls int
+}
+
+func (s *tagClient) ListCatalog(_ context.Context, req *profilev1.ListCatalogRequest, _ ...grpc.CallOption) (*profilev1.ListCatalogResponse, error) {
+	s.calls++
+	if req.EventId == nil || *req.EventId != eventID {
+		return nil, errors.New("missing event scope")
+	}
+	if req.Cursor == "" {
+		next := "next"
+		return &profilev1.ListCatalogResponse{Items: []*profilev1.CatalogTerm{{Id: "first", Title: "First tag", Scope: "GLOBAL", Origin: "SYSTEM"}}, NextCursor: &next}, nil
+	}
+	return &profilev1.ListCatalogResponse{Items: []*profilev1.CatalogTerm{{Id: "second", Title: "Second tag", Scope: "EVENT", EventId: req.EventId, Origin: "USER"}}}, nil
+}
+
+func TestResolveEventTagsPreservesOrderAndMetadataAcrossPages(t *testing.T) {
+	client := &tagClient{}
+	result, err := (profileClient{client: client}).ResolveTags(t.Context(), viewerID, eventID, []string{"second", "first"})
+	if err != nil || len(result) != 2 || client.calls != 2 {
+		t.Fatalf("tags=%+v calls=%d err=%v", result, client.calls, err)
+	}
+	if result[0].ID != "second" || result[0].Title != "Second tag" || result[0].Scope != "EVENT" || result[0].EventID == nil || *result[0].EventID != eventID || result[0].Origin != "USER" || result[1].ID != "first" {
+		t.Fatalf("lost metadata/order: %+v", result)
+	}
+}

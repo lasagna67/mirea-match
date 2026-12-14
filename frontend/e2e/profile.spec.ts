@@ -29,11 +29,15 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   await expect(page.getByLabel('Учебная группа')).toHaveValue('ИКБО-10-25')
   await page.getByLabel('О себе').fill('Ищу команду.')
   await expect(page.getByLabel('Пол', { exact: true })).toHaveCount(0)
-  await page.getByLabel('Telegram').fill('@anna')
-  await page.getByLabel('Портфолио').fill('https://example.test/anna')
-  await page.getByLabel('Выбрать фотографию').setInputFiles('public/Scream.jpg')
-  await page.getByRole('button', { name: 'Загрузить фотографию' }).click()
-  await expect(page.getByRole('img', { name: 'Фото 1' })).toBeVisible()
+  await page.getByLabel('Telegram').fill('@anna_dev')
+  await page.getByLabel('Портфолио').fill('https://github.com/anna')
+  const photos = page.getByRole('region', { name: 'Фотографии', exact: true })
+  await photos.getByLabel('Загрузить фото').setInputFiles('public/Scream.jpg')
+  await expect(photos.getByRole('img', { name: 'Предпросмотр фотографии' })).toBeVisible()
+  await photos.getByRole('button', { name: 'Загрузить фотографию' }).click()
+  await expect(photos.getByRole('img', { name: 'Предпросмотр фотографии' })).toHaveCount(0)
+  await expect(photos.getByRole('img')).toHaveCount(1)
+  await expect(photos.getByRole('img')).toBeVisible()
 
   const skills = page.getByRole('group', { name: /^Hard skills/ })
   await skills.getByRole('button', { name: 'Go', exact: true }).click()
@@ -65,8 +69,8 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   expect(saved.request().headers()['x-demo-role']).toBeUndefined()
   expect(saved.request().postDataJSON()).toEqual({
     bio: 'Ищу команду.',
-    telegram: '@anna',
-    portfolioUrl: 'https://example.test/anna',
+    telegram: '@anna_dev',
+    portfolioUrl: 'https://github.com/anna',
     tagIds: expect.arrayContaining([
       'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc92',
       'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc91',
@@ -80,14 +84,14 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   await page.reload()
   await expect(page.getByText('Найти команду', { exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Редактировать анкету' }).click()
+  await page.getByRole('link', { name: 'Редактировать профиль' }).click()
   await expect(page.getByLabel('О себе')).toHaveValue('Ищу команду.')
   await page.getByLabel('Telegram').fill('')
   const patch = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/me/profile') && response.request().method() === 'PATCH',
   )
-  await page.getByRole('button', { name: 'Сохранить анкету' }).click()
+  await page.getByRole('button', { name: 'Сохранить изменения' }).click()
   expect((await patch).request().postDataJSON()).toEqual({ telegram: null })
   await expect(page).toHaveURL(/\/profile$/)
 

@@ -61,11 +61,11 @@ it('keeps the first decision when a contradictory swipe returns 409', async () =
   })
 })
 
-it('returns 422 for a profile replacement missing the required gender', async () => {
+it('returns 422 for a profile replacement missing the required tag IDs', async () => {
   await expect(
     apiClient.put(
       '/me/profile',
-      { bio: '', tagIds: [], goalIds: [] },
+      { bio: '', goalIds: [] },
       {
         headers: { 'X-Demo-Role': 'student' },
       },

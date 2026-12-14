@@ -1,0 +1,130 @@
+
+name: Backend CI
+
+on:
+  workflow_call:
+    inputs:
+      validate-api:
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      validate-api:
+        description: Validate OpenAPI using the existing generator
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  go-check:
+    name: Go checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.work
+          cache-dependency-path: |
+            backend/**/go.mod
+            backend/**/go.sum
+            backend/go.work
+            backend/go.work.sum
+
+      - name: Download dependencies
+        run: make deps
+
+      - name: Check formatting
+        run: make fmt-check
+
+      - name: Vet
+        run: make vet
+
+      - name: Test
+        run: make test
+
+      - name: Build
+        run: make build
+
+  proto-check:
+    name: Proto checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Buf
+        uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+
+      - name: Lint
+        run: make proto-lint
+
+      - name: Build
+        run: make proto-build
+
+  api-check:
+    name: OpenAPI validation
+    if: inputs.validate-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install existing API generator
+        run: npm ci
+
+      - name: Validate OpenAPI
+        run: npm exec -- openapi-typescript ../backend/api/openapi.yaml --output "$RUNNER_TEMP/schema.d.ts"
+
+  result:
+    name: Backend result
+    if: always()
+    needs: [go-check, proto-check, api-check]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Require all selected backend checks
+        env:
+          GO: ${{ needs.go-check.result }}
+          PROTO: ${{ needs.proto-check.result }}
+          API: ${{ needs.api-check.result }}
+          VALIDATE_API: ${{ inputs.validate-api }}
+        run: |
+          test "$GO" = success
+          test "$PROTO" = success
+          if [ "$VALIDATE_API" = true ]; then
+            test "$API" = success
+          else
+            test "$API" = skipped
+          fi

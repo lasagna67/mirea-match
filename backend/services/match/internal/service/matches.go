@@ -106,3 +106,13 @@ func (s *Match) matchWithChat(ctx context.Context, viewerID string, m repo.Match
 	item.ChatId = chat.ChatId
 	return item, nil
 }
+
+// HasActiveMatch checks access without fetching either user's profile.
+func (s *Match) HasActiveMatch(ctx context.Context, viewerID, profileUserID string) (bool, error) {
+	if !validID(viewerID) || !validID(profileUserID) {
+		return false, ErrInvalidUserID
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	return s.swipes.HasActiveMatch(ctx, viewerID, profileUserID)
+}

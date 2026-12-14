@@ -1,0 +1,176 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.detect.outputs.frontend }}
+      backend: ${{ steps.detect.outputs.backend }}
+      openapi: ${{ steps.detect.outputs.openapi }}
+      compatibility: ${{ steps.detect.outputs.compatibility }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select required pipelines
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          frontend=false
+          backend=false
+          openapi=false
+          compatibility=false
+          case "$EVENT_NAME" in
+            push|workflow_dispatch|merge_group)
+              frontend=true
+              backend=true
+              openapi=true
+              ;;
+            pull_request)
+              [[ "$BASE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+              [[ "$HEAD_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+              git cat-file -e "$BASE_SHA^{commit}"
+              git cat-file -e "$HEAD_SHA^{commit}"
+              # Write first: process substitution would hide a failed git diff.
+              # No rename detection: moving between areas must select both sides.
+              git diff --name-only -z --no-renames "$BASE_SHA...$HEAD_SHA" -- > "$RUNNER_TEMP/ci-changed-files"
+              while IFS= read -r -d '' path; do
+                case "$path" in
+                  *.md|*.mdx|*.rst|docs/*|LICENSE|LICENSE.*|NOTICE|NOTICE.*)
+                    ;;
+                  backend/api/openapi.yaml)
+                    backend=true
+                    openapi=true
+                    ;;
+                  frontend/*)
+                    frontend=true
+                    ;;
+                  backend/*)
+                    backend=true
+                    ;;
+                  *)
+                    # Shared CI/configuration and unknown root paths fail closed.
+                    frontend=true
+                    backend=true
+                    openapi=true
+                    ;;
+                esac
+              done < "$RUNNER_TEMP/ci-changed-files"
+              ;;
+            *)
+              echo "Unsupported event: $EVENT_NAME" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$openapi" = true ] && [ "$frontend" = false ]; then
+            compatibility=true
+          fi
+          {
+            echo "frontend=$frontend"
+            echo "backend=$backend"
+            echo "openapi=$openapi"
+            echo "compatibility=$compatibility"
+          } >> "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Frontend CI
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    uses: ./.github/workflows/frontend-ci.yml
+
+  backend:
+    name: Backend CI
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    uses: ./.github/workflows/backend-ci.yml
+    with:
+      validate-api: ${{ needs.changes.outputs.openapi == 'true' }}
+
+  compatibility:
+    name: Frontend compatibility (informational)
+    needs: changes
+    if: needs.changes.outputs.compatibility == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate API types from the new contract
+        run: npm run api:generate
+
+      - name: Check frontend compatibility
+        run: npm run typecheck
+
+      - name: Check committed API types
+        run: git diff --exit-code HEAD -- src/shared/api/generated/
+
+      - name: Explain informational result
+        if: always()
+        run: |
+          echo 'OpenAPI changed without frontend changes. This compatibility result is informational; backend/OpenAPI validation remains required.' >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    name: CI Gate
+    if: always()
+    needs: [changes, frontend, backend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected pipeline to succeed
+        env:
+          DETECTION: ${{ needs.changes.result }}
+          FRONTEND_REQUIRED: ${{ needs.changes.outputs.frontend }}
+          BACKEND_REQUIRED: ${{ needs.changes.outputs.backend }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$DETECTION" = success
+          for area in FRONTEND BACKEND; do
+            required="${area}_REQUIRED"
+            result="${area}_RESULT"
+            case "${!required}" in
+              true) test "${!result}" = success ;;
+              false) test "${!result}" = skipped ;;
+              *) echo "Missing or invalid requirement for $area" >&2; exit 1 ;;
+            esac
+          done

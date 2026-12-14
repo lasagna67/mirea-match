@@ -79,10 +79,21 @@ for (const viewport of viewports) {
         'aria-current',
         'page',
       )
+      expect(
+        await nav
+          .getByRole('link')
+          .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+      ).toEqual(['/matches', '/chats', '/search', '/events', '/profile'])
       const navBox = (await nav.boundingBox())!
       const mainBox = (await main.boundingBox())!
       if (mobile) {
         expect(navBox.y).toBeGreaterThanOrEqual(mainBox.y + mainBox.height - 1)
+        const searchBox = (await nav
+          .getByRole('link', { name: 'Поиск', exact: true })
+          .boundingBox())!
+        expect(
+          Math.abs(searchBox.x + searchBox.width / 2 - viewport.width / 2),
+        ).toBeLessThanOrEqual(1)
       } else {
         expect(navBox.y + navBox.height).toBeLessThanOrEqual(mainBox.y + 1)
         const logo = (await header.getByRole('link', { name: 'Matcher' }).boundingBox())!
@@ -248,9 +259,10 @@ test.describe('mobile fields and account', () => {
     await expectFieldSize(page.getByLabel('Поиск · Цели'))
     const logout = page.getByRole('button', { name: 'Выйти из аккаунта' })
     await expect(logout).toBeHidden()
-    await page.getByLabel('Меню аккаунта').click()
+    await expect(page.getByLabel('Меню аккаунта')).toHaveCount(0)
+    await page.getByRole('link', { name: /^Профиль$/ }).click()
+    await page.getByRole('link', { name: /^Настройки$/ }).click()
     await expect(logout).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Настройки аккаунта' })).toHaveCount(0)
     await expectNoOverflow(page)
     await logout.click()
     await expect(page).toHaveURL(/\/login$/)

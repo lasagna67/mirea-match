@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 
 import type { Match, SwipeResult } from '@/entities/match'
 
+import { notifyMockUser } from '../data/notifications'
 import { mockCandidates } from '../data/candidates'
 import { createMockChat } from '../data/chats'
 import { mockPage } from '../data/page'
@@ -102,6 +103,14 @@ export const matchHandlers = [
       return HttpResponse.json({ targetUserId, decision, match: existing } satisfies SwipeResult)
     if (previous || existing) return conflict()
     mockSwipes.set(targetUserId, { decision, at: Date.now() })
+    const sender = demoProfile('student')
+    if (decision === 'LIKE')
+      notifyMockUser(targetUserId, `like:${sender.userId}:${targetUserId}`, {
+        categoryCode: 'new_like',
+        title: 'Вам поставили лайк',
+        content: `${sender.firstName} ${sender.lastName} хочет познакомиться`,
+        payload: { userId: sender.userId },
+      })
     let match: Match | null = null
     if (decision === 'LIKE' && mockIncomingLikes.has(targetUserId)) {
       match = {
@@ -113,6 +122,16 @@ export const matchHandlers = [
         matchedAt: new Date().toISOString(),
       }
       mockMatches.set(match.matchId, match)
+      for (const [recipient, peer] of [
+        [sender.userId, targetUserId],
+        [targetUserId, sender.userId],
+      ]) {
+        notifyMockUser(recipient, `match:${match.matchId}`, {
+          categoryCode: 'new_match',
+          title: 'У вас новый мэтч',
+          payload: { matchId: match.matchId, userId: peer },
+        })
+      }
     }
     return HttpResponse.json({ targetUserId, decision, match } satisfies SwipeResult)
   }),

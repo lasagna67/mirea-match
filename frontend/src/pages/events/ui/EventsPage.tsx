@@ -83,7 +83,7 @@ export function EventsPage({ real = false }: { real?: boolean }) {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Мероприятия"
-        className="md:mx-auto md:w-full md:max-w-content md:bg-transparent md:px-8 md:py-6"
+        className="mx-auto w-full max-w-content md:bg-transparent md:px-8 md:py-6"
         action={
           canManage ? (
             <Link
@@ -97,19 +97,19 @@ export function EventsPage({ real = false }: { real?: boolean }) {
         }
       />
 
-      <div className="mx-auto max-w-content space-y-5 px-4 pb-8 md:px-8">
+      <div className="mx-auto w-full max-w-content space-y-5 px-4 pb-8 md:px-8">
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">
           {real
             ? 'Здесь можно отметить участие в мероприятии.'
             : 'Отметь мероприятие, чтобы найти людей, которые тоже собираются его посетить.'}
         </p>
 
-        {
-          <div className="space-y-2">
-            <label className="block max-w-sm space-y-1 text-sm font-semibold">
+        <div className="space-y-2">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <label className="block w-full max-w-sm space-y-1 text-sm font-semibold">
               <span>Показывать мероприятия</span>
               <select
-                className="block w-full rounded-button border border-input-border bg-background p-2 text-foreground"
+                className="block h-11 w-full rounded-button border border-input-border bg-background px-3 text-foreground"
                 value={relation ?? ''}
                 onChange={(event) => {
                   const next = new URLSearchParams(params)
@@ -120,45 +120,45 @@ export function EventsPage({ real = false }: { real?: boolean }) {
               >
                 <option value="">Все</option>
                 <option value="joined">С моим участием</option>
-                <option value="created">Созданные мной</option>
+                {canManage && <option value="created">Созданные мной</option>}
               </select>
             </label>
-            <p className="text-xs text-muted">Фильтрация по тегам пока недоступна.</p>
+
+            <div
+              role="group"
+              aria-label="Вид мероприятий"
+              className="grid h-11 w-full max-w-sm grid-cols-2 gap-1 rounded-xl bg-tag p-1 md:w-auto"
+            >
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                onClick={() => changeView('list')}
+                className={cn(
+                  'flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold',
+
+                  view === 'list' ? 'bg-background text-primary shadow-sm' : 'text-secondary',
+                )}
+              >
+                <List size={17} />
+                Список
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={view === 'calendar'}
+                onClick={() => changeView('calendar')}
+                className={cn(
+                  'flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold',
+
+                  view === 'calendar' ? 'bg-background text-primary shadow-sm' : 'text-secondary',
+                )}
+              >
+                <CalendarDays size={17} />
+                Календарь
+              </button>
+            </div>
           </div>
-        }
-
-        <div
-          role="group"
-          aria-label="Вид мероприятий"
-          className="grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-tag p-1"
-        >
-          <button
-            type="button"
-            aria-pressed={view === 'list'}
-            onClick={() => changeView('list')}
-            className={cn(
-              'flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold',
-
-              view === 'list' ? 'bg-background text-primary shadow-sm' : 'text-secondary',
-            )}
-          >
-            <List size={17} />
-            Список
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={view === 'calendar'}
-            onClick={() => changeView('calendar')}
-            className={cn(
-              'flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold',
-
-              view === 'calendar' ? 'bg-background text-primary shadow-sm' : 'text-secondary',
-            )}
-          >
-            <CalendarDays size={17} />
-            Календарь
-          </button>
+          <p className="text-xs text-muted">Фильтрация по тегам пока недоступна.</p>
         </div>
 
         {events.isPending ? (

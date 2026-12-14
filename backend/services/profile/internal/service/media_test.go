@@ -99,8 +99,7 @@ func TestGetPublicProfileResumeURL(t *testing.T) {
 				}
 				return signedURL, nil
 			}}
-			svc := NewServiceWithStorage(profileReaderStub{profile: profile}, storage)
-			svc.hasActiveMatch = tt.match
+			svc := NewServiceWithStorageAndMatchChecker(profileReaderStub{profile: profile}, storage, tt.match)
 			result, err := svc.GetPublicProfile(t.Context(), tt.viewer, userID)
 			if !errors.Is(err, tt.wantErr) || (result.ResumeURL != nil) != tt.wantURL ||
 				result.ResumeURL != nil && *result.ResumeURL != signedURL {

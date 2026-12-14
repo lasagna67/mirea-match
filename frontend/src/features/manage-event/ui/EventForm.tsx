@@ -167,15 +167,17 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold">Создать тег мероприятия</span>
-            <Switch
-              label="Создать тег мероприятия"
-              checked={draft.isTag}
-              disabled={save.isPending}
-              onChange={(isTag) => setDraft((current) => ({ ...current, isTag }))}
-            />
-          </div>
+          {role && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold">Создать тег мероприятия</span>
+              <Switch
+                label="Создать тег мероприятия"
+                checked={draft.isTag}
+                disabled={save.isPending}
+                onChange={(isTag) => setDraft((current) => ({ ...current, isTag }))}
+              />
+            </div>
+          )}
           <fieldset className="space-y-2" disabled={save.isPending}>
             <legend className="text-sm font-bold">Связанные теги</legend>
             <div className="flex flex-wrap gap-2">

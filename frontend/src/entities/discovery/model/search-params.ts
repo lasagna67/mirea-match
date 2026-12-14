@@ -5,7 +5,6 @@ export function getDefaultFilters(mode: SearchMode = 'FRIENDS'): SearchFilters {
     mode,
     interests: [],
     skills: [],
-    gender: '',
     eventId: '',
     goalIds: [],
     institutes: [],
@@ -28,12 +27,6 @@ export function readSearchParams(params: URLSearchParams): SearchFilters {
 
   if (mode === 'FRIENDS') {
     filters.interests = normalizeValues(params.getAll('tagId')).filter(isUuid)
-
-    const gender = params.get('gender')
-
-    if (gender === 'MALE' || gender === 'FEMALE') {
-      filters.gender = gender
-    }
   }
 
   if (mode === 'TEAM') {
@@ -62,10 +55,6 @@ export function writeSearchParams(filters: SearchFilters): URLSearchParams {
     normalizeValues(filters.interests).forEach((interest) => {
       params.append('tagId', interest)
     })
-
-    if (filters.mode === 'FRIENDS' && filters.gender) {
-      params.set('gender', filters.gender)
-    }
   }
 
   if (filters.mode === 'TEAM') {
@@ -92,7 +81,7 @@ export function getActiveFiltersCount(filters: SearchFilters) {
   const shared = filters.goalIds.length + filters.institutes.length + filters.courses.length
   switch (filters.mode) {
     case 'FRIENDS':
-      return shared + filters.interests.length + Number(Boolean(filters.gender))
+      return shared + filters.interests.length
 
     case 'TEAM':
       return shared + filters.skills.length

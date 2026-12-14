@@ -20,7 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "ui:audit": "node scripts/ui-audit/run.mjs"
+    "ui:audit": "node scripts/ui-audit/run.mjs",
+    "test:e2e:real": "playwright test --config playwright.real.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

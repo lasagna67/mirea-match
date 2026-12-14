@@ -18,7 +18,8 @@ function serialize<T>(chatId: string, action: () => T): Promise<T> | T {
 export const chatSocketHandler = socket.addEventListener('connection', ({ client }) => {
   const requestedRole = new URL(client.url).searchParams.get('mockRole')
   if (requestedRole !== 'student' && requestedRole !== 'teacher' && requestedRole !== 'admin') {
-    client.close(1008, 'Demo session required')
+    // MSW registers its close cleanup asynchronously; let it finish before rejecting.
+    setTimeout(() => client.close(1008, 'Demo session required'), 0)
     return
   }
   const role = requestedRole

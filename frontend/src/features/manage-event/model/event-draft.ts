@@ -39,7 +39,7 @@ export function getEventPatch(draft: EventDraft, original: EventDetail): EventPa
       patch[field] = draft[field]
     }
   }
-  if (draft.isTag !== original.isTag) patch.isTag = draft.isTag
+  if (draft.isTag !== (original.isTag ?? false)) patch.isTag = draft.isTag
   const previous = original.tags?.map(({ id }) => id) ?? []
   const next = draft.tagIds ?? []
   if (next.length !== previous.length || next.some((id, index) => id !== previous[index]))

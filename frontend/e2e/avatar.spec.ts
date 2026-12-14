@@ -13,12 +13,12 @@ test('uploads, reloads, replaces and removes an avatar', async ({ page }, testIn
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await page.getByRole('link', { name: 'Профиль', exact: true }).click()
-  await page.getByRole('link', { name: 'Редактировать анкету' }).click()
+  await page.getByRole('link', { name: 'Редактировать профиль' }).click()
   await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Найти команду', exact: true })).toBeVisible()
 
   const avatar = page.getByRole('img', { name: 'Анна Петрова' })
-  for (const label of ['Выбрать фотографию', 'Заменить фотографию']) {
+  for (const label of ['Загрузить фото', 'Заменить фотографию']) {
     const previous = (await avatar.count()) ? await avatar.getAttribute('src') : null
     await page
       .getByLabel(label)
@@ -46,13 +46,17 @@ test('uploads, reloads, replaces and removes an avatar', async ({ page }, testIn
   }
 
   await page.getByRole('button', { name: 'Удалить фотографию' }).click()
-  await page.getByRole('button', { name: 'Оставить фотографию' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Удалить фотографию?' })
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Отмена', exact: true }).click()
+  await expect(confirmation).toHaveCount(0)
   await expect(avatar).toBeVisible()
   await page.getByRole('button', { name: 'Удалить фотографию' }).click()
-  await page.getByRole('button', { name: 'Да, удалить' }).click()
+  await confirmation.getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(confirmation).toHaveCount(0)
   await expect(avatar).toHaveCount(0)
-  await expect(page.getByLabel('Выбрать фотографию')).toBeEnabled()
+  await expect(page.getByLabel('Загрузить фото')).toBeEnabled()
   await page.reload()
-  await expect(page.getByLabel('Выбрать фотографию')).toBeEnabled()
+  await expect(page.getByLabel('Загрузить фото')).toBeEnabled()
   await expect(avatar).toHaveCount(0)
 })

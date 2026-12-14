@@ -35,6 +35,7 @@ type ProfileClient interface {
 }
 
 type SwipeStore interface {
+	HasActiveMatch(context.Context, string, string) (bool, error)
 	Apply(context.Context, string, string, string) (bool, *repo.Match, error)
 	ListIncoming(context.Context, string, *time.Time, string, int) ([]repo.IncomingLike, error)
 	ExcludedCandidates(context.Context, string, []string) ([]string, error)

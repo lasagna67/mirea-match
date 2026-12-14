@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/lasagna67/mirea-match/backend/services/event/internal/domain"
@@ -27,7 +28,7 @@ func TestListEventsCursor(t *testing.T) {
 	}}, nil)
 	req := ListRequest{UserID: viewerID, Relation: RelationJoined, Limit: 1}
 	page, err := list.ListEvents(t.Context(), req)
-	if err != nil || len(page.Items) != 1 || page.Items[0] != first || page.NextCursor == nil {
+	if err != nil || len(page.Items) != 1 || !reflect.DeepEqual(page.Items[0], first) || page.NextCursor == nil {
 		t.Fatalf("first page = %+v, error = %v", page, err)
 	}
 	if lastQuery.Limit != 2 || lastQuery.Relation != RelationJoined || lastQuery.UserID != viewerID {
@@ -35,7 +36,7 @@ func TestListEventsCursor(t *testing.T) {
 	}
 	req.Cursor = *page.NextCursor
 	page, err = list.ListEvents(t.Context(), req)
-	if err != nil || len(page.Items) != 1 || page.Items[0] != second || page.NextCursor != nil {
+	if err != nil || len(page.Items) != 1 || !reflect.DeepEqual(page.Items[0], second) || page.NextCursor != nil {
 		t.Fatalf("last page = %+v, error = %v", page, err)
 	}
 	if lastQuery.After != (Position{Date: first.Date, EventID: first.ID}) {

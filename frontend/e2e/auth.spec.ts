@@ -100,7 +100,8 @@ test('logs in with cookies, reloads, rotates the session and logs out', async ({
   }
   await expect(page.getByRole('heading', { name: 'Поиск' })).toBeVisible()
 
-  await page.getByLabel('Меню аккаунта').click()
+  await page.getByRole('link', { name: /^Профиль$/ }).click()
+  await page.getByRole('link', { name: /^Настройки$/ }).click()
   const logout = page.waitForResponse(apiResponse('/auth/logout'))
   await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
   expect((await logout).status()).toBe(204)

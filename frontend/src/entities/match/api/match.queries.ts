@@ -33,6 +33,10 @@ export const matchQueries = {
       queryFn: ({ signal, pageParam }) => matchApi.getList(signal, pageParam),
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
+      refetchInterval: ({ state }) =>
+        state.data?.pages.some((page) => page.items.some((match) => match.chatStatus === 'PENDING'))
+          ? 1000
+          : false,
     }),
   incomingPages: () =>
     infiniteQueryOptions({
