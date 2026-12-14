@@ -29,3 +29,14 @@ func (h *Handler) GetMatch(ctx context.Context, req *matchv1.GetMatchRequest) (*
 	}
 	return &matchv1.GetMatchResponse{Match: item}, nil
 }
+
+func (h *Handler) HasActiveMatch(ctx context.Context, req *matchv1.HasActiveMatchRequest) (*matchv1.HasActiveMatchResponse, error) {
+	if req.GetViewerId() == "" {
+		return nil, status.Error(codes.Unauthenticated, "viewer ID is required")
+	}
+	matched, err := h.service.HasActiveMatch(ctx, req.GetViewerId(), req.GetProfileUserId())
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &matchv1.HasActiveMatchResponse{Matched: matched}, nil
+}

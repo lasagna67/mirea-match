@@ -236,3 +236,7 @@ type discoveryEventStub func(*eventv1.ListEventCandidatesRequest) (*eventv1.List
 func (s discoveryEventStub) ListEventCandidates(_ context.Context, req *eventv1.ListEventCandidatesRequest, _ ...grpc.CallOption) (*eventv1.ListEventCandidatesResponse, error) {
 	return s(req)
 }
+
+func (s swipeStoreStub) HasActiveMatch(context.Context, string, string) (bool, error) {
+	return false, nil
+}

@@ -58,3 +58,15 @@ func enqueueMatchConfirmation(ctx context.Context, tx pgx.Tx, m Match) error {
 	_, err := tx.Exec(ctx, query, m.ID, m.SenderID, m.ReceiverID)
 	return err
 }
+
+func (r *Swipes) HasActiveMatch(ctx context.Context, viewerID, profileUserID string) (bool, error) {
+	const query = `SELECT EXISTS (SELECT 1 FROM matches WHERE status = 'CONFIRMED'
+        AND ((sender_id = $1::text::uuid AND receiver_id = $2::text::uuid)
+          OR (sender_id = $2::text::uuid AND receiver_id = $1::text::uuid)))`
+	var matched bool
+	err := r.pool.QueryRow(ctx, query, viewerID, profileUserID).Scan(&matched)
+	if err != nil {
+		return false, fmt.Errorf("check active match: %w", err)
+	}
+	return matched, nil
+}

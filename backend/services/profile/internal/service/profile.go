@@ -59,7 +59,11 @@ func NewServiceWithMatchChecker(repository repo.Repository, hasActiveMatch Match
 }
 
 func NewServiceWithStorage(repository repo.Repository, storage minio.Storage) *ProfileService {
-	return &ProfileService{repository: repository, minio: storage}
+	return NewServiceWithStorageAndMatchChecker(repository, storage, nil)
+}
+
+func NewServiceWithStorageAndMatchChecker(repository repo.Repository, storage minio.Storage, checker MatchCheck) *ProfileService {
+	return &ProfileService{repository: repository, minio: storage, hasActiveMatch: checker}
 }
 
 func (s *ProfileService) GetOwnProfile(ctx context.Context, userID string) (dto.OwnProfile, error) {
