@@ -17,11 +17,20 @@ type profileClient struct {
 	client profilev1.ProfileServiceClient
 }
 
-// Walk the visible catalog until all requested IDs are found.
+// Walk the existing catalog once and preserve the requested order.
 func (p profileClient) ValidateTags(ctx context.Context, userID, eventID string, ids []string) error {
+	_, err := p.ResolveTags(ctx, userID, eventID, ids)
+	return err
+}
+
+func (p profileClient) ResolveTags(ctx context.Context, userID, eventID string, ids []string) ([]domain.Tag, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, profileTimeout)
 	defer cancel()
 	missing := make(map[string]bool, len(ids))
+	found := make(map[string]domain.Tag, len(ids))
 	for _, id := range ids {
 		missing[strings.ToLower(id)] = true
 	}
@@ -32,19 +41,30 @@ func (p profileClient) ValidateTags(ctx context.Context, userID, eventID string,
 	for {
 		page, err := p.client.ListCatalog(ctx, req)
 		if err != nil {
-			return profileLookupError(ctx, err)
+			return nil, profileLookupError(ctx, err)
+		}
+		if page == nil {
+			return nil, service.ErrInvalidProfileResponse
 		}
 		for _, item := range page.GetItems() {
-			delete(missing, strings.ToLower(item.GetId()))
+			key := strings.ToLower(item.GetId())
+			if missing[key] {
+				found[key] = domain.Tag{ID: item.GetId(), Title: item.GetTitle(), Scope: item.GetScope(), EventID: item.EventId, Origin: item.GetOrigin()}
+				delete(missing, key)
+			}
 		}
 		if len(missing) == 0 {
-			return nil
+			tags := make([]domain.Tag, 0, len(ids))
+			for _, id := range ids {
+				tags = append(tags, found[strings.ToLower(id)])
+			}
+			return tags, nil
 		}
 		if page.GetNextCursor() == "" {
-			return domain.ValidationError{Field: "tagIds"}
+			return nil, domain.ValidationError{Field: "tagIds"}
 		}
 		if page.GetNextCursor() == req.Cursor {
-			return service.ErrInvalidProfileResponse
+			return nil, service.ErrInvalidProfileResponse
 		}
 		req.Cursor = page.GetNextCursor()
 	}

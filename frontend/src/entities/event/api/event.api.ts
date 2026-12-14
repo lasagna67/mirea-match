@@ -1,6 +1,7 @@
 import { useDemoSessionStore } from '@/entities/session'
 
 import { apiClient } from '@/shared/api'
+import { env } from '@/shared/config/env'
 
 import type { operations } from '@/shared/api'
 
@@ -73,9 +74,18 @@ export const eventApi = {
     idempotencyKey?: string,
     signal?: AbortSignal,
   ) {
+    const body =
+      env.apiMode === 'real'
+        ? {
+            title: input.title,
+            description: input.description,
+            date: input.date,
+            tagIds: input.tagIds,
+          }
+        : input
     const { data } = await apiClient.post<
       operations['createEvent']['responses'][201]['content']['application/json']
-    >('/events', input, {
+    >('/events', body, {
       headers: { 'X-Demo-Role': role, 'Idempotency-Key': idempotencyKey },
       signal,
     })
@@ -89,9 +99,18 @@ export const eventApi = {
     role?: string,
     signal?: AbortSignal,
   ) {
+    const body =
+      env.apiMode === 'real'
+        ? {
+            title: input.title,
+            description: input.description,
+            date: input.date,
+            tagIds: input.tagIds,
+          }
+        : input
     const { data } = await apiClient.patch<
       operations['updateEvent']['responses'][200]['content']['application/json']
-    >(`/events/${encodeURIComponent(eventId)}`, input, {
+    >(`/events/${encodeURIComponent(eventId)}`, body, {
       headers: { 'X-Demo-Role': role },
       signal,
     })

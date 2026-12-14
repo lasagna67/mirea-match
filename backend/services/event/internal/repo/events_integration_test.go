@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -71,7 +72,7 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		}()
 	}
 	first, second := <-results, <-results
-	if first.err != nil || second.err != nil || first.detail != second.detail || first.detail.ID == "" {
+	if first.err != nil || second.err != nil || !reflect.DeepEqual(first.detail, second.detail) || first.detail.ID == "" {
 		t.Fatalf("concurrent creates: %+v, %+v", first, second)
 	}
 	id := first.detail.ID
@@ -86,7 +87,7 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 	}
 	t.Run("one creation record survives replay and retry", func(t *testing.T) {
 		replay, err := events.CreateEvent(ctx, actor, input)
-		if err != nil || replay != first.detail {
+		if err != nil || !reflect.DeepEqual(replay, first.detail) {
 			t.Fatalf("replay: %+v %v", replay, err)
 		}
 		var count int
@@ -143,7 +144,7 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		})
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != "23502" || errors.Is(err, service.ErrStorageUnavailable) ||
-			result != (domain.EventDetail{}) {
+			!reflect.DeepEqual(result, domain.EventDetail{}) {
 			t.Fatalf("failed snapshot insert: %+v, %v", result, err)
 		}
 	})
@@ -157,7 +158,7 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		row := pool.QueryRow(ctx, `SELECT $1::bytea, '{"ID":"partial","Title":123}'::jsonb`, hash)
 		result, found, err := readCreateResult(row, hash)
 		var invalid *json.UnmarshalTypeError
-		if !errors.As(err, &invalid) || found || result != (domain.EventDetail{}) {
+		if !errors.As(err, &invalid) || found || !reflect.DeepEqual(result, domain.EventDetail{}) {
 			t.Fatalf("invalid snapshot: %+v, found=%v, %v", result, found, err)
 		}
 	})
@@ -210,11 +211,11 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		result, err := NewEvents(otherPool).UpdateEvent(ctx, owner, id, domain.EventChanges{Title: &title})
 		var pgErr *pgconn.PgError
 		if !errors.Is(err, service.ErrStorageUnavailable) || !errors.As(err, &pgErr) || pgErr.Code != "55P03" ||
-			result != (domain.EventDetail{}) {
+			!reflect.DeepEqual(result, domain.EventDetail{}) {
 			t.Fatalf("locked update: %+v, %v", result, err)
 		}
 	})
-	if got, err := events.GetEvent(ctx, owner, id); err != nil || got != updated {
+	if got, err := events.GetEvent(ctx, owner, id); err != nil || !reflect.DeepEqual(got, updated) {
 		t.Fatalf("event after rejected edits: %+v, %v", got, err)
 	}
 	for range 2 {

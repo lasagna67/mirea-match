@@ -24,7 +24,8 @@ const moscowToday = `(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Moscow')::date`
 const activeEvent = `e.deleted_at IS NULL AND e.date >= ` + moscowToday
 
 const cardColumns = `e.id::text, e.title, left(e.description, 250), to_char(e.date, 'YYYY-MM-DD'),
-       e.author_id::text, e.author_name, m.member_count, m.joined`
+       e.author_id::text, e.author_name, m.member_count, m.joined,
+    ARRAY(SELECT t.tag_id::text FROM event_tags t WHERE t.event_id=e.id ORDER BY t.tag_id)`
 
 const eventMembership = `
 CROSS JOIN LATERAL (
@@ -102,5 +103,5 @@ func scanEventDetail(row pgx.Row) (domain.EventDetail, error) {
 
 func cardFields(event *domain.EventCard) []any {
 	return []any{&event.ID, &event.Title, &event.Summary, &event.Date, &event.AuthorID, &event.AuthorName,
-		&event.MemberCount, &event.Joined}
+		&event.MemberCount, &event.Joined, &event.TagIDs}
 }
