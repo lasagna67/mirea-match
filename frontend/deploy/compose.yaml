@@ -1,0 +1,860 @@
+# Standalone production stack; do not merge with development Compose.
+services:
+  postgres:
+    image: postgres:17-alpine
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../../backend/infrastructure/postgres/init-database.sql:/docker-entrypoint-initdb.d/10-init-database.sql:ro
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - -h
+        - 127.0.0.1
+        - -U
+        - postgres
+        - -d
+        - postgres
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - private
+    logging: &id001
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 1g
+    cpus: '1.0'
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?required}
+      MATCH_DB_PASSWORD: ${MATCH_DB_PASSWORD:?required}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?required}
+      PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?required}
+      EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD:?required}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?required}
+      MODERATION_DB_PASSWORD: ${MODERATION_DB_PASSWORD:?required}
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=100
+      - -c
+      - work_mem=4MB
+  auth-redis:
+    image: redis:8-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 192mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - auth-redis-data:/data
+    networks:
+      - private
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: CONTROLLER://:29093,INTERNAL://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx768m
+      KAFKA_LOG_RETENTION_HOURS: '72'
+      KAFKA_LOG_RETENTION_BYTES: '1073741824'
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        - CMD
+        - /opt/kafka/bin/kafka-topics.sh
+        - --bootstrap-server
+        - localhost:19092
+        - --list
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 1536m
+    cpus: '1.0'
+    restart: unless-stopped
+  kafka-init:
+    environment:
+      KAFKA_HEAP_OPTS: -Xms64m -Xmx128m
+    image: apache/kafka:4.1.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - "for topic in matches messages events; do\n  /opt/kafka/bin/kafka-topics.sh\
+        \ --bootstrap-server kafka:19092 \\\n    --create --if-not-exists --topic \"\
+        $$topic\" --partitions 3 --replication-factor 1\ndone\n"
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: 'no'
+  auth:
+    build:
+      context: ../../backend
+      dockerfile: services/auth/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-redis:
+        condition: service_healthy
+      migrate-auth:
+        condition: service_completed_successfully
+    networks:
+      - private
+    environment:
+      AUTH_GRPC_HOST: 0.0.0.0
+      AUTH_GRPC_PORT: '50051'
+      AUTH_ENVIRONMENT: production
+      AUTH_LOGGING_LEVEL: info
+      AUTH_LOGGING_ENCODING: json
+      AUTH_POSTGRES_HOST: postgres
+      AUTH_POSTGRES_PORT: '5432'
+      AUTH_POSTGRES_USER: auth_user
+      AUTH_POSTGRES_DB: auth_db
+      AUTH_POSTGRES_SSL_MODE: disable
+      AUTH_POSTGRES_MAX_OPEN_CONNS: '10'
+      AUTH_POSTGRES_CONN_MAX_LIFETIME: 5m
+      AUTH_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      AUTH_REDIS_URL: redis://auth-redis:6379/0
+      AUTH_POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/auth:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  match:
+    build:
+      context: ../../backend
+      dockerfile: services/match/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      migrate-match:
+        condition: service_completed_successfully
+    environment:
+      MATCH_GRPC_HOST: 0.0.0.0
+      MATCH_GRPC_PORT: '50051'
+      MATCH_ENVIRONMENT: production
+      MATCH_LOGGING_LEVEL: info
+      MATCH_LOGGING_ENCODING: json
+      MATCH_PROFILE_GRPC_ADDR: profile:50051
+      MATCH_AUTH_GRPC_ADDR: auth:50051
+      MATCH_CHAT_GRPC_ADDR: chat:50051
+      MATCH_EVENT_GRPC_ADDR: event:50051
+      MATCH_KAFKA_BROKERS: kafka:19092
+      MATCH_POSTGRES_HOST: postgres
+      MATCH_POSTGRES_PORT: '5432'
+      MATCH_POSTGRES_USER: match_user
+      MATCH_POSTGRES_DB: match_db
+      MATCH_POSTGRES_SSL_MODE: disable
+      MATCH_POSTGRES_MAX_OPEN_CONNS: '10'
+      MATCH_POSTGRES_CONN_MAX_LIFETIME: 5m
+      MATCH_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      MATCH_POSTGRES_PASSWORD: ${MATCH_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/match:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  moderation:
+    build:
+      context: ../../backend
+      dockerfile: services/moderation/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate-moderation:
+        condition: service_completed_successfully
+    environment:
+      MODERATION_GRPC_HOST: 0.0.0.0
+      MODERATION_GRPC_PORT: '50051'
+      MODERATION_ENVIRONMENT: production
+      MODERATION_LOGGING_LEVEL: info
+      MODERATION_LOGGING_ENCODING: json
+      MODERATION_POSTGRES_HOST: postgres
+      MODERATION_POSTGRES_PORT: '5432'
+      MODERATION_POSTGRES_USER: moderation_user
+      MODERATION_POSTGRES_DB: moderation_db
+      MODERATION_POSTGRES_SSL_MODE: disable
+      MODERATION_POSTGRES_MAX_OPEN_CONNS: '10'
+      MODERATION_POSTGRES_CONN_MAX_LIFETIME: 5m
+      MODERATION_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      MODERATION_POSTGRES_PASSWORD: ${MODERATION_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/moderation:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  chat:
+    build:
+      context: ../../backend
+      dockerfile: services/chat/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      migrate-chat:
+        condition: service_completed_successfully
+    environment:
+      CHAT_GRPC_HOST: 0.0.0.0
+      CHAT_GRPC_PORT: '50051'
+      CHAT_PROFILE_GRPC_ADDR: profile:50051
+      CHAT_ENVIRONMENT: production
+      CHAT_LOGGING_LEVEL: info
+      CHAT_LOGGING_ENCODING: json
+      CHAT_KAFKA_BROKERS: kafka:19092
+      CHAT_KAFKA_GROUP_ID: chat-matches
+      CHAT_POSTGRES_HOST: postgres
+      CHAT_POSTGRES_PORT: '5432'
+      CHAT_POSTGRES_USER: chat_user
+      CHAT_POSTGRES_DB: chat_db
+      CHAT_POSTGRES_SSL_MODE: disable
+      CHAT_POSTGRES_MAX_OPEN_CONNS: '10'
+      CHAT_POSTGRES_CONN_MAX_LIFETIME: 5m
+      CHAT_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      CHAT_POSTGRES_PASSWORD: ${CHAT_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/chat:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  event:
+    build:
+      context: ../../backend
+      dockerfile: services/event/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate-event:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      EVENT_GRPC_HOST: 0.0.0.0
+      EVENT_GRPC_PORT: '50051'
+      EVENT_ENVIRONMENT: production
+      EVENT_LOGGING_LEVEL: info
+      EVENT_LOGGING_ENCODING: json
+      EVENT_KAFKA_BROKERS: kafka:19092
+      EVENT_PROFILE_GRPC_ADDR: profile:50051
+      EVENT_POSTGRES_HOST: postgres
+      EVENT_POSTGRES_PORT: '5432'
+      EVENT_POSTGRES_USER: event_user
+      EVENT_POSTGRES_DB: event_db
+      EVENT_POSTGRES_SSL_MODE: disable
+      EVENT_POSTGRES_MAX_OPEN_CONNS: '10'
+      EVENT_POSTGRES_CONN_MAX_LIFETIME: 5m
+      EVENT_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      EVENT_POSTGRES_PASSWORD: ${EVENT_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/event:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  notification:
+    build:
+      context: ../../backend
+      dockerfile: services/notification/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate-notification:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      NOTIFICATION_GRPC_HOST: 0.0.0.0
+      NOTIFICATION_GRPC_PORT: '50051'
+      NOTIFICATION_ENVIRONMENT: production
+      NOTIFICATION_LOGGING_LEVEL: info
+      NOTIFICATION_LOGGING_ENCODING: json
+      NOTIFICATION_KAFKA_BROKERS: kafka:19092
+      NOTIFICATION_KAFKA_GROUP_ID: notification-events
+      NOTIFICATION_POSTGRES_HOST: postgres
+      NOTIFICATION_POSTGRES_PORT: '5432'
+      NOTIFICATION_POSTGRES_USER: notification_user
+      NOTIFICATION_POSTGRES_DB: notification_db
+      NOTIFICATION_POSTGRES_SSL_MODE: disable
+      NOTIFICATION_POSTGRES_MAX_OPEN_CONNS: '10'
+      NOTIFICATION_POSTGRES_CONN_MAX_LIFETIME: 5m
+      NOTIFICATION_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+      NOTIFICATION_VAPID_PUBLIC_KEY: ${NOTIFICATION_VAPID_PUBLIC_KEY:-}
+      NOTIFICATION_VAPID_PRIVATE_KEY: ${NOTIFICATION_VAPID_PRIVATE_KEY:-}
+      NOTIFICATION_VAPID_SUBJECT: ${NOTIFICATION_VAPID_SUBJECT:-}
+    networks:
+      - private
+      - egress
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/notification:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  profile:
+    build:
+      context: ../../backend
+      dockerfile: services/profile/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      migrate-profile:
+        condition: service_completed_successfully
+      caddy:
+        condition: service_started
+    environment:
+      PROFILE_GRPC_HOST: 0.0.0.0
+      PROFILE_GRPC_PORT: '50051'
+      PROFILE_ENVIRONMENT: production
+      PROFILE_LOGGING_LEVEL: info
+      PROFILE_LOGGING_ENCODING: json
+      PROFILE_POSTGRES_HOST: postgres
+      PROFILE_POSTGRES_PORT: '5432'
+      PROFILE_POSTGRES_USER: profile_user
+      PROFILE_POSTGRES_DB: profile_db
+      PROFILE_POSTGRES_SSL_MODE: disable
+      PROFILE_POSTGRES_MAX_OPEN_CONNS: '10'
+      PROFILE_POSTGRES_CONN_MAX_LIFETIME: 5m
+      PROFILE_POSTGRES_CONN_MAX_IDLE_TIME: 5m
+      PROFILE_MINIO_ENDPOINT: ${MEDIA_DOMAIN:?required}
+      PROFILE_MINIO_PUBLIC_ENDPOINT: ${MEDIA_DOMAIN:?required}
+      PROFILE_MINIO_USE_SSL: 'true'
+      PROFILE_MATCH_GRPC_ADDR: match:50051
+      PROFILE_POSTGRES_PASSWORD: ${PROFILE_DB_PASSWORD:?required}
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+      PROFILE_MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
+      PROFILE_MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
+      PROFILE_MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-profile-media}
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/profile:${RELEASE:?required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - nc -z 127.0.0.1 50051
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+  api-gateway:
+    build:
+      context: ../../backend
+      dockerfile: services/api-gateway/Dockerfile
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: unless-stopped
+    image: mirea-match/api-gateway:${RELEASE:?required}
+    environment:
+      API_GATEWAY_HTTP_HOST: 0.0.0.0
+      API_GATEWAY_HTTP_PORT: '8080'
+      API_GATEWAY_HTTP_READ_HEADER_TIMEOUT: 5s
+      API_GATEWAY_HTTP_READ_TIMEOUT: 15s
+      API_GATEWAY_HTTP_WRITE_TIMEOUT: 15s
+      API_GATEWAY_HTTP_IDLE_TIMEOUT: 1m
+      API_GATEWAY_ENVIRONMENT: production
+      API_GATEWAY_LOGGING_LEVEL: info
+      API_GATEWAY_LOGGING_ENCODING: json
+      API_GATEWAY_AUTH_GRPC_ADDR: auth:50051
+      API_GATEWAY_CHAT_GRPC_ADDR: chat:50051
+      API_GATEWAY_EVENT_GRPC_ADDR: event:50051
+      API_GATEWAY_MATCH_GRPC_ADDR: match:50051
+      API_GATEWAY_PROFILE_GRPC_ADDR: profile:50051
+      API_GATEWAY_MODERATION_GRPC_ADDR: moderation:50051
+      API_GATEWAY_NOTIFICATION_GRPC_ADDR: notification:50051
+      GOMEMLIMIT: 192MiB
+      GOMAXPROCS: '2'
+      API_GATEWAY_AUTH_ALLOWED_ORIGINS: https://${APP_DOMAIN:?required}
+    depends_on:
+      auth:
+        condition: service_healthy
+      match:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+      profile:
+        condition: service_healthy
+      event:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+      moderation:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://127.0.0.1:8080/ready
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+  minio:
+    image: ghcr.io/projekt-manager-org/minio:RELEASE.2025-09-07T16-13-09Z@sha256:a1a8bd4ac40ad7881a245bab97323e18f971e4d4cba2c2007ec1bedd21cbaba2
+    command:
+      - server
+      - /data
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
+      MINIO_API_CORS_ALLOW_ORIGIN: https://${APP_DOMAIN:?required}
+    healthcheck:
+      test:
+        - CMD
+        - mc
+        - ready
+        - local
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 512m
+    cpus: '1.0'
+  minio-init:
+    image: ghcr.io/projekt-manager-org/mc:RELEASE.2025-08-13T08-35-41Z@sha256:eb4ea9884b77704230e2423e9004d2fa738dc272876b9cc41a297d29443b8780
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-profile-media}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - 'mc alias set storage http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+
+        mc mb --ignore-existing "storage/$$MINIO_BUCKET_NAME"
+
+        '
+    networks:
+      - private
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    restart: 'no'
+  migrate-auth:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: auth_user
+      PGDATABASE: auth_db
+      PGPASSWORD: ${AUTH_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/auth
+      - up
+  migrate-match:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: match_user
+      PGDATABASE: match_db
+      PGPASSWORD: ${MATCH_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/match
+      - up
+  migrate-chat:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: chat_user
+      PGDATABASE: chat_db
+      PGPASSWORD: ${CHAT_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/chat
+      - up
+  migrate-profile:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: profile_user
+      PGDATABASE: profile_db
+      PGPASSWORD: ${PROFILE_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/profile
+      - up
+  migrate-event:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: event_user
+      PGDATABASE: event_db
+      PGPASSWORD: ${EVENT_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/event
+      - up
+  migrate-notification:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: notification_user
+      PGDATABASE: notification_db
+      PGPASSWORD: ${NOTIFICATION_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/notification
+      - up
+  migrate-moderation:
+    image: ghcr.io/pressly/goose:v3.30.2
+    restart: 'no'
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=postgres port=5432 sslmode=disable
+      PGUSER: moderation_user
+      PGDATABASE: moderation_db
+      PGPASSWORD: ${MODERATION_DB_PASSWORD:?required}
+    volumes:
+      - ../../backend/services/auth/migrations:/migrations/auth:ro
+      - ../../backend/services/match/migrations:/migrations/match:ro
+      - ../../backend/services/chat/migrations:/migrations/chat:ro
+      - ../../backend/services/profile/migrations:/migrations/profile:ro
+      - ../../backend/services/event/migrations:/migrations/event:ro
+      - ../../backend/services/notification/migrations:/migrations/notification:ro
+      - ../../backend/services/moderation/migrations:/migrations/moderation:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    mem_limit: 256m
+    cpus: '1.0'
+    command:
+      - -dir
+      - /migrations/moderation
+      - up
+  frontend:
+    image: mirea-match/frontend:${RELEASE:?required}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    networks:
+      - private
+    restart: unless-stopped
+    logging: *id001
+    mem_limit: 128m
+    cpus: '0.5'
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:8080/health
+      interval: 30s
+      timeout: 3s
+      retries: 3
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?required}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:?required}
+      ACME_EMAIL: ${ACME_EMAIL:?required}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      private:
+        aliases:
+          - ${MEDIA_DOMAIN:?required}
+      egress: {}
+    restart: unless-stopped
+    logging: *id001
+    mem_limit: 256m
+    cpus: '1.0'
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:2019/config/
+      interval: 30s
+      timeout: 3s
+      retries: 3
+networks:
+  private:
+    internal: true
+  egress: {}
+volumes:
+  kafka-data: null
+  auth-redis-data: null
+  postgres-data: null
+  minio_data: null
+  caddy-data: {}
+  caddy-config: {}
+name: mirea-match-production
