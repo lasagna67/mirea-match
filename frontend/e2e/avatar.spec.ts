@@ -13,7 +13,7 @@ test('uploads, reloads, replaces and removes an avatar', async ({ page }, testIn
   await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
   await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
   await page.getByRole('link', { name: 'Профиль', exact: true }).click()
-  await page.getByRole('link', { name: 'Редактировать анкету' }).click()
+  await page.getByRole('link', { name: 'Редактировать профиль' }).click()
   await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Найти команду', exact: true })).toBeVisible()
 

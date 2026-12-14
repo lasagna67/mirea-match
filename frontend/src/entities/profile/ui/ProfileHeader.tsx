@@ -6,10 +6,14 @@ import { Avatar } from '@/shared/ui/avatar'
 import type { Profile } from '../model/types'
 
 type ProfileHeaderProps = {
-  profile: Profile
+  profile: Pick<
+    Profile,
+    'firstName' | 'lastName' | 'photos' | 'institute' | 'course' | 'academicGroup'
+  >
+  editPath?: string
 }
 
-export function ProfileHeader({ profile }: ProfileHeaderProps) {
+export function ProfileHeader({ profile, editPath = '/profile/edit' }: ProfileHeaderProps) {
   const fullName = `${profile.firstName} ${profile.lastName}`
 
   const academicInfo = [
@@ -61,7 +65,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
       </div>
 
       <Link
-        to="/profile/edit"
+        to={editPath}
         className="flex min-h-11 items-center justify-center gap-2 rounded-button bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition-colors hover:bg-accent md:max-[1025px]:col-span-2"
       >
         <Pencil size={16} />

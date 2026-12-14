@@ -142,9 +142,7 @@ export function OwnProfileForm({
     <form noValidate onSubmit={(event) => void submit(event)} className="space-y-5">
       {onboarding && <ProfileProgress fields={progress} />}
       <fieldset disabled={busy || loggingOut || syncNeeded} className="min-w-0">
-        <div
-          className={onboarding || demoRole ? 'grid items-start gap-5 lg:grid-cols-2' : 'space-y-5'}
-        >
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           <section
             className="min-w-0 space-y-5 rounded-card border border-border bg-background p-4 md:p-5"
             aria-labelledby="own-profile-personal"
@@ -283,11 +281,7 @@ export function OwnProfileForm({
           disabled={disabled || (needsComplete && !complete)}
           className={onboarding ? 'w-full sm:w-auto' : undefined}
         >
-          {onboarding
-            ? 'Завершить заполнение'
-            : demoRole
-              ? 'Сохранить изменения'
-              : 'Сохранить анкету'}
+          {onboarding ? 'Завершить заполнение' : 'Сохранить изменения'}
         </Button>
       )}
     </form>

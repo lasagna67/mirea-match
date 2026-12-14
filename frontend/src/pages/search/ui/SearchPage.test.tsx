@@ -168,7 +168,7 @@ it('returns from a public profile to the same filtered search and candidate', as
   const candidate = await screen.findByRole('button', { name: /^Анкета / })
   const name = candidate.getAttribute('aria-label')!
   await user.click(candidate)
-  await screen.findByRole('heading', { name: 'Анкета студента' })
+  await screen.findByRole('heading', { name: 'Анкета пользователя' })
   await user.click(screen.getByRole('button', { name: 'Назад' }))
   expect(router.state.location.pathname).toBe('/search')
   expect(router.state.location.search).toBe('?mode=TEAM')

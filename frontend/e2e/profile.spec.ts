@@ -84,14 +84,14 @@ test('completes onboarding, reloads, edits the profile and updates privacy', asy
   await page.reload()
   await expect(page.getByText('Найти команду', { exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Редактировать анкету' }).click()
+  await page.getByRole('link', { name: 'Редактировать профиль' }).click()
   await expect(page.getByLabel('О себе')).toHaveValue('Ищу команду.')
   await page.getByLabel('Telegram').fill('')
   const patch = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/me/profile') && response.request().method() === 'PATCH',
   )
-  await page.getByRole('button', { name: 'Сохранить анкету' }).click()
+  await page.getByRole('button', { name: 'Сохранить изменения' }).click()
   expect((await patch).request().postDataJSON()).toEqual({ telegram: null })
   await expect(page).toHaveURL(/\/profile$/)
 

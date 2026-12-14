@@ -1,15 +1,15 @@
 import { Link } from 'react-router'
 import { Settings } from 'lucide-react'
 
-import { AvatarEditor } from '@/features/edit-avatar'
 import { useCatalogTitles } from '@/entities/catalog'
 import type { CatalogKind, TagType } from '@/entities/catalog'
-import { useOwnProfile } from '@/entities/profile'
+import { ProfileHeader, useOwnProfile } from '@/entities/profile'
 import { useSessionStore } from '@/entities/session'
-import { Avatar } from '@/shared/ui/avatar'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { PageHeader } from '@/shared/ui/page-header'
+
+import { ProfileSection } from './profile-sections'
 
 function ProfileTerms({
   title,
@@ -33,9 +33,8 @@ function ProfileTerms({
       : ids
   const lookup = new Map(terms.data?.map(({ id, title }) => [id, title]))
   return (
-    <section className="space-y-3 border-t border-border py-4 md:max-[1025px]:pb-0">
-      <h2 className="font-extrabold lg:text-section">{title}</h2>
-      {!visibleIds.length && <p className="text-sm text-secondary">Пока ничего не добавлено</p>}
+    <ProfileSection title={title}>
+      {!visibleIds.length && <p className="text-sm text-muted">Пока ничего не добавлено</p>}
       {ids.length > 0 && terms.isPending && (
         <p role="status" className="text-sm">
           Загрузка названий…
@@ -55,7 +54,7 @@ function ProfileTerms({
         {terms.data &&
           visibleIds.map((id) => <Badge key={id}>{lookup.get(id) ?? 'Значение недоступно'}</Badge>)}
       </div>
-    </section>
+    </ProfileSection>
   )
 }
 
@@ -63,7 +62,6 @@ export function OwnProfilePage() {
   const account = useSessionStore((state) => state.account)
   const query = useOwnProfile()
   const profile = query.data
-  const name = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ')
   return (
     <section className="min-h-full md:bg-surface">
       <PageHeader
@@ -89,63 +87,26 @@ export function OwnProfilePage() {
             <Button onClick={() => void query.refetch()}>Повторить</Button>
           </div>
         )}
-        {account && (
-          <div className="space-y-4 rounded-card border border-border bg-background p-5">
-            <div className="flex flex-wrap items-center gap-4 md:max-[1025px]:flex-nowrap">
-              <Avatar name={name || account.email} src={profile?.avatarUrl} size="xl" />
-              <div className="min-w-0 space-y-1 wrap-anywhere md:max-[1025px]:flex-1">
-                {name && <h2 className="text-xl font-extrabold">{name}</h2>}
-                <p className="text-sm text-secondary">{account.email}</p>
-                <p className="text-sm text-secondary">{account.role}</p>
-                <p className="text-sm">
-                  {(profile?.state ?? account.profileState) === 'COMPLETE'
-                    ? 'Анкета заполнена'
-                    : 'Анкета не заполнена'}
-                </p>
-              </div>
-            </div>
-            {profile !== undefined && (
-              <Link
-                to={profile.state === 'INCOMPLETE' ? '/onboarding' : '/profile/edit'}
-                className="inline-block text-sm font-bold text-primary underline"
-              >
-                Редактировать анкету
-              </Link>
-            )}
-            {profile && (
-              <>
-                <AvatarEditor
-                  key={account.userId}
-                  userId={account.userId}
-                  name={name || account.email}
-                  avatarUrl={profile.avatarUrl}
-                  showCurrent={false}
-                />
-                <p className="text-sm wrap-anywhere text-secondary">
-                  {[
-                    profile.institute,
-                    profile.course ? `${profile.course} курс` : undefined,
-                    profile.academicGroup,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                {profile.bio && (
-                  <p className="text-sm wrap-anywhere whitespace-pre-wrap">{profile.bio}</p>
-                )}
-                {profile.telegram && (
-                  <p className="text-sm break-all">Telegram: {profile.telegram}</p>
-                )}
-                {profile.portfolioUrl && /^https?:\/\//.test(profile.portfolioUrl) && (
-                  <a
-                    className="text-sm text-primary underline"
-                    href={profile.portfolioUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Портфолио
-                  </a>
-                )}
+        {account && profile && (
+          <>
+            <ProfileHeader
+              profile={{
+                firstName: profile.firstName ?? '',
+                lastName: profile.lastName ?? '',
+                photos: profile.photos.map(({ url }) => url),
+                institute: profile.institute ?? '',
+                course: profile.course ?? null,
+                academicGroup: profile.academicGroup ?? null,
+              }}
+              editPath={profile.state === 'INCOMPLETE' ? '/onboarding' : '/profile/edit'}
+            />
+            <div className="grid gap-4 md:max-[1025px]:grid-cols-1 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+              <div className="bg-background md:max-[1025px]:min-w-0 md:max-[1025px]:rounded-card md:max-[1025px]:border md:max-[1025px]:border-border md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere lg:rounded-card lg:border lg:border-border lg:px-5">
+                <ProfileSection title="О себе">
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap text-secondary">
+                    {profile.bio || 'Описание не добавлено'}
+                  </p>
+                </ProfileSection>
                 <ProfileTerms
                   title="Интересы"
                   kind="tags"
@@ -166,9 +127,66 @@ export function OwnProfilePage() {
                   userId={account.userId}
                   ids={profile.goalIds ?? []}
                 />
-              </>
-            )}
-          </div>
+              </div>
+              <div className="bg-background md:max-[1025px]:min-w-0 md:max-[1025px]:rounded-card md:max-[1025px]:border md:max-[1025px]:border-border md:max-[1025px]:p-5 md:max-[1025px]:wrap-anywhere lg:rounded-card lg:border lg:border-border lg:px-5">
+                {profile.photos.length > 0 && (
+                  <ProfileSection title="Фотографии">
+                    <div className="grid grid-cols-3 gap-2">
+                      {profile.photos.map(({ id, url }, index) => (
+                        <img
+                          key={id}
+                          src={url}
+                          alt={`Фотография ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="aspect-square w-full rounded-button object-cover"
+                        />
+                      ))}
+                    </div>
+                  </ProfileSection>
+                )}
+                <ProfileSection title="Контакты">
+                  <div className="space-y-2 text-sm text-secondary">
+                    <p>Telegram: {profile.telegram || 'Не указан'}</p>
+                    <p className="break-all">
+                      Портфолио:{' '}
+                      {profile.portfolioUrl && /^https?:\/\//i.test(profile.portfolioUrl) ? (
+                        <a
+                          aria-label="Портфолио"
+                          className="text-primary underline"
+                          href={profile.portfolioUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {profile.portfolioUrl}
+                        </a>
+                      ) : (
+                        'Не указано'
+                      )}
+                    </p>
+                    {profile.resumeUrl && (
+                      <a
+                        className="text-primary underline"
+                        href={profile.resumeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Открыть резюме
+                      </a>
+                    )}
+                  </div>
+                </ProfileSection>
+                <ProfileSection title="Мои мероприятия">
+                  <p className="text-sm text-muted">
+                    Здесь будут мероприятия, в которых вы участвуете.
+                  </p>
+                  <Link to="/events" className="inline-block text-sm font-bold text-primary">
+                    Найти мероприятия
+                  </Link>
+                </ProfileSection>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </section>
