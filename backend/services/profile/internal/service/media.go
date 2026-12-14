@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"net/url"
@@ -34,7 +35,17 @@ func (s *ProfileService) GenerateResumeUploadURL(ctx context.Context, userID str
 }
 
 func (s *ProfileService) GenerateResumeDownloadURL(ctx context.Context, userID, objectKey string) (string, error) {
-	return s.generateMediaURL(ctx, resumeDirectory, userID, objectKey, minio.Storage.GenerateDownloadURL)
+	if err := s.checkMediaKey(resumeDirectory, userID, objectKey); err != nil {
+		return "", err
+	}
+	// Resume uploads have neither a filename nor a reliable content type.
+	const pdfHeader = "%PDF-"
+	prefix, err := s.minio.ReadObjectPrefix(ctx, objectKey, int64(len(pdfHeader)))
+	if err == nil && bytes.HasPrefix(prefix.Data, []byte(pdfHeader)) {
+		return s.minio.GenerateAttachmentURL(ctx, objectKey, "resume.pdf", "application/pdf")
+	}
+	// A failed format check must not prevent the profile from loading.
+	return s.minio.GenerateDownloadURL(ctx, objectKey)
 }
 
 func (s *ProfileService) GenerateResumeDeleteURL(ctx context.Context, userID, objectKey string) (string, error) {

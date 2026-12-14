@@ -227,6 +227,8 @@ test('uploads, downloads and removes a resume through MinIO', async ({ page, pro
   await expect(document).toBeVisible()
   const response = await profile.context.request.get((await document.getAttribute('href'))!)
   expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toBe('application/pdf')
+  expect(response.headers()['content-disposition']).toBe('attachment; filename="resume.pdf"')
   expect(await response.body()).toEqual(pdf.buffer)
   await page.reload()
   await expect(document).toBeVisible()

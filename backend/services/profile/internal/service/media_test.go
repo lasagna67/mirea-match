@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 
 	"github.com/lasagna67/mirea-match/backend/pkg/minio"
@@ -46,6 +47,40 @@ func (s mediaStorageStub) Exists(context.Context, string) (bool, error) {
 
 func (s mediaStorageStub) GenerateDownloadURL(_ context.Context, key string) (string, error) {
 	return s.download(key)
+}
+
+type resumeStorage struct {
+	minio.Storage
+	data string
+}
+
+func (s resumeStorage) ReadObjectPrefix(_ context.Context, _ string, count int64) (minio.ObjectPrefix, error) {
+	return minio.ObjectPrefix{Data: []byte(s.data)[:min(int64(len(s.data)), count)]}, nil
+}
+
+func TestResumeDownloadHeaders(t *testing.T) {
+	storage, err := minio.NewMinIOWithPublicEndpoint("minio:9000", "localhost:9000", "test-user", "test-password", "test-bucket", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ data, disposition, contentType string }{
+		{"%PDF-1.4", `attachment; filename="resume.pdf"`, "application/pdf"},
+		{"other", "", ""},
+	} {
+		svc := NewServiceWithStorage(profileReaderStub{}, resumeStorage{storage, tt.data})
+		raw, err := svc.GenerateResumeDownloadURL(t.Context(), "alice", "resumes/user-alice/ZUUPOZ2LHB")
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := u.Query()
+		if q.Get("X-Amz-Signature") == "" || q.Get("response-content-disposition") != tt.disposition || q.Get("response-content-type") != tt.contentType {
+			t.Errorf("unexpected signed download headers for %q: %q, %q", tt.data, q.Get("response-content-disposition"), q.Get("response-content-type"))
+		}
+	}
 }
 
 func TestGetOwnProfileResumeURL(t *testing.T) {
