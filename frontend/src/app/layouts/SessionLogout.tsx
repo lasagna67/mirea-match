@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { logoutSession, useSessionStore } from '@/entities/session'
+import { useSearchNavigationStore } from '@/entities/discovery'
 import { Button } from '@/shared/ui/button'
 
 export function SessionLogout() {
@@ -11,6 +12,7 @@ export function SessionLogout() {
     setLogoutFailed(false)
     try {
       await logoutSession()
+      useSearchNavigationStore.getState().resetSearch()
     } catch {
       setLogoutFailed(true)
     }

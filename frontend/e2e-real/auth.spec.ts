@@ -21,7 +21,8 @@ async function login(page: Page, name: string) {
 }
 
 async function logout(page: Page) {
-  await page.getByLabel('Меню аккаунта').click()
+  await page.getByRole('link', { name: /^Профиль$/ }).click()
+  await page.getByRole('link', { name: /^Настройки$/ }).click()
   const response = page.waitForResponse(api('/auth/logout'))
   await page.getByRole('button', { name: 'Выйти из аккаунта' }).click()
   expect((await response).status()).toBe(204)
@@ -173,7 +174,7 @@ test('keeps student5 on onboarding without changing the incomplete profile', asy
   const before = await (await context.request.get('/api/v1/me/profile')).json()
   expect(before.state).toBe('INCOMPLETE')
   expect(before.photos).toEqual([])
-  for (const path of ['/search', '/profile', '/chats']) {
+  for (const path of ['/search', '/chats']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/onboarding$/)
   }
@@ -182,6 +183,9 @@ test('keeps student5 on onboarding without changing the incomplete profile', asy
   expect((await (await me).json()).account.profileState).toBe('INCOMPLETE')
   await expect(page).toHaveURL(/\/onboarding$/)
   expect(await (await context.request.get('/api/v1/me/profile')).json()).toEqual(before)
+  await page.getByRole('link', { name: /^Профиль$/ }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(page.getByRole('link', { name: /^Настройки$/ })).toBeVisible()
   expect(writes).toEqual([])
   await logout(page)
 })

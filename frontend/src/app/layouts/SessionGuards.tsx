@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Navigate, Outlet } from 'react-router'
+import { Link, Navigate, Outlet } from 'react-router'
 
 import { bootstrapSession, useSessionStore } from '@/entities/session'
 import { Button } from '@/shared/ui/button'
@@ -7,7 +7,6 @@ import { PageLoader } from '@/shared/ui/page-loader'
 
 import { OnboardingLayout } from '@/shared/ui/onboarding-layout'
 
-import { SessionAccountMenu } from './SessionAccountMenu'
 import { SessionLogout } from './SessionLogout'
 
 import type { components } from '@/shared/api'
@@ -73,7 +72,13 @@ export function SessionOnboardingLayout() {
   if (!account) return null
 
   return (
-    <OnboardingLayout accountAction={<SessionAccountMenu email={account.email} />}>
+    <OnboardingLayout
+      accountAction={
+        <Link to="/profile" className="rounded-button px-3 py-2 font-semibold text-primary">
+          Профиль
+        </Link>
+      }
+    >
       <Outlet key={account.userId} />
     </OnboardingLayout>
   )

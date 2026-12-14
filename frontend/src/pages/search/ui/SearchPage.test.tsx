@@ -162,3 +162,15 @@ it.each([0, 1, 120])('shows the server unread total %s on Bell', async (count) =
   }
   expect(bell).toHaveAttribute('href', '/notifications')
 })
+
+it('returns from a public profile to the same filtered search and candidate', async () => {
+  const { user, router } = renderWithProviders(null, { routes, path: '/search?mode=TEAM' })
+  const candidate = await screen.findByRole('button', { name: /^Анкета / })
+  const name = candidate.getAttribute('aria-label')!
+  await user.click(candidate)
+  await screen.findByRole('heading', { name: 'Анкета студента' })
+  await user.click(screen.getByRole('button', { name: 'Назад' }))
+  expect(router.state.location.pathname).toBe('/search')
+  expect(router.state.location.search).toBe('?mode=TEAM')
+  expect(await screen.findByRole('button', { name })).toBeVisible()
+})

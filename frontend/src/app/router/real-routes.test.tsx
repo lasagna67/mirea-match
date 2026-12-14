@@ -155,12 +155,14 @@ it('keeps logout accessible from an incomplete account when the Gateway rejects 
   server.use(...testOwnProfileHandlers(testSession.account.userId).handlers)
   const { router, user } = open('/search')
   await screen.findByRole('heading', { name: 'Расскажи о себе' })
-  await user.click(screen.getByLabelText('Меню аккаунта'))
-  const logout = screen.getByRole('button', { name: 'Выйти из аккаунта' })
+  expect(screen.queryByLabelText('Меню аккаунта')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: /^Профиль$/ }))
+  await user.click(await screen.findByRole('link', { name: 'Настройки' }))
+  const logout = await screen.findByRole('button', { name: 'Выйти из аккаунта' })
   await user.click(logout)
   expect(await screen.findByText('Сервер не подтвердил выход. Повторите попытку.')).toBeVisible()
   expect(logout).toBeEnabled()
-  expect(router.state.location.pathname).toBe('/onboarding')
+  expect(router.state.location.pathname).toBe('/profile/settings')
 })
 
 it('shows catalog request errors and retries without losing the onboarding draft', async () => {
@@ -219,9 +221,10 @@ it('reports failed logout, then returns to login after the server confirms the r
     ...testOwnProfileHandlers(testSession.account.userId).handlers,
   )
   const { user, router } = open('/profile')
+  await user.click(await screen.findByRole('link', { name: 'Настройки' }))
   await user.click(await screen.findByRole('button', { name: 'Выйти из аккаунта' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Сервер не подтвердил выход')
-  expect(router.state.location.pathname).toBe('/profile')
+  expect(router.state.location.pathname).toBe('/profile/settings')
   server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })))
   await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }))
   expect(await screen.findByLabelText('Университетская почта')).toBeVisible()
@@ -707,7 +710,9 @@ it('clears admin queries on logout before a student can sign in', async () => {
     queryClient.getQueriesData({ queryKey: reportKeys.account(adminSession.account.userId) })
       .length,
   ).toBeGreaterThan(0)
-  await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }))
+  await user.click(screen.getByRole('link', { name: /^Профиль$/ }))
+  await user.click(await screen.findByRole('link', { name: 'Настройки' }))
+  await user.click(await screen.findByRole('button', { name: 'Выйти из аккаунта' }))
   await user.type(await screen.findByLabelText('Университетская почта'), testSession.account.email)
   expect(queryClient.getQueriesData({ queryKey: reportKeys.all })).toEqual([])
   await user.type(screen.getByLabelText('Пароль'), 'test-only')
@@ -838,4 +843,60 @@ it('cancels a pending status update and clears its cache when the account loses 
     await responded
   })
   expect(queryClient.getQueriesData({ queryKey: reportKeys.all })).toEqual([])
+})
+
+it('returns from a real public profile with search filters and candidate preserved', async () => {
+  const first = 'de000000-0000-4000-8000-000000000002'
+  const second = 'de000000-0000-4000-8000-000000000003'
+  const candidates = [first, second].map((userId, index) => ({
+    userId,
+    displayName: `Кандидат ${index + 1}`,
+    institute: 'Институт',
+    course: 2,
+    bio: 'Описание',
+    avatarUrl: null,
+    tags: [],
+    goals: [],
+  }))
+  let reordered = false
+  server.use(...testAuthHandlers(testSession))
+  server.use(
+    http.get('/api/v1/discovery', () =>
+      HttpResponse.json({
+        items: reordered ? [...candidates].reverse() : candidates,
+        nextCursor: null,
+      }),
+    ),
+    http.get('/api/v1/profiles/:userId', ({ params }) =>
+      HttpResponse.json({
+        userId: params.userId,
+        displayName: 'Кандидат 1',
+        tags: [],
+        goals: [],
+        photos: [],
+      }),
+    ),
+  )
+  const { user, router, queryClient: cache } = open('/search?mode=TEAM&course=2')
+  expect(screen.queryByLabelText('Меню аккаунта')).not.toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: /^Анкета Кандидат 1/ }))
+  await screen.findByRole('heading', { name: 'Анкета пользователя' })
+  reordered = true
+  await user.click(screen.getByRole('button', { name: 'Назад' }))
+  expect(router.state.location.pathname).toBe('/search')
+  expect(router.state.location.search).toBe('?mode=TEAM&course=2')
+  expect(await screen.findByRole('button', { name: /^Анкета Кандидат 1/ })).toBeVisible()
+  await waitFor(() =>
+    expect(cache.getQueryCache().findAll({ queryKey: ['discovery'] })[0]?.state.data).toMatchObject(
+      {
+        pages: [{ items: [{ userId: second }, { userId: first }] }],
+      },
+    ),
+  )
+  expect(screen.getByRole('button', { name: /^Анкета Кандидат 1/ })).toBeVisible()
+  expect(
+    within(screen.getByRole('navigation', { name: 'Основная навигация' })).getByRole('link', {
+      name: 'Поиск',
+    }),
+  ).toHaveAttribute('href', '/search?mode=TEAM&course=2')
 })

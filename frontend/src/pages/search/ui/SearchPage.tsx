@@ -10,6 +10,7 @@ import {
   getDefaultFilters,
   readSearchParams,
   searchModes,
+  useSearchNavigationStore,
   writeSearchParams,
 } from '@/entities/discovery'
 
@@ -30,6 +31,8 @@ import { CandidateSwiper } from '@/features/swipe-candidate'
 
 export function SearchPage({ real = false }: { real?: boolean }) {
   const navigate = useNavigate()
+  const candidateId = useSearchNavigationStore((state) => state.candidateId)
+  const rememberSearch = useSearchNavigationStore((state) => state.rememberSearch)
   const accountId = useSessionStore((state) => state.account?.userId)
   const demoRole = useDemoSessionStore((state) => state.role)
   const { data: unreadCount = 0 } = useQuery(
@@ -59,6 +62,10 @@ export function SearchPage({ real = false }: { real?: boolean }) {
   } = useInfiniteQuery(discoveryQueries.list(filters))
 
   const candidates = data?.pages.flatMap((page) => page.items) ?? []
+  const remembered = candidates.find((candidate) => candidate.userId === candidateId)
+  const visibleCandidates = remembered
+    ? [remembered, ...candidates.filter((candidate) => candidate.userId !== candidateId)]
+    : candidates
 
   const requiresEvent = filters.mode === 'EVENTS' && !filters.eventId
 
@@ -173,11 +180,12 @@ export function SearchPage({ real = false }: { real?: boolean }) {
             ) : (
               <CandidateSwiper
                 key={search}
-                candidates={candidates}
+                candidates={visibleCandidates}
                 mode={filters.mode}
-                onOpenProfile={(userId) =>
+                onOpenProfile={(userId) => {
+                  rememberSearch(`/search?${search}`, userId)
                   navigate(`/search/${encodeURIComponent(userId)}?${search}`)
-                }
+                }}
                 onMatch={(matchId) => navigate(`/matches/${encodeURIComponent(matchId)}/success`)}
                 onResetFilters={() => setParams(writeSearchParams(getDefaultFilters(filters.mode)))}
               />

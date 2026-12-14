@@ -11,6 +11,7 @@ import {
   SessionOnboardingLayout,
   SessionProfileGuard,
 } from '@/app/layouts/SessionGuards'
+import { SessionLogout } from '@/app/layouts/SessionLogout'
 import { PageLoader } from '@/shared/ui/page-loader'
 
 export const realRoutes: RouteObject[] = [
@@ -63,6 +64,21 @@ export const realRoutes: RouteObject[] = [
                     }),
                   },
                   {
+                    path: 'profile',
+                    lazy: async () => ({
+                      Component: (await import('@/pages/profile')).OwnProfilePage,
+                    }),
+                  },
+                  {
+                    path: 'profile/settings',
+                    lazy: async () => {
+                      const { OwnProfileSettingsPage } = await import('@/pages/settings')
+                      return {
+                        element: <OwnProfileSettingsPage accountAction={<SessionLogout />} />,
+                      }
+                    },
+                  },
+                  {
                     Component: SessionProfileGuard,
                     children: [
                       {
@@ -109,21 +125,9 @@ export const realRoutes: RouteObject[] = [
                         }),
                       },
                       {
-                        path: 'profile',
-                        lazy: async () => ({
-                          Component: (await import('@/pages/profile')).OwnProfilePage,
-                        }),
-                      },
-                      {
                         path: 'profile/edit',
                         lazy: async () => ({
                           Component: (await import('@/pages/profile-edit')).OwnProfileEditPage,
-                        }),
-                      },
-                      {
-                        path: 'profile/settings',
-                        lazy: async () => ({
-                          Component: (await import('@/pages/settings')).OwnProfileSettingsPage,
                         }),
                       },
                     ],

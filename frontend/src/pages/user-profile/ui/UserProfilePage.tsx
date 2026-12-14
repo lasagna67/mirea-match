@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { getSearchPath, readSearchParams } from '@/entities/discovery'
+import { getSearchPath, readSearchParams, useSearchNavigationStore } from '@/entities/discovery'
 
 import { getPublicProfile } from '@/entities/profile'
 import { useDemoSessionStore, useSessionStore } from '@/entities/session'
@@ -210,6 +210,10 @@ function ProfileContacts({ profile }: { profile: Awaited<ReturnType<typeof getPu
 }
 
 export function PublicProfilePage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [params] = useSearchParams()
+  const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
   const { userId = '' } = useParams()
   const accountId = useSessionStore((state) => state.account?.userId)
   const profile = useQuery({
@@ -226,8 +230,18 @@ export function PublicProfilePage() {
     <section className="min-h-full md:bg-surface">
       <PageHeader
         title="Анкета пользователя"
+        onBack={() =>
+          navigate(
+            location.state?.from === 'matches'
+              ? '/matches'
+              : params.has('mode')
+                ? getSearchPath(readSearchParams(params))
+                : lastSearchPath,
+            { replace: true },
+          )
+        }
         action={data && !profile.isError && <ReportUserButton real targetUserId={data.userId} />}
-        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6"
+        className="mx-auto w-full max-w-[1100px] md:bg-transparent md:px-8 md:py-6 md:max-[1025px]:px-6 [&>button]:hidden md:[&>button]:flex"
       />
       <div className="mx-auto w-full max-w-[1100px] px-4 pb-8 md:px-8 md:max-[1025px]:px-6">
         {profile.isPending ? (

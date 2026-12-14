@@ -106,7 +106,7 @@ export function OwnProfilePage() {
             </div>
             {profile !== undefined && (
               <Link
-                to="/profile/edit"
+                to={profile.state === 'INCOMPLETE' ? '/onboarding' : '/profile/edit'}
                 className="inline-block text-sm font-bold text-primary underline"
               >
                 Редактировать анкету
