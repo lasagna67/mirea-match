@@ -101,7 +101,9 @@ export function OwnProfileSettingsPage({ accountAction }: { accountAction?: Reac
             </p>
           )}
         </Card>
-        {accountAction}
+        {accountAction && (
+          <div className="[&_button]:w-full [&_button]:text-error">{accountAction}</div>
+        )}
       </div>
     </section>
   )

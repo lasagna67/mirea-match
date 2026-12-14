@@ -90,7 +90,7 @@ export const test = matchTest.extend<{
     frame: (chatId: string, text: string) => Extract<ChatCommand, { type: 'message.send' }>
   }
 }>({
-  chat: async ({ match }, use) => {
+  chat: async ({ match }, provide) => {
     const participants = new Set(match.actors.map((a) => a.userId))
     const watched = new Map<EventActor, Traffic>()
     const created = new Set<string>()
@@ -121,7 +121,7 @@ export const test = matchTest.extend<{
       return traffic
     }
     try {
-      await use({
+      await provide({
         prefix,
         watch,
         disconnect: async (actor) => {

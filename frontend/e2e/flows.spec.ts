@@ -287,8 +287,24 @@ test('never proxies API calls that bypass the mock service worker', async ({ req
 test('admin creates typed catalog entries and a goal from the profile form', async ({ page }) => {
   await page.goto('/login')
   await login(page, 'admin')
-  await page.getByRole('link', { name: 'Профиль' }).click()
-  await page.getByRole('link', { name: 'Редактировать' }).click()
+
+  await page
+    .getByRole('link', {
+      name: 'Профиль',
+      exact: true,
+    })
+    .click()
+
+  await expect(page).toHaveURL(/\/profile$/)
+
+  await page
+    .getByRole('link', {
+      name: 'Редактировать профиль',
+      exact: true,
+    })
+    .click()
+
+  await expect(page).toHaveURL(/\/onboarding$/)
   for (const [label, title, pathname, type] of [
     ['Интересы', 'Робототехника', 'tags', 'INTEREST'],
     ['Hard skills', 'Rust', 'tags', 'SKILL'],

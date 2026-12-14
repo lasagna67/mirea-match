@@ -61,7 +61,8 @@ export const test = base.extend<
   // The production Gateway owns an in-memory limiter. A separate instance preserves
   // the existing process's user limits while exercising the same backend and rules.
   moderationServer: [
-    async ({}, use) => {
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, provide) => {
       const port = await new Promise<number>((resolve, reject) => {
         const server = createServer()
         server.on('error', reject)
@@ -141,7 +142,7 @@ export const test = base.extend<
             }
           })
           .toBe(200)
-        await use(origin)
+        await provide(origin)
       } finally {
         if (vite?.pid) {
           const exited = new Promise<void>((resolve) => vite!.once('exit', () => resolve()))
@@ -155,7 +156,7 @@ export const test = base.extend<
     },
     { scope: 'worker' },
   ],
-  moderation: async ({ browser, moderationServer: origin }, use) => {
+  moderation: async ({ browser, moderationServer: origin }, provide) => {
     const prefix = `Real Moderation ${randomUUID().slice(0, 8)}`
     const actors = new Map<string, ModerationActor>()
     const created = new Map<string, string>()
@@ -205,7 +206,7 @@ export const test = base.extend<
       return current
     }
     try {
-      await use({
+      await provide({
         origin,
         prefix,
         actor,
