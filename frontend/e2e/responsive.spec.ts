@@ -12,6 +12,7 @@ const viewports = [
   { width: 375, height: 812 },
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
+  { width: 820, height: 1180 },
   { width: 1280, height: 720 },
   { width: 1366, height: 768 },
   { width: 1440, height: 900 },
@@ -275,3 +276,76 @@ test.describe('mobile fields and account', () => {
     await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toBeVisible()
   })
 })
+
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 820, height: 1180 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`Real chat layout ${viewport.width}×${viewport.height}`, () => {
+    const mobile = viewport.width < 768
+    test.use({ viewport, isMobile: mobile, hasTouch: mobile })
+
+    test('keeps the composer visible and restores navigation after leaving a conversation in both themes', async ({
+      page,
+      browserName,
+    }) => {
+      const chatId = '88266dd2-db4f-5e07-9d29-1ecfaf5500fa'
+      const chat = {
+        chatId,
+        matchId: '3fbb0a72-0a4d-5d1a-8c8e-4bdad34cb4ef',
+        participant: {
+          userId: '267c3894-75c8-5bb3-bda8-3b6f4d519f1b',
+          displayName: 'Александр Иванов',
+          avatarUrl: null,
+        },
+        createdAt: '2026-12-01T10:00:00Z',
+        unreadCount: 0,
+        lastMessage: null,
+        peerLastReadMessageId: null,
+      }
+      // Contract fixtures exercise the real route tree without creating backend chat data.
+      await page.route(/\/api\/v1\/chats(?:\/|\?|$)/, (route) => {
+        const path = new URL(route.request().url()).pathname
+        return route.fulfill({
+          json: path.endsWith('/messages')
+            ? { items: [], nextCursor: null }
+            : path.endsWith(`/${chatId}`)
+              ? chat
+              : { items: [chat], nextCursor: null },
+        })
+      })
+      await page.goto(realOrigin(browserName) + '/login')
+      await page.getByLabel('Университетская почта').fill('browser-auth@example.test')
+      await page.getByLabel('Пароль', { exact: true }).fill('browser-test-password')
+      await page.getByRole('button', { name: 'Войти через МИРЭА' }).click()
+      await expect(page).toHaveURL(/\/search$/)
+      await page.goto(realOrigin(browserName) + `/chats/${chatId}`)
+      const nav = page.getByRole('navigation', { name: 'Основная навигация' })
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(
+          (theme) =>
+            localStorage.setItem('matcher-theme', JSON.stringify({ state: { theme }, version: 0 })),
+          theme,
+        )
+        await page.reload()
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        await expectChatComposer(page)
+        await expectNoOverflow(page)
+        if (mobile) {
+          await expect(nav).toBeHidden()
+          await page.setViewportSize({ width: viewport.width, height: 460 })
+          await expectChatComposer(page)
+          await page.setViewportSize(viewport)
+        } else {
+          await expect(nav).toBeVisible()
+        }
+      }
+      if (mobile) {
+        await page.getByRole('button', { name: 'Назад', exact: true }).click()
+        await expect(page).toHaveURL(/\/chats$/)
+        await expect(nav).toBeVisible()
+      }
+    })
+  })
+}
