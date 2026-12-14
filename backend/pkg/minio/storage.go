@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -15,6 +16,7 @@ const SignedURLTTL = 15 * time.Minute
 type Storage interface {
 	GenerateUploadURL(ctx context.Context, key string, size, maxSize int64) (string, error)
 	GenerateDownloadURL(ctx context.Context, key string) (string, error)
+	GenerateAttachmentURL(ctx context.Context, key, filename, contentType string) (string, error)
 	GenerateDeleteURL(ctx context.Context, key string) (string, error)
 	Delete(ctx context.Context, key string) error
 	Exists(ctx context.Context, key string) (bool, error)
@@ -43,7 +45,18 @@ func (m *MinIO) GenerateUploadURL(ctx context.Context, key string, size, maxSize
 }
 
 func (m *MinIO) GenerateDownloadURL(ctx context.Context, key string) (string, error) {
-	url, err := m.signingClient().PresignedGetObject(ctx, m.bucket, key, SignedURLTTL, nil)
+	return m.signDownload(ctx, key, nil)
+}
+
+func (m *MinIO) GenerateAttachmentURL(ctx context.Context, key, filename, contentType string) (string, error) {
+	return m.signDownload(ctx, key, url.Values{
+		"response-content-disposition": {fmt.Sprintf("attachment; filename=%q", filename)},
+		"response-content-type":        {contentType},
+	})
+}
+
+func (m *MinIO) signDownload(ctx context.Context, key string, params url.Values) (string, error) {
+	url, err := m.signingClient().PresignedGetObject(ctx, m.bucket, key, SignedURLTTL, params)
 	if err != nil {
 		return "", fmt.Errorf("sign MinIO download URL: %w", err)
 	}
