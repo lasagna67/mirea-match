@@ -1,0 +1,82 @@
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+      image-prefix:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    # DEPLOY_ENABLED must be a repository variable so it is available before environment entry.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: production-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      RELEASE_SHA: ${{ inputs.sha }}
+      IMAGE_PREFIX: ${{ inputs.image-prefix }}
+      REPOSITORY: ${{ github.repository }}
+      SEQUENCE: ${{ github.run_number }}
+      SSH_HOST: ${{ vars.VPS_HOST }}
+      SSH_USER: ${{ vars.VPS_USER }}
+      SSH_PORT: ${{ vars.VPS_PORT || '22' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: Prepare verified SSH and deployment bundle
+        env:
+          PRIVATE_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ && "$RELEASE_SHA" = "$GITHUB_SHA" ]]
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          [[ "$IMAGE_PREFIX" = "ghcr.io/${REPOSITORY,,}" ]]
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          test -n "$PRIVATE_KEY" && test -n "$KNOWN_HOSTS"
+          umask 077
+          mkdir -p "$RUNNER_TEMP/cd-ssh"
+          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/cd-ssh/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/cd-ssh/known_hosts"
+          git archive --format=tar "$RELEASE_SHA" \
+            frontend/deploy backend/infrastructure/postgres backend/infrastructure/dev-seed \
+            backend/services/auth/migrations backend/services/profile/migrations \
+            backend/services/match/migrations backend/services/chat/migrations \
+            backend/services/event/migrations backend/services/notification/migrations \
+            backend/services/moderation/migrations > "$RUNNER_TEMP/release.tar"
+      - name: Transfer configuration and deploy exact CI release
+        env:
+          GH_READ_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          opts=(-i "$RUNNER_TEMP/cd-ssh/key" -o BatchMode=yes -o IdentitiesOnly=yes
+                -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/cd-ssh/known_hosts"
+                -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+          target="$SSH_USER@$SSH_HOST"
+          incoming="/srv/mirea-match/incoming/$RELEASE_SHA-$SEQUENCE"
+          ssh "${opts[@]}" -p "$SSH_PORT" "$target" "umask 077; mkdir -p '$incoming'"
+          scp "${opts[@]}" -P "$SSH_PORT" "$RUNNER_TEMP/release.tar" "$target:$incoming/release.tar"
+          ssh "${opts[@]}" -p "$SSH_PORT" "$target" \
+            "tar -xf '$incoming/release.tar' -C '$incoming' && rm '$incoming/release.tar'"
+          # Read-only short-lived token is sent over SSH stdin, not argv, logs or files.
+          printf '%s\n' "$GH_READ_TOKEN" | ssh "${opts[@]}" -p "$SSH_PORT" "$target" \
+            "bash '$incoming/frontend/deploy/remote-deploy.sh' '$RELEASE_SHA' '$REPOSITORY' '$SEQUENCE' '$IMAGE_PREFIX'"
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cd-ssh" "$RUNNER_TEMP/release.tar"

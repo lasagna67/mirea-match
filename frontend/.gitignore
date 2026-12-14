@@ -39,3 +39,8 @@ dist-ssr
 /artifacts/mirea-match-ui-audit-responsive*.zip
 /artifacts/ui-audit-auth-*/
 /artifacts/mirea-match-ui-audit-auth-*.zip
+!/deploy/.env.example
+/deploy/.production.lock
+/deploy/backups/
+/deploy/.release.env
+/deploy/**/__pycache__/

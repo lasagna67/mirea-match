@@ -13,8 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # A newer push must not interrupt SSH while migrations are running.
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/master' }}
 
 jobs:
   changes:
@@ -174,3 +175,26 @@ jobs:
               *) echo "Missing or invalid requirement for $area" >&2; exit 1 ;;
             esac
           done
+
+  publish:
+    name: Publish images
+    needs: gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.gate.result == 'success'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      sha: ${{ github.sha }}
+
+  deploy:
+    name: Deploy production
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.publish.result == 'success'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      sha: ${{ needs.publish.outputs.sha }}
+      image-prefix: ${{ needs.publish.outputs.image-prefix }}
+    secrets: inherit
