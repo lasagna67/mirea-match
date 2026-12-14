@@ -36,7 +36,7 @@ export const notificationApi = {
       operations['listNotificationSettings']['responses'][200]['content']['application/json']
     >('/me/notification-settings', {
       signal,
-      headers: { 'X-Demo-Role': role },
+      headers: role ? { 'X-Demo-Role': role } : undefined,
     })
 
     return data
@@ -46,11 +46,13 @@ export const notificationApi = {
     role: string,
     categoryCode: operations['setNotificationEnabled']['parameters']['path']['categoryCode'],
     input: operations['setNotificationEnabled']['requestBody']['content']['application/json'],
+    signal?: AbortSignal,
   ) {
     const { data } = await apiClient.put<
       operations['setNotificationEnabled']['responses'][200]['content']['application/json']
     >(`/me/notification-settings/${encodeURIComponent(categoryCode)}`, input, {
-      headers: { 'X-Demo-Role': role },
+      signal,
+      headers: role ? { 'X-Demo-Role': role } : undefined,
     })
 
     return data

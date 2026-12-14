@@ -1,3 +1,4 @@
+import { disablePush, pushOperation } from '@/shared/lib/push/push'
 import { create } from 'zustand'
 
 import { clearCsrfToken, normalizeApiError, queryClient, setCsrfToken } from '@/shared/api'
@@ -38,6 +39,7 @@ function advanceBoundary() {
 }
 
 function clearAccount() {
+  void pushOperation(() => disablePush()).catch(() => undefined)
   advanceBoundary()
   clearCsrfToken()
   // QueryClient.clear cancels active queries before removing their caches.
@@ -214,13 +216,17 @@ export function loginSession(credentials: LoginCredentials) {
 
 export function logoutSession() {
   if (!logoutFlight) {
+    // Revert query state before the session signal aborts Axios requests.
+    const canceledQueries = queryClient.cancelQueries()
     advanceBoundary()
     setState({ loggingOut: true })
     // Wait for cookie-writing requests before sending logout with the latest cookies.
     const pendingCookieWrites = [refreshFlight, loginFlight].filter(Boolean)
     logoutFlight = (async () => {
+      await canceledQueries
       await Promise.allSettled(pendingCookieWrites)
       try {
+        await pushOperation(() => disablePush(getState().account?.userId))
         await authApi.logout()
       } catch (error) {
         if (pendingCookieWrites.length) {
@@ -237,6 +243,10 @@ export function logoutSession() {
     })().finally(() => {
       setState({ loggingOut: false })
       logoutFlight = undefined
+      if (getState().status === 'authenticated') {
+        // Failed logout keeps the account; resume reads with the new session signal.
+        void queryClient.invalidateQueries({ type: 'active' })
+      }
     })
   }
   return logoutFlight

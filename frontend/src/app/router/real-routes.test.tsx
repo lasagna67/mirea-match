@@ -220,10 +220,21 @@ it('reports failed logout, then returns to login after the server confirms the r
     ...testAuthHandlers(testSession),
     ...testOwnProfileHandlers(testSession.account.userId).handlers,
   )
-  const { user, router } = open('/profile')
+  // Match production: session boundaries cancel queries on the shared client.
+  const { user, router } = renderWithProviders(null, {
+    routes: realRoutes,
+    path: '/profile',
+    queryClient,
+  })
   await user.click(await screen.findByRole('link', { name: 'Настройки' }))
   await user.click(await screen.findByRole('button', { name: 'Выйти из аккаунта' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Сервер не подтвердил выход')
+  expect(await screen.findByText('Сервер не подтвердил выход. Повторите попытку.')).toBeVisible()
+  expect(screen.queryByText('canceled')).not.toBeInTheDocument()
+  expect(useSessionStore.getState()).toMatchObject({
+    status: 'authenticated',
+    account: testSession.account,
+    loggingOut: false,
+  })
   expect(router.state.location.pathname).toBe('/profile/settings')
   server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })))
   await user.click(screen.getByRole('button', { name: 'Выйти из аккаунта' }))

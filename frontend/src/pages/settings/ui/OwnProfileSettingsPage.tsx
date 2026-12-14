@@ -1,3 +1,5 @@
+import { NotificationSettings } from '@/features/notification-settings/ui/NotificationSettings'
+import { PushSettings } from '@/features/notification-settings/ui/PushSettings'
 import { useNavigate } from 'react-router'
 import type { ReactNode } from 'react'
 
@@ -101,6 +103,8 @@ export function OwnProfileSettingsPage({ accountAction }: { accountAction?: Reac
             </p>
           )}
         </Card>
+        <NotificationSettings key={userId} />
+        <PushSettings key={`push-${userId}`} />
         {accountAction && (
           <div className="[&_button]:w-full [&_button]:text-error">{accountAction}</div>
         )}

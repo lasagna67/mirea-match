@@ -35,6 +35,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
           globIgnores: ['**/mockServiceWorker.js'],
 
           cleanupOutdatedCaches: true,
+          importScripts: ['/push-sw.js'],
 
           navigateFallback: '/index.html',
 

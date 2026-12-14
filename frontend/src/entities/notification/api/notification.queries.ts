@@ -1,5 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 
+import { useSessionStore } from '@/entities/session'
+
 import { notificationApi } from './notification.api'
 
 export const notificationKeys = {
@@ -11,7 +13,8 @@ export const notificationKeys = {
   unreadCount: (accountId?: string, demoRole?: string) =>
     [...notificationKeys.all, 'unread-count', accountId ?? null, demoRole ?? null] as const,
 
-  settings: (role: string | null) => [...notificationKeys.all, 'settings', role] as const,
+  settings: (role: string | null, accountId?: string) =>
+    [...notificationKeys.all, 'settings', accountId ?? null, role] as const,
 }
 
 export const notificationQueries = {
@@ -20,7 +23,9 @@ export const notificationQueries = {
       queryKey: notificationKeys.unreadCount(accountId, demoRole),
       queryFn: async ({ signal }) =>
         (await notificationApi.getList({ limit: 1 }, signal, demoRole)).unreadCount,
-      enabled: Boolean(accountId || demoRole),
+      enabled: () => notificationQueriesEnabled(accountId, demoRole),
+      refetchInterval: () => notificationPollingInterval(accountId, demoRole),
+      refetchIntervalInBackground: false,
     }),
 
   pages: (accountId?: string, demoRole?: string) =>
@@ -30,15 +35,41 @@ export const notificationQueries = {
         notificationApi.getList({ cursor: pageParam }, signal, demoRole),
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
-      enabled: Boolean(accountId || demoRole),
+      enabled: () => notificationQueriesEnabled(accountId, demoRole),
+      refetchInterval: () => notificationPollingInterval(accountId, demoRole),
+      refetchIntervalInBackground: false,
     }),
 
-  settings: (role: string | null) =>
+  settings: (role: string | null, accountId?: string) =>
     queryOptions({
-      queryKey: notificationKeys.settings(role),
+      queryKey: notificationKeys.settings(role, accountId),
 
       queryFn: ({ signal }) => notificationApi.getSettings(role ?? '', signal),
 
-      enabled: Boolean(role),
+      enabled: () => notificationQueriesEnabled(accountId, role ?? undefined),
     }),
+}
+
+export function notificationPollingInterval(accountId?: string, demoRole?: string) {
+  const session = useSessionStore.getState()
+  return document.visibilityState === 'visible' &&
+    (demoRole ||
+      (session.status === 'authenticated' &&
+        !session.loggingOut &&
+        session.account?.userId === accountId))
+    ? 15_000
+    : false
+}
+
+function notificationQueriesEnabled(accountId?: string, demoRole?: string) {
+  const session = useSessionStore.getState()
+  return (
+    Boolean(demoRole) ||
+    Boolean(
+      accountId &&
+      session.status === 'authenticated' &&
+      !session.loggingOut &&
+      session.account?.userId === accountId,
+    )
+  )
 }

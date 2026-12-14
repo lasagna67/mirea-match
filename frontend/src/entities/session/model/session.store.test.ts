@@ -1,3 +1,5 @@
+import { QueryObserver } from '@tanstack/react-query'
+import { notificationKeys, notificationQueries } from '@/entities/notification'
 import { waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -323,6 +325,64 @@ it('retains the session on logout failure and allows retry', async () => {
   server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })))
   await logoutSession()
   expect(useSessionStore.getState().status).toBe('unauthenticated')
+})
+
+it('reverts pending notification queries and resumes them after failed logout', async () => {
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => (release = resolve))
+  let settingsReads = 0
+  let unreadReads = 0
+  const setting = {
+    categoryCode: 'new_event',
+    title: 'Новые мероприятия',
+    enabled: true,
+    defaultEnabled: true,
+  }
+  server.use(
+    http.post('/api/v1/auth/logout', () => authFailure(503)),
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1/me/notification-settings', async () => {
+      if (++settingsReads === 1) await pending
+      return HttpResponse.json({ items: [setting] })
+    }),
+    http.get('/api/v1/notifications', async () => {
+      if (++unreadReads === 1) await pending
+      return HttpResponse.json({ items: [], nextCursor: null, unreadCount: 7 })
+    }),
+  )
+  await bootstrapSession()
+  const accountId = testSession.account.userId
+  const settings = new QueryObserver(queryClient, notificationQueries.settings(null, accountId))
+  const unread = new QueryObserver(queryClient, notificationQueries.unreadCount(accountId))
+  const stopSettings = settings.subscribe(() => undefined)
+  const stopUnread = unread.subscribe(() => undefined)
+  try {
+    await waitFor(() => {
+      expect(settingsReads).toBe(1)
+      expect(unreadReads).toBe(1)
+    })
+    await expect(logoutSession()).rejects.toMatchObject({ status: 503 })
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'authenticated',
+      account: testSession.account,
+      loggingOut: false,
+    })
+    await waitFor(() => {
+      expect(settings.getCurrentResult().data?.items).toEqual([setting])
+      expect(unread.getCurrentResult().data).toBe(7)
+    })
+    expect(settings.getCurrentResult().error).toBeNull()
+    expect(unread.getCurrentResult().error).toBeNull()
+    expect(settingsReads).toBe(2)
+    expect(unreadReads).toBe(2)
+    expect(
+      queryClient.getQueryData(notificationKeys.settings(null, 'another-account')),
+    ).toBeUndefined()
+  } finally {
+    stopSettings()
+    stopUnread()
+    release()
+  }
 })
 
 it('cancels a pending user query and drops its cache on successful logout', async () => {

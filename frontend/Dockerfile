@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VITE_VAPID_PUBLIC_KEY
+ENV VITE_VAPID_PUBLIC_KEY=$VITE_VAPID_PUBLIC_KEY
 ENV VITE_API_MODE=real
 ENV VITE_ENABLE_QUERY_DEVTOOLS=false
 RUN npm run build && rm -f dist/mockServiceWorker.js
