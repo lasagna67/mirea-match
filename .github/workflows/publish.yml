@@ -91,6 +91,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          build-args: ${{ matrix.service == 'frontend' && format('VITE_VAPID_PUBLIC_KEY={0}', vars.VITE_VAPID_PUBLIC_KEY) || '' }}
           platforms: linux/amd64
           push: true
           tags: ${{ needs.metadata.outputs.image-prefix }}/${{ matrix.service }}:${{ inputs.sha }}

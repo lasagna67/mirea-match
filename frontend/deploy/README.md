@@ -291,3 +291,35 @@ python3 frontend/deploy/tests/integration_seed.py
 
 Справка: [reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows),
 [GHCR publishing permissions](https://docs.docker.com/build/ci/github-actions/push-multi-registries/).
+
+### Web Push (frontend)
+
+`VITE_VAPID_PUBLIC_KEY` — публичный URL-safe Base64 P-256 key, совпадающий с
+Notification Service. Приватный ключ хранится только на backend.
+Frontend собирается заранее в GHCR. В GitHub repository Settings → Secrets and
+variables → Actions → Variables задайте repository variable `VITE_VAPID_PUBLIC_KEY`.
+Существующий workflow `.github/workflows/publish.yml` передаёт её в Docker ARG
+`VITE_VAPID_PUBLIC_KEY` только при сборке frontend; остальные образы её не получают.
+Если variable не задана, передаётся пустая строка: сборка работает, включение Push
+недоступно до сборки с ключом. Для локальной сборки используйте
+`docker build --build-arg VITE_VAPID_PUBLIC_KEY=... -t mirea-frontend frontend`
+из корня репозитория; аргумент можно опустить для сборки без Push.
+После изменения ключа пересоберите и опубликуйте образ; runtime env в
+Caddy-контейнере недостаточно.
+Нужны HTTPS, разрешение браузера и включённый Push worker Notification Service.
+В dev Service Worker PWA отключён, MSW не является Push Service Worker.
+
+SW кеширует только статическую сборку; API не кешируется, offline navigation
+открывает оболочку приложения. Обновление применяется через существующий prompt.
+Push показывает нейтральный текст и открывает `/notifications`, не доверяет URL
+и содержимому payload и не отмечает записи прочитанными.
+
+ID и владелец подписки сохраняются в localStorage. При выходе сначала отзывается
+браузерная подписка и вызывается DELETE; ошибка DELETE позволяет повторить выход.
+При истечении сессии, смене аккаунта или потере локального receipt браузерная
+подписка отзывается без переноса endpoint другому аккаунту. Без действующей
+сессии прежнего владельца API не позволяет удалить его запись. API также не
+предоставляет список подписок: потерянный receipt нельзя восстановить по GET.
+Такие записи остаются до очистки backend по ответу push provider (404/410).
+Несколько вкладок не координируют разные аккаунты; cookies общие для origin,
+используйте отдельные браузерные профили для одновременных аккаунтов.
