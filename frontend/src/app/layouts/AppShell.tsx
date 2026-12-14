@@ -14,7 +14,7 @@ type AppShellProps = {
 }
 
 export function AppShell({ role, profileReady = true, accountAction, accountId }: AppShellProps) {
-  const fullScreenChat = Boolean(useMatch('/chats/:chatId')) && !accountId
+  const fullScreenChat = Boolean(useMatch('/chats/:chatId'))
   const shell = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
