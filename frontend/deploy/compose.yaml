@@ -1,4 +1,4 @@
-# Standalone production stack; do not merge with development Compose.
+# Standalone production stack: prebuilt GHCR images, no builds on VPS.
 services:
   postgres:
     image: postgres:17-alpine
@@ -25,7 +25,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 1g
+    mem_limit: 512m
     cpus: '1.0'
     restart: unless-stopped
     environment:
@@ -42,11 +42,13 @@ services:
     command:
       - postgres
       - -c
-      - shared_buffers=256MB
+      - shared_buffers=128MB
       - -c
-      - max_connections=100
+      - max_connections=80
       - -c
-      - work_mem=4MB
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
   auth-redis:
     image: redis:8-alpine
     command:
@@ -56,7 +58,7 @@ services:
       - --appendfsync
       - everysec
       - --maxmemory
-      - 192mb
+      - 80mb
       - --maxmemory-policy
       - noeviction
     volumes:
@@ -72,7 +74,7 @@ services:
       timeout: 3s
       retries: 30
     logging: *id001
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     restart: unless-stopped
   kafka:
@@ -91,25 +93,34 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_HEAP_OPTS: -Xms256m -Xmx768m
+      KAFKA_HEAP_OPTS: -Xms192m -Xmx384m
       KAFKA_LOG_RETENTION_HOURS: '72'
-      KAFKA_LOG_RETENTION_BYTES: '1073741824'
+      KAFKA_LOG_RETENTION_BYTES: '268435456'
+      KAFKA_JVM_PERFORMANCE_OPTS: -server -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m
+        -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=32m -Xss512k -Djava.awt.headless=true
+      KAFKA_NUM_NETWORK_THREADS: '2'
+      KAFKA_NUM_IO_THREADS: '2'
+      KAFKA_NUM_PARTITIONS: '1'
+      KAFKA_LOG_SEGMENT_BYTES: '67108864'
+      KAFKA_LOG_CLEANER_DEDUPE_BUFFER_SIZE: '16777216'
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: '1'
+      KAFKA_TRANSACTION_STATE_LOG_NUM_PARTITIONS: '1'
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
       test:
         - CMD
-        - /opt/kafka/bin/kafka-topics.sh
-        - --bootstrap-server
-        - localhost:19092
-        - --list
-      interval: 5s
-      timeout: 10s
-      retries: 20
+        - /bin/bash
+        - -ec
+        - exec 3<>/dev/tcp/127.0.0.1/19092
+      interval: 10s
+      timeout: 3s
+      retries: 18
+      start_period: 30s
     networks:
       - private
     logging: *id001
-    mem_limit: 1536m
+    mem_limit: 768m
     cpus: '1.0'
     restart: unless-stopped
   kafka-init:
@@ -124,7 +135,7 @@ services:
       - -ec
       - "for topic in matches messages events; do\n  /opt/kafka/bin/kafka-topics.sh\
         \ --bootstrap-server kafka:19092 \\\n    --create --if-not-exists --topic \"\
-        $$topic\" --partitions 3 --replication-factor 1\ndone\n"
+        $$topic\" --partitions 1 --replication-factor 1\ndone\n"
     networks:
       - private
     logging: *id001
@@ -132,9 +143,6 @@ services:
     cpus: '1.0'
     restart: 'no'
   auth:
-    build:
-      context: ../../backend
-      dockerfile: services/auth/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -155,18 +163,18 @@ services:
       AUTH_POSTGRES_USER: auth_user
       AUTH_POSTGRES_DB: auth_db
       AUTH_POSTGRES_SSL_MODE: disable
-      AUTH_POSTGRES_MAX_OPEN_CONNS: '10'
+      AUTH_POSTGRES_MAX_OPEN_CONNS: '6'
       AUTH_POSTGRES_CONN_MAX_LIFETIME: 5m
       AUTH_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       AUTH_REDIS_URL: redis://auth-redis:6379/0
       AUTH_POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: '1'
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 128m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/auth:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/auth:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -175,10 +183,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   match:
-    build:
-      context: ../../backend
-      dockerfile: services/match/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -202,19 +208,19 @@ services:
       MATCH_POSTGRES_USER: match_user
       MATCH_POSTGRES_DB: match_db
       MATCH_POSTGRES_SSL_MODE: disable
-      MATCH_POSTGRES_MAX_OPEN_CONNS: '10'
+      MATCH_POSTGRES_MAX_OPEN_CONNS: '6'
       MATCH_POSTGRES_CONN_MAX_LIFETIME: 5m
       MATCH_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       MATCH_POSTGRES_PASSWORD: ${MATCH_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: '1'
     networks:
       - private
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 128m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/match:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/match:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -223,10 +229,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   moderation:
-    build:
-      context: ../../backend
-      dockerfile: services/moderation/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -243,19 +247,19 @@ services:
       MODERATION_POSTGRES_USER: moderation_user
       MODERATION_POSTGRES_DB: moderation_db
       MODERATION_POSTGRES_SSL_MODE: disable
-      MODERATION_POSTGRES_MAX_OPEN_CONNS: '10'
+      MODERATION_POSTGRES_MAX_OPEN_CONNS: '6'
       MODERATION_POSTGRES_CONN_MAX_LIFETIME: 5m
       MODERATION_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       MODERATION_POSTGRES_PASSWORD: ${MODERATION_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: '1'
     networks:
       - private
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 128m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/moderation:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/moderation:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -264,10 +268,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   chat:
-    build:
-      context: ../../backend
-      dockerfile: services/chat/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -289,19 +291,19 @@ services:
       CHAT_POSTGRES_USER: chat_user
       CHAT_POSTGRES_DB: chat_db
       CHAT_POSTGRES_SSL_MODE: disable
-      CHAT_POSTGRES_MAX_OPEN_CONNS: '10'
+      CHAT_POSTGRES_MAX_OPEN_CONNS: '6'
       CHAT_POSTGRES_CONN_MAX_LIFETIME: 5m
       CHAT_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       CHAT_POSTGRES_PASSWORD: ${CHAT_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: '1'
     networks:
       - private
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 128m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/chat:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/chat:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -310,10 +312,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   event:
-    build:
-      context: ../../backend
-      dockerfile: services/event/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -334,19 +334,19 @@ services:
       EVENT_POSTGRES_USER: event_user
       EVENT_POSTGRES_DB: event_db
       EVENT_POSTGRES_SSL_MODE: disable
-      EVENT_POSTGRES_MAX_OPEN_CONNS: '10'
+      EVENT_POSTGRES_MAX_OPEN_CONNS: '6'
       EVENT_POSTGRES_CONN_MAX_LIFETIME: 5m
       EVENT_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       EVENT_POSTGRES_PASSWORD: ${EVENT_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: '1'
     networks:
       - private
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 128m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/event:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/event:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -355,10 +355,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   notification:
-    build:
-      context: ../../backend
-      dockerfile: services/notification/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -379,12 +377,12 @@ services:
       NOTIFICATION_POSTGRES_USER: notification_user
       NOTIFICATION_POSTGRES_DB: notification_db
       NOTIFICATION_POSTGRES_SSL_MODE: disable
-      NOTIFICATION_POSTGRES_MAX_OPEN_CONNS: '10'
+      NOTIFICATION_POSTGRES_MAX_OPEN_CONNS: '6'
       NOTIFICATION_POSTGRES_CONN_MAX_LIFETIME: 5m
       NOTIFICATION_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       NOTIFICATION_POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 144MiB
+      GOMAXPROCS: '1'
       NOTIFICATION_VAPID_PUBLIC_KEY: ${NOTIFICATION_VAPID_PUBLIC_KEY:-}
       NOTIFICATION_VAPID_PRIVATE_KEY: ${NOTIFICATION_VAPID_PRIVATE_KEY:-}
       NOTIFICATION_VAPID_SUBJECT: ${NOTIFICATION_VAPID_SUBJECT:-}
@@ -392,10 +390,10 @@ services:
       - private
       - egress
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 192m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/notification:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/notification:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -404,10 +402,8 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   profile:
-    build:
-      context: ../../backend
-      dockerfile: services/profile/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -428,7 +424,7 @@ services:
       PROFILE_POSTGRES_USER: profile_user
       PROFILE_POSTGRES_DB: profile_db
       PROFILE_POSTGRES_SSL_MODE: disable
-      PROFILE_POSTGRES_MAX_OPEN_CONNS: '10'
+      PROFILE_POSTGRES_MAX_OPEN_CONNS: '6'
       PROFILE_POSTGRES_CONN_MAX_LIFETIME: 5m
       PROFILE_POSTGRES_CONN_MAX_IDLE_TIME: 5m
       PROFILE_MINIO_ENDPOINT: ${MEDIA_DOMAIN:?required}
@@ -436,18 +432,18 @@ services:
       PROFILE_MINIO_USE_SSL: 'true'
       PROFILE_MATCH_GRPC_ADDR: match:50051
       PROFILE_POSTGRES_PASSWORD: ${PROFILE_DB_PASSWORD:?required}
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 144MiB
+      GOMAXPROCS: '1'
       PROFILE_MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
       PROFILE_MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
       PROFILE_MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-profile-media}
     networks:
       - private
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 192m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/profile:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/profile:${RELEASE:?required}
     healthcheck:
       test:
         - CMD-SHELL
@@ -456,17 +452,15 @@ services:
       timeout: 3s
       retries: 5
       start_period: 30s
+    platform: linux/amd64
   api-gateway:
-    build:
-      context: ../../backend
-      dockerfile: services/api-gateway/Dockerfile
     networks:
       - private
     logging: *id001
-    mem_limit: 256m
-    cpus: '1.0'
+    mem_limit: 128m
+    cpus: '0.5'
     restart: unless-stopped
-    image: mirea-match/api-gateway:${RELEASE:?required}
+    image: ${IMAGE_PREFIX:?required}/api-gateway:${RELEASE:?required}
     environment:
       API_GATEWAY_HTTP_HOST: 0.0.0.0
       API_GATEWAY_HTTP_PORT: '8080'
@@ -484,8 +478,8 @@ services:
       API_GATEWAY_PROFILE_GRPC_ADDR: profile:50051
       API_GATEWAY_MODERATION_GRPC_ADDR: moderation:50051
       API_GATEWAY_NOTIFICATION_GRPC_ADDR: notification:50051
-      GOMEMLIMIT: 192MiB
-      GOMAXPROCS: '2'
+      GOMEMLIMIT: 96MiB
+      GOMAXPROCS: '1'
       API_GATEWAY_AUTH_ALLOWED_ORIGINS: https://${APP_DOMAIN:?required}
     depends_on:
       auth:
@@ -510,6 +504,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+    platform: linux/amd64
   minio:
     image: ghcr.io/projekt-manager-org/minio:RELEASE.2025-09-07T16-13-09Z@sha256:a1a8bd4ac40ad7881a245bab97323e18f971e4d4cba2c2007ec1bedd21cbaba2
     command:
@@ -522,6 +517,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
       MINIO_API_CORS_ALLOW_ORIGIN: https://${APP_DOMAIN:?required}
+      GOMEMLIMIT: 256MiB
+      GOMAXPROCS: '1'
     healthcheck:
       test:
         - CMD
@@ -534,7 +531,7 @@ services:
     networks:
       - private
     logging: *id001
-    mem_limit: 512m
+    mem_limit: 384m
     cpus: '1.0'
   minio-init:
     image: ghcr.io/projekt-manager-org/mc:RELEASE.2025-08-13T08-35-41Z@sha256:eb4ea9884b77704230e2423e9004d2fa738dc272876b9cc41a297d29443b8780
@@ -586,7 +583,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
@@ -619,7 +616,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
@@ -652,7 +649,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
@@ -685,7 +682,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
@@ -718,7 +715,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
@@ -751,7 +748,7 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
@@ -784,22 +781,19 @@ services:
       options:
         max-size: 10m
         max-file: '3'
-    mem_limit: 256m
+    mem_limit: 128m
     cpus: '1.0'
     command:
       - -dir
       - /migrations/moderation
       - up
   frontend:
-    image: mirea-match/frontend:${RELEASE:?required}
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    image: ${IMAGE_PREFIX:?required}/frontend:${RELEASE:?required}
     networks:
       - private
     restart: unless-stopped
     logging: *id001
-    mem_limit: 128m
+    mem_limit: 64m
     cpus: '0.5'
     healthcheck:
       test:
@@ -812,6 +806,7 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
+    platform: linux/amd64
   caddy:
     image: caddy:2-alpine
     ports:
@@ -833,7 +828,7 @@ services:
       egress: {}
     restart: unless-stopped
     logging: *id001
-    mem_limit: 256m
+    mem_limit: 96m
     cpus: '1.0'
     healthcheck:
       test:

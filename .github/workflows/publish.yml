@@ -1,0 +1,101 @@
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+    outputs:
+      image-prefix:
+        value: ${{ jobs.metadata.outputs.image-prefix }}
+      sha:
+        value: ${{ inputs.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      image-prefix: ${{ steps.names.outputs.prefix }}
+    steps:
+      - id: names
+        name: Validate CI SHA and GHCR namespace
+        env:
+          CI_SHA: ${{ inputs.sha }}
+          EVENT_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$CI_SHA" =~ ^[0-9a-f]{40}$ && "$CI_SHA" = "$EVENT_SHA" ]]
+          echo "prefix=ghcr.io/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - service: frontend
+            context: frontend
+            dockerfile: frontend/Dockerfile
+          - service: api-gateway
+            context: backend
+            dockerfile: backend/services/api-gateway/Dockerfile
+          - service: auth
+            context: backend
+            dockerfile: backend/services/auth/Dockerfile
+          - service: profile
+            context: backend
+            dockerfile: backend/services/profile/Dockerfile
+          - service: match
+            context: backend
+            dockerfile: backend/services/match/Dockerfile
+          - service: chat
+            context: backend
+            dockerfile: backend/services/chat/Dockerfile
+          - service: event
+            context: backend
+            dockerfile: backend/services/event/Dockerfile
+          - service: notification
+            context: backend
+            dockerfile: backend/services/notification/Dockerfile
+          - service: moderation
+            context: backend
+            dockerfile: backend/services/moderation/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: Verify checkout
+        env:
+          CI_SHA: ${{ inputs.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CI_SHA"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ needs.metadata.outputs.image-prefix }}/${{ matrix.service }}:${{ inputs.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ inputs.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}-amd64
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}-amd64
