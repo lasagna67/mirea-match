@@ -7,6 +7,7 @@ import { syncSessionAccount, useSessionStore } from '@/entities/session'
 import type { Role } from '@/entities/session'
 import { useCatalogTitles } from '@/entities/catalog'
 import { ProfileMediaEditor } from '@/features/edit-avatar'
+import { CatalogPicker } from '@/features/pick-catalog-term'
 import { normalizeApiError } from '@/shared/api'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
@@ -20,7 +21,6 @@ import {
 } from '../model/own-profile-form'
 import type { ProfileFormErrors } from '../model/own-profile-form'
 import { ProfileProgress } from './ProfileProgress'
-import { CatalogPicker } from './CatalogPicker'
 
 export function OwnProfileForm({
   profile,

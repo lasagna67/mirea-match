@@ -4,7 +4,7 @@ import type { FormEvent } from 'react'
 
 import { Link } from 'react-router'
 
-import { useCatalog } from '@/entities/catalog'
+import { CatalogPicker } from '@/features/pick-catalog-term'
 import type { Role } from '@/entities/session'
 import { Switch } from '@/shared/ui/switch'
 
@@ -47,8 +47,6 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
   const attempt = useRef<ReturnType<typeof getCreateAttempt>>(undefined)
   const submitting = useRef(false)
   const save = useSaveEvent(role, accountId)
-
-  const tags = useCatalog(accountId ?? role ?? 'event', { kind: 'tags' }, '', role)
 
   const payload = {
     ...draft,
@@ -178,50 +176,23 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
               />
             </div>
           )}
-          <fieldset className="space-y-2" disabled={save.isPending}>
-            <legend className="text-sm font-bold">Связанные теги</legend>
-            <div className="flex flex-wrap gap-2">
-              {[
-                ...new Map(
-                  [
-                    ...(event?.tags ?? []),
-                    ...(tags.data?.pages.flatMap((page) => page.items) ?? []),
-                  ].map((tag) => [tag.id, tag]),
-                ).values(),
-              ].map((tag) => {
-                const selected = draft.tagIds?.includes(tag.id) ?? false
-                return (
-                  <Button
-                    key={tag.id}
-                    size="sm"
-                    variant={selected ? 'secondary' : 'ghost'}
-                    aria-pressed={selected}
-                    disabled={!selected && (draft.tagIds?.length ?? 0) >= 10}
-                    onClick={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        tagIds: selected
-                          ? current.tagIds?.filter((id) => id !== tag.id)
-                          : [...(current.tagIds ?? []), tag.id],
-                      }))
-                    }
-                  >
-                    {tag.title}
-                  </Button>
-                )
-              })}
-            </div>
-            {tags.hasNextPage && (
-              <Button size="sm" onClick={() => void tags.fetchNextPage()}>
-                Ещё теги
-              </Button>
-            )}
-            {tags.isError && (
-              <Button size="sm" onClick={() => void tags.refetch()}>
-                Повторить загрузку тегов
-              </Button>
-            )}
-          </fieldset>
+          <CatalogPicker
+            userId={accountId ?? role ?? 'event'}
+            kind="tags"
+            label="Связанные теги"
+            limit={10}
+            initialLimit={10}
+            keepPreviousResults
+            demoRole={role}
+            ids={draft.tagIds ?? []}
+            initialTerms={event?.tags}
+            error={fieldError('tagIds')}
+            disabled={save.isPending}
+            onChange={(tagIds) => {
+              if (save.isError) save.reset()
+              setDraft((current) => ({ ...current, tagIds }))
+            }}
+          />
         </div>
 
         {error && (

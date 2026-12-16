@@ -492,6 +492,56 @@ it('keeps the create key across a lost response and rejects duplicate submits', 
   )
 })
 
+it.each(['create', 'edit'] as const)(
+  'searches event tags across the catalog and keeps selections visible in %s mode',
+  async (mode) => {
+    const tags = Array.from({ length: 22 }, (_, index) => ({
+      ...testTag,
+      id: `cbd8e3dc-22a3-4f48-a0b5-${String(index + 1).padStart(12, '0')}`,
+      title: `Тег ${index + 1}`,
+    }))
+    let release: (() => void) | undefined
+    const pause = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      ...testAuthHandlers({ ...testSession, account: { ...testSession.account, role: 'ADMIN' } }),
+      http.get('/api/v1' + eventPath, () =>
+        HttpResponse.json({ ...eventFixture, tags: [tags[21]] }),
+      ),
+      http.get('/api/v1/tags', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('q') === 'Тег 21') {
+          await pause
+          return HttpResponse.json({ items: [tags[20]], nextCursor: null })
+        }
+        return HttpResponse.json({ items: tags.slice(0, 20), nextCursor: 'next-page' })
+      }),
+    )
+
+    const { user } = open(mode === 'create' ? '/events/create' : eventPath + '/edit')
+    const picker = within(await screen.findByRole('group', { name: /Связанные теги/ }))
+    const first = await picker.findByRole('button', { name: 'Тег 1' })
+    expect(picker.getByRole('button', { name: 'Тег 10' })).toBeVisible()
+    expect(picker.queryByRole('button', { name: 'Тег 11' })).not.toBeInTheDocument()
+    if (mode === 'edit') expect(picker.getByRole('button', { name: 'Убрать Тег 22' })).toBeVisible()
+
+    await user.click(first)
+    expect(picker.getByRole('button', { name: 'Тег 11' })).toBeVisible()
+    const search = picker.getByRole('textbox', { name: 'Поиск · Связанные теги' })
+    await user.type(search, 'Тег 21{Enter}')
+    try {
+      expect(await picker.findByRole('status')).toHaveTextContent('Загрузка справочника')
+      expect(picker.getByRole('button', { name: 'Тег 2' })).toBeVisible()
+    } finally {
+      release?.()
+    }
+
+    await user.click(await picker.findByRole('button', { name: 'Тег 21' }))
+    expect(picker.queryByRole('button', { name: 'Тег 2' })).not.toBeInTheDocument()
+    expect(picker.getByRole('button', { name: 'Убрать Тег 21' })).toBeVisible()
+    expect(picker.getByRole('button', { name: 'Убрать Тег 1' })).toBeVisible()
+    if (mode === 'edit') expect(picker.getByRole('button', { name: 'Убрать Тег 22' })).toBeVisible()
+  },
+)
+
 it('preserves the draft when the Gateway rejects a patch and shows the field error', async () => {
   const patch = vi.fn(async ({ request }: { request: Request }) => {
     expect(await request.json()).toEqual({ title: 'Новое название' })

@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { InfiniteData } from '@tanstack/react-query'
 
 import { realSessionRecovery, useDemoSessionStore, useSessionStore } from '@/entities/session'
 import type { Role } from '@/entities/session'
@@ -10,6 +11,7 @@ export type CatalogKind = 'tags' | 'goals'
 export type Tag = components['schemas']['Tag']
 export type TagType = Tag['type']
 export type CatalogTerm = Tag | components['schemas']['CatalogTerm']
+type CatalogPage = components['schemas']['TagPage'] | components['schemas']['CatalogTermPage']
 type CatalogQuery = NonNullable<operations['listTags']['parameters']['query']>
 type CatalogTarget = { kind: 'tags'; type?: TagType } | { kind: 'goals'; type?: never }
 
@@ -27,9 +29,19 @@ async function list(
     : (await apiClient.get<components['schemas']['CatalogTermPage']>('/goals', config)).data
 }
 
-export function useCatalog(userId: string, target: CatalogTarget, q: string, demoRole?: Role) {
+export function useCatalog(
+  userId: string,
+  target: CatalogTarget,
+  q: string,
+  demoRole?: Role,
+  keepPreviousResults = false,
+) {
   return useInfiniteQuery({
     queryKey: [...catalogKey(userId, target.kind), 'search', target.type, q],
+    placeholderData: keepPreviousResults
+      ? (previous: InfiniteData<CatalogPage, string> | undefined, query) =>
+          query?.queryKey[1] === userId ? previous : undefined
+      : undefined,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
       list(

@@ -15,12 +15,16 @@ type Props = {
   limit: number
   type?: TagType
   demoRole?: Role
-  canCreate: boolean
+  canCreate?: boolean
+  disabled?: boolean
+  initialLimit?: number
+  keepPreviousResults?: boolean
   ids: string[]
-  initialIds: string[]
+  initialIds?: string[]
+  initialTerms?: Pick<CatalogTerm, 'id' | 'title'>[]
   error?: string
   onChange: (ids: string[]) => void
-  onCreating: (creating: boolean) => void
+  onCreating?: (creating: boolean) => void
 }
 
 export function CatalogPicker({
@@ -30,9 +34,13 @@ export function CatalogPicker({
   limit,
   type,
   demoRole,
-  canCreate,
+  canCreate = false,
+  disabled = false,
+  initialLimit,
+  keepPreviousResults = false,
   ids,
-  initialIds,
+  initialIds = [],
+  initialTerms = [],
   error,
   onChange,
   onCreating,
@@ -41,13 +49,22 @@ export function CatalogPicker({
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<CatalogTerm[]>([])
   const target = kind === 'tags' ? { kind, type } : { kind }
-  const catalog = useCatalog(userId, target, search, demoRole)
+  const catalog = useCatalog(userId, target, search, demoRole, keepPreviousResults)
   const saved = useCatalogTitles(userId, kind, initialIds, demoRole)
   const create = useCreateCatalogTerm(userId, target, demoRole)
   const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
-  const visibleItems = kind === 'tags' && !search ? items.slice(0, 20) : items
+  const available = items.filter(({ id }) => !ids.includes(id))
+  const visibleItems =
+    kind === 'tags' && !search
+      ? initialLimit === undefined
+        ? items.slice(0, 20).filter(({ id }) => !ids.includes(id))
+        : available.slice(0, initialLimit)
+      : available
   const titles = new Map(
-    [...items, ...(saved.data ?? []), ...chosen].map((term) => [term.id, term.title]),
+    [...initialTerms, ...items, ...(saved.data ?? []), ...chosen].map((term) => [
+      term.id,
+      term.title,
+    ]),
   )
   const title = input.trim()
   const full = ids.length >= limit
@@ -59,7 +76,7 @@ export function CatalogPicker({
   }
 
   async function createTerm() {
-    onCreating(true)
+    onCreating?.(true)
     try {
       select(await create.mutateAsync(title))
       setInput('')
@@ -67,12 +84,16 @@ export function CatalogPicker({
     } catch {
       // The mutation error is rendered beside the catalog input.
     } finally {
-      onCreating(false)
+      onCreating?.(false)
     }
   }
 
   return (
-    <fieldset className="min-w-0 space-y-3" disabled={create.isPending} data-catalog={kind}>
+    <fieldset
+      className="min-w-0 space-y-3"
+      disabled={disabled || create.isPending}
+      data-catalog={kind}
+    >
       <legend className="mb-2 text-base font-extrabold">
         {label} ({ids.length}/{limit})
       </legend>
@@ -148,7 +169,7 @@ export function CatalogPicker({
           {normalizeApiError(create.error).message}
         </p>
       )}
-      {catalog.isPending && (
+      {(catalog.isPending || catalog.isPlaceholderData) && (
         <p role="status" className="text-sm text-secondary">
           Загрузка справочника…
         </p>
@@ -161,36 +182,36 @@ export function CatalogPicker({
           </Button>
         </p>
       )}
-      {catalog.isSuccess && items.length === 0 && (
+      {catalog.isSuccess && !catalog.isPlaceholderData && items.length === 0 && (
         <p className="text-sm text-secondary">Ничего не найдено</p>
       )}
       <div className="flex flex-wrap gap-2" data-catalog-results>
-        {visibleItems
-          .filter(({ id }) => !ids.includes(id))
-          .map((term) => (
-            <Button
-              key={term.id}
-              size="sm"
-              variant="ghost"
-              disabled={full}
-              className="h-auto min-h-9 max-w-full rounded-pill border border-border bg-surface wrap-anywhere lg:h-auto"
-              onClick={() => select(term)}
-            >
-              {term.title}
-            </Button>
-          ))}
+        {visibleItems.map((term) => (
+          <Button
+            key={term.id}
+            size="sm"
+            variant="ghost"
+            disabled={full}
+            className="h-auto min-h-9 max-w-full rounded-pill border border-border bg-surface wrap-anywhere lg:h-auto"
+            onClick={() => select(term)}
+          >
+            {term.title}
+          </Button>
+        ))}
       </div>
-      {catalog.hasNextPage && (kind !== 'tags' || Boolean(search)) && (
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={catalog.isFetchingNextPage}
-          disabled={catalog.isFetching}
-          onClick={() => void catalog.fetchNextPage()}
-        >
-          Ещё
-        </Button>
-      )}
+      {!catalog.isPlaceholderData &&
+        catalog.hasNextPage &&
+        (kind !== 'tags' || Boolean(search)) && (
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={catalog.isFetchingNextPage}
+            disabled={catalog.isFetching}
+            onClick={() => void catalog.fetchNextPage()}
+          >
+            Ещё
+          </Button>
+        )}
     </fieldset>
   )
 }
