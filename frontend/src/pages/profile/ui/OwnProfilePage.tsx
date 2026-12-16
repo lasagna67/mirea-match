@@ -1,3 +1,4 @@
+import { ProfileEvents } from './ProfileEvents'
 import { Link } from 'react-router'
 import { Settings } from 'lucide-react'
 
@@ -176,14 +177,10 @@ export function OwnProfilePage() {
                     )}
                   </div>
                 </ProfileSection>
-                <ProfileSection title="Мои мероприятия">
-                  <p className="text-sm text-muted">
-                    Здесь будут мероприятия, в которых вы участвуете.
-                  </p>
-                  <Link to="/events" className="inline-block text-sm font-bold text-primary">
-                    Найти мероприятия
-                  </Link>
-                </ProfileSection>
+                <ProfileEvents
+                  accountId={account.userId}
+                  canManage={account.role === 'TEACHER' || account.role === 'ADMIN'}
+                />
               </div>
             </div>
           </>

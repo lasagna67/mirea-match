@@ -447,7 +447,11 @@ it('keeps the create key across a lost response and rejects duplicate submits', 
       HttpResponse.json({ items: [], nextCursor: null }),
     ),
   )
-  const { user, router } = open('/events/create')
+  const { user, router, queryClient } = open('/events/create')
+  const createdKey = ['events', testSession.account.userId, 'list', { relation: 'created' }]
+  const commonKey = ['events', null, 'list', {}]
+  queryClient.setQueryData(createdKey, { pages: [] })
+  queryClient.setQueryData(commonKey, { pages: [] })
   const submit = await screen.findByRole('button', { name: 'Опубликовать мероприятие' })
   await user.click(submit)
   expect(screen.getByLabelText('Название мероприятия')).toHaveAttribute('aria-invalid', 'true')
@@ -474,6 +478,8 @@ it('keeps the create key across a lost response and rejects duplicate submits', 
   await screen.findByRole('heading', { name: eventFixture.title })
 
   expect(router.state.location.pathname).toBe(eventPath)
+  expect(queryClient.getQueryState(createdKey)?.isInvalidated).toBe(true)
+  expect(queryClient.getQueryState(commonKey)?.isInvalidated).toBe(true)
   expect(keys).toEqual([expect.stringMatching(/^[a-f0-9-]{36}$/), keys[0]])
   expect(bodies).toEqual(
     Array(2).fill({
@@ -971,4 +977,110 @@ it('keeps tag selections visible during requests and limits only the unsearched 
   await user.click(await group.findByRole('button', { name: 'Interest 21' }))
   expect(group.getByRole('button', { name: 'Убрать Interest 21' })).toBeVisible()
   release?.()
+})
+
+it('opens EVENTS discovery from Find participants with an event beyond the first list page', async () => {
+  const candidate = {
+    userId: '44dcef0d-4987-4a14-9cbe-74fcf3dc34bf',
+    displayName: 'Участник события',
+    avatarUrl: null,
+    institute: 'ИИТ',
+    course: 2,
+    bio: 'Участвую',
+    tags: [],
+    goals: [],
+  }
+  const requests = vi.fn()
+  server.use(
+    http.get('/api/v1' + eventPath, () => HttpResponse.json({ ...eventFixture, joined: true })),
+    http.get('/api/v1/events', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('relation')).toBe('joined')
+      return HttpResponse.json({ items: [], nextCursor: 'another-page' })
+    }),
+    http.get('/api/v1' + eventPath + '/members', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+    http.get('/api/v1/discovery', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      requests(params.get('mode'), params.get('eventId'), params.getAll('tagId'))
+      return HttpResponse.json({ items: [candidate], nextCursor: null })
+    }),
+    ...testAuthHandlers(testSession),
+  )
+  const { user, router } = open(eventPath)
+  await user.click(await screen.findByRole('button', { name: 'Найти участников' }))
+  expect(await screen.findByRole('button', { name: /^Анкета Участник события/ })).toBeVisible()
+  expect(requests).toHaveBeenCalledExactlyOnceWith('EVENTS', eventFixture.eventId, [])
+  expect(router.state.location.search).toBe(`?mode=EVENTS&eventId=${eventFixture.eventId}`)
+  expect(await screen.findByRole('option', { name: eventFixture.title })).toBeVisible()
+  expect(screen.getByLabelText('Мероприятие')).toHaveValue(eventFixture.eventId)
+})
+
+it.each([
+  ['STUDENT', 'joined'],
+  ['TEACHER', 'created'],
+  ['ADMIN', 'created'],
+] as const)(
+  'loads the %s profile events using relation=%s and pagination',
+  async (role, relation) => {
+    const second = {
+      ...eventFixture,
+      eventId: '44dcef0d-4987-4a14-9cbe-74fcf3dc34bf',
+      title: 'Второе событие',
+    }
+    server.use(
+      ...testAuthHandlers({ ...testSession, account: { ...testSession.account, role } }),
+      ...testOwnProfileHandlers(testSession.account.userId).handlers,
+      http.get('/api/v1/events', ({ request }) => {
+        const params = new URL(request.url).searchParams
+        expect(params.get('relation')).toBe(relation)
+        return HttpResponse.json(
+          params.has('cursor')
+            ? { items: [second], nextCursor: null }
+            : { items: [eventFixture], nextCursor: 'next' },
+        )
+      }),
+    )
+    const { user } = open('/profile')
+    expect(await screen.findByRole('link', { name: new RegExp(eventFixture.title) })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Ещё мероприятия' }))
+    expect(await screen.findByRole('link', { name: new RegExp(second.title) })).toBeVisible()
+  },
+)
+
+it('refreshes cached profile events after joining and leaving', async () => {
+  let joined = false
+  server.use(
+    ...testAuthHandlers(testSession),
+    ...testOwnProfileHandlers(testSession.account.userId).handlers,
+    http.get('/api/v1/events', () =>
+      HttpResponse.json({ items: joined ? [{ ...eventFixture, joined }] : [], nextCursor: null }),
+    ),
+    http.get('/api/v1' + eventPath, () => HttpResponse.json({ ...eventFixture, joined })),
+    http.get('/api/v1' + eventPath + '/members', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+    http.put('/api/v1' + eventPath + '/members/me', () => {
+      joined = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.delete('/api/v1' + eventPath + '/members/me', () => {
+      joined = false
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, router } = open('/profile')
+  await screen.findByText('Пока нет мероприятий.')
+  await act(() => router.navigate(eventPath))
+  await user.click(await screen.findByRole('button', { name: 'Участвую' }))
+  await screen.findByRole('button', { name: 'Снять отметку' })
+  await act(() => router.navigate('/profile'))
+  await user.click(await screen.findByRole('link', { name: new RegExp(eventFixture.title) }))
+  await user.click(await screen.findByRole('button', { name: 'Снять отметку' }))
+  await screen.findByRole('button', { name: 'Участвую' })
+  await act(() => router.navigate('/profile'))
+  expect(await screen.findByText('Пока нет мероприятий.')).toBeVisible()
+  expect(
+    screen.queryByRole('link', { name: new RegExp(eventFixture.title) }),
+  ).not.toBeInTheDocument()
 })

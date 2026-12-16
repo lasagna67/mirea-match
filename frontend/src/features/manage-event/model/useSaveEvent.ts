@@ -25,6 +25,7 @@ export function useSaveEvent(role?: string, accountId?: string) {
       queryClient.setQueryData(queryKey, event)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: eventKeys.lists(accountId) }),
+        queryClient.invalidateQueries({ queryKey: eventKeys.lists() }),
         ...(role
           ? [
               queryClient.invalidateQueries({

@@ -1,6 +1,6 @@
 import { useId } from 'react'
 
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 import { useSessionStore } from '@/entities/session'
 import { eventQueries } from '@/entities/event'
@@ -20,6 +20,15 @@ export function EventSelect({ value, onChange }: EventSelectProps) {
     eventQueries.pages({ relation: 'joined' }, accountId),
   )
   const items = data?.pages.flatMap((page) => page.items) ?? []
+
+  const selected = useQuery({
+    ...eventQueries.detail(value, accountId),
+    enabled: Boolean(value) && !items.some((event) => event.eventId === value),
+  })
+  const options =
+    selected.data && !items.some((event) => event.eventId === value)
+      ? [selected.data, ...items]
+      : items
 
   if (isPending) {
     return (
@@ -52,15 +61,15 @@ export function EventSelect({ value, onChange }: EventSelectProps) {
       <select
         id={id}
         value={value}
-        disabled={!items.length}
+        disabled={!options.length}
         onChange={(event) => onChange(event.target.value)}
         className="h-12 w-full rounded-button border border-input-border bg-surface px-3 text-base outline-none focus:border-primary"
       >
         <option value="">
-          {items.length ? 'Выберите мероприятие' : 'Нет доступных мероприятий'}
+          {options.length ? 'Выберите мероприятие' : 'Нет доступных мероприятий'}
         </option>
 
-        {items.map((event) => (
+        {options.map((event) => (
           <option key={event.eventId} value={event.eventId}>
             {event.title}
           </option>
