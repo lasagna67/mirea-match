@@ -67,6 +67,7 @@ help:
 	@echo "  make migrate-status SERVICE=auth"
 	@echo "  make migrate-create SERVICE=auth NAME=create_users"
 	@echo "  make migrate-all"
+	@echo "  make seed (Matcher accounts and profiles)"
 	@echo "  make seed-dev DEV_SEED=1 (local development only)"
 	@echo ""
 	@echo "Protocol Buffers:"
@@ -174,6 +175,10 @@ migrate-all:
 	for service in $(SERVICES); do \
 		$(MAKE) migrate-up SERVICE=$$service; \
 	done
+
+.PHONY: seed
+seed:
+	@python3 infrastructure/seed/seed.py
 
 # Dev seeds live outside service migrations and use their own Goose version table.
 .PHONY: seed-dev seed-dev-service check-dev-seed
