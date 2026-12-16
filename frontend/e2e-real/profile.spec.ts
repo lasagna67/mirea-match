@@ -234,10 +234,20 @@ test('uploads, replaces and removes three photos and changes the first-photo ava
 test('uploads, downloads and removes a resume through MinIO', async ({ page, profile }) => {
   await page.goto('/profile/edit')
   const chooser = page.waitForEvent('filechooser')
+  const signed = page.waitForResponse(api('/me/profile/resume/upload-url', 'POST'))
   await page.getByRole('button', { name: 'Загрузить резюме' }).click()
   await (await chooser).setFiles(pdf)
+  const uploadURL = await signed
+  expect(uploadURL.status()).toBe(200)
+  const { objectKey } = await uploadURL.json()
   const document = page.getByRole('link', { name: /^Резюме$/ })
   await expect(document).toBeVisible()
+  await expect
+    .poll(async () => {
+      const href = await document.getAttribute('href')
+      return href ? decodeURIComponent(new URL(href).pathname).endsWith(`/${objectKey}`) : false
+    })
+    .toBe(true)
   const response = await profile.context.request.get((await document.getAttribute('href'))!)
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toBe('application/pdf')

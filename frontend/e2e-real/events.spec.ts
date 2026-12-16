@@ -228,17 +228,12 @@ test('keeps linked catalog tags in details, list and editing after reload', asyn
     (await list.json()).items.find((e: { eventId: string }) => e.eventId === event.eventId).tags,
   ).toEqual(expect.arrayContaining([expect.objectContaining({ id: tag.id })]))
   await owner.page.goto(`/events/${event.eventId}/edit`)
-  await expect(
-    owner.page.getByRole('button', {
-      name: new RegExp(`^${tag.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
-    }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  const selectedTag = owner.page
+    .getByRole('group', { name: /^Связанные теги/ })
+    .getByRole('button', { name: `Убрать ${tag.title}`, exact: true })
+  await expect(selectedTag).toBeVisible()
   await owner.page.reload()
-  await expect(
-    owner.page.getByRole('button', {
-      name: new RegExp(`^${tag.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
-    }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(selectedTag).toBeVisible()
   await owner.page.getByLabel('Название мероприятия').fill(`${events.prefix} tag retained`)
   const saved = owner.page.waitForResponse(api(`/events/${event.eventId}`, 'PATCH'))
   await owner.page.getByRole('button', { name: 'Сохранить изменения' }).click()

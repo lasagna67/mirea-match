@@ -12,8 +12,16 @@ test('reports from public profiles, validates input and enforces the real rate l
     target = await m.actor('student2'),
     teacher = await m.actor('teacher')
   const page = reporter.page
+  const ownProfile = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === `/api/v1/profiles/${reporter.userId}`,
+  )
   await page.goto(`/search/${reporter.userId}`)
+  const own = await ownProfile
+  expect(own.status()).toBe(200)
+  const { userId, displayName } = await own.json()
+  expect(userId).toBe(reporter.userId)
   await expect(page.getByRole('heading', { name: 'Анкета пользователя' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: displayName, exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Пожаловаться на пользователя' })).toHaveCount(0)
   for (const [body, field] of [
     [{ targetUserId: teacher.userId, reasonCode: 'spam' }, 'targetUserId'],
