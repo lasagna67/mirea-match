@@ -1,3 +1,4 @@
+import { ProfileEvents } from './ProfileEvents'
 import { useQuery } from '@tanstack/react-query'
 import { Settings } from 'lucide-react'
 import { Link } from 'react-router'
@@ -126,15 +127,7 @@ export function ProfilePage() {
                   </div>
                 </ProfileSection>
 
-                <ProfileSection title="Мои мероприятия">
-                  <p className="text-sm text-muted">
-                    Здесь будут мероприятия, в которых вы участвуете.
-                  </p>
-
-                  <Link to="/events" className="inline-block text-sm font-bold text-primary">
-                    Найти мероприятия
-                  </Link>
-                </ProfileSection>
+                <ProfileEvents canManage={role === 'teacher' || role === 'admin'} />
               </div>
             </div>
           </>

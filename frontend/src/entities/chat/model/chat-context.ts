@@ -15,7 +15,9 @@ export function useChatSession() {
   return session
 }
 
-export function useChatConnection() {
+export function useChatConnection<T>(
+  select: (state: ReturnType<ChatTransport['getSnapshot']>) => T,
+) {
   const { transport } = useChatSession()
-  return useSyncExternalStore(transport.subscribe, transport.getSnapshot)
+  return useSyncExternalStore(transport.subscribe, () => select(transport.getSnapshot()))
 }

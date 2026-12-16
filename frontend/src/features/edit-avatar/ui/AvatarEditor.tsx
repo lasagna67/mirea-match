@@ -159,6 +159,15 @@ export function AvatarEditor({
             />
             <button
               type="button"
+              aria-label="Загрузить фотографию"
+              disabled={busy || confirmRemoval || Boolean(edit.retry)}
+              onClick={() => void edit.run({ file: preview.file })}
+              className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full border border-border bg-background text-foreground disabled:opacity-50"
+            >
+              <Plus size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               aria-label="Убрать предпросмотр"
               disabled={busy || confirmRemoval}
               onClick={() => {
@@ -170,13 +179,6 @@ export function AvatarEditor({
               <X size={16} />
             </button>
           </div>
-          <Button
-            size="sm"
-            disabled={busy || confirmRemoval || Boolean(edit.retry)}
-            onClick={() => void edit.run({ file: preview.file })}
-          >
-            Загрузить фотографию
-          </Button>
         </div>
       )}
       {confirmRemoval &&

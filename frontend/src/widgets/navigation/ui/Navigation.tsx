@@ -64,14 +64,12 @@ export function Navigation({
   const hasIncomingLikes = Boolean(incomingLikes?.items.length)
 
   const demo = useDemoSessionStore((state) => Boolean(state.role))
-  const { data: chats } = useQuery({
+  const { data: unreadMessagesCount = 0 } = useQuery({
     ...chatQueries.list(role),
+    select: (page) => page.items.reduce((total, chat) => total + (chat.unreadCount ?? 0), 0),
 
     enabled: profileReady && (!env.enableMocks || demo),
   })
-
-  const unreadMessagesCount =
-    chats?.items.reduce((total, chat) => total + (chat.unreadCount ?? 0), 0) ?? 0
 
   const lastSearchPath = useSearchNavigationStore((state) => state.lastSearchPath)
 

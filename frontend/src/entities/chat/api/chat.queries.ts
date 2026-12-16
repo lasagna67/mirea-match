@@ -22,7 +22,17 @@ export function mergeMessages(...pages: readonly ChatMessage[][]) {
       if (previous && previous !== message.messageId) byId.delete(previous)
       byClient.set(key, message.messageId)
     }
-    byId.set(message.messageId, message)
+    const previous = byId.get(message.messageId)
+    if (
+      !previous ||
+      previous.clientMessageId !== message.clientMessageId ||
+      previous.senderUserId !== message.senderUserId ||
+      previous.sentAt !== message.sentAt ||
+      previous.text !== message.text ||
+      (previous.replyToId ?? null) !== (message.replyToId ?? null)
+    ) {
+      byId.set(message.messageId, message)
+    }
   }
   return [...byId.values()].sort(
     (a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt) || a.messageId.localeCompare(b.messageId),
@@ -65,5 +75,7 @@ export const chatQueries = {
       },
       enabled: Boolean(chatId),
       staleTime: Infinity,
+      // Merge by message ID so prepending a page preserves references across index changes.
+      structuralSharing: false,
     }),
 }

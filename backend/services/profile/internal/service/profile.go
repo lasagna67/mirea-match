@@ -251,7 +251,20 @@ func (s *ProfileService) GetPublicProfile(ctx context.Context, viewerID, profile
 	}
 	canSeePrivateFields, err := s.checkPublicAccess(ctx, viewerID, profile)
 	if err != nil {
-		return dto.PublicProfile{}, err
+		if profile.Privacy.ProfileAccess != "MATCHES_ONLY" || !profile.Privacy.DiscoveryEnabled ||
+			ownProfile(profile).State != "COMPLETE" ||
+			(!errors.Is(err, profileerrors.ErrProfileNotFound) && !errors.Is(err, profileerrors.ErrMatchCheckUnavailable)) {
+			return dto.PublicProfile{}, err
+		}
+		viewer, viewerErr := s.repository.GetProfile(ctx, viewerID)
+		if viewerErr != nil {
+			return dto.PublicProfile{}, viewerErr
+		}
+		if !viewer.Privacy.DiscoveryEnabled || ownProfile(viewer).State != "COMPLETE" {
+			return dto.PublicProfile{}, err
+		}
+		// Discovery grants access to the nonprivate profile, never to contacts or the resume.
+		canSeePrivateFields = false
 	}
 
 	displayName := profileDisplayName(profile)

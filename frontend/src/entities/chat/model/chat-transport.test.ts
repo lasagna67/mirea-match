@@ -1,9 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
+import type { InfiniteData } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { chatApi } from '../api/chat.api'
 import { chatKeys } from '../api/chat.queries'
-import type { Chat, MessagePage } from './types'
+import type { Chat, ChatPage, MessagePage } from './types'
 import { ChatTransport } from './chat-transport'
 import { decodeChatCommand } from './protocol'
 import type { ChatEvent, WireMessage } from './protocol'
@@ -155,4 +156,81 @@ it('closes on account changes, rejects old sends, and ignores queued frames from
   socket.receive({ type: 'message.new', payload: message })
   expect(cache.getQueryData<MessagePage>(chatKeys.messages(chatId))?.items).toEqual([])
   expect(transport.getSnapshot().deleted.has(chatId)).toBe(false)
+})
+
+it('updates cached previews and unread counts on ACK and new messages without refetching complete lists', async () => {
+  const socket = start()
+  const chat: Chat = {
+    chatId,
+    matchId: null,
+    participant: { userId: peerId, displayName: 'Собеседник' },
+    createdAt: message.sentAt,
+    lastMessage: null,
+    unreadCount: 0,
+    peerLastReadMessageId: null,
+  }
+  const other = { ...chat, chatId: peerId, createdAt: '2027-01-01T10:01:00Z' }
+  const list = chatKeys.list('student')
+  const pages = [...list, 'pages']
+  const history = chatKeys.messages(chatId)
+  const detail = chatKeys.detail(chatId)
+  const initialPage = { items: [other, chat], nextCursor: null }
+  cache.setQueryData(detail, chat)
+  cache.setQueryData(list, initialPage)
+  cache.setQueryData(pages, { pages: [initialPage], pageParams: [undefined] })
+  cache.setQueryData<MessagePage>(history, { items: [], nextCursor: 'older', syncCursor: 'sync' })
+  const invalidate = vi.spyOn(cache, 'invalidateQueries')
+  const delivered = transport.send(chatId, { clientMessageId, text: message.text })
+  const command = decodeChatCommand(socket.send.mock.calls[0][0])
+  if (command?.type !== 'message.send') throw new Error('Invalid outgoing frame')
+  socket.receive({ type: 'message.ack', request_id: command.request_id, payload: message })
+  const sent = await delivered
+  expect(cache.getQueryData<Chat>(detail)).toMatchObject({
+    lastMessage: { messageId: sent.messageId },
+    unreadCount: 0,
+  })
+
+  const received = {
+    ...message,
+    messageId: peerId,
+    senderUserId: peerId,
+    sentAt: '2027-01-01T10:02:00Z',
+  }
+  socket.receive({ type: 'message.new', payload: received })
+  const updatedHistory = cache.getQueryData<MessagePage>(history)
+  socket.receive({ type: 'message.new', payload: received })
+  expect(cache.getQueryData(history)).toBe(updatedHistory)
+  expect(updatedHistory?.items[0]).toBe(sent)
+  expect(updatedHistory?.nextCursor).toBe('older')
+  expect(cache.getQueryData<Chat>(detail)?.unreadCount).toBe(1)
+  expect(cache.getQueryData<ChatPage>(list)?.items).toEqual([
+    expect.objectContaining({
+      chatId,
+      unreadCount: 1,
+      lastMessage: expect.objectContaining({ messageId: peerId }),
+    }),
+    other,
+  ])
+  expect(cache.getQueryData<InfiniteData<ChatPage>>(pages)?.pages[0].items).toEqual(
+    cache.getQueryData<ChatPage>(list)?.items,
+  )
+  expect(invalidate).not.toHaveBeenCalled()
+  transport.read(chatId, received.messageId)
+  expect(cache.getQueryData<Chat>(detail)?.unreadCount).toBe(0)
+  expect(cache.getQueryData<ChatPage>(list)?.items[0].unreadCount).toBe(0)
+  expect(invalidate).not.toHaveBeenCalled()
+
+  const partial = chatKeys.list('student', 'Собеседник')
+  cache.setQueryData(partial, { items: [chat], nextCursor: 'opaque' })
+  socket.receive({
+    type: 'message.new',
+    payload: {
+      ...received,
+      messageId: crypto.randomUUID(),
+      client_message_id: crypto.randomUUID(),
+      sentAt: '2027-01-01T10:03:00Z',
+    },
+  })
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: partial, exact: true })
+  expect(cache.getQueryData<ChatPage>(partial)?.nextCursor).toBe('opaque')
 })

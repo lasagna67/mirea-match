@@ -57,7 +57,9 @@ test('ranks FRIENDS and applies TEAM and shared filters with stable cursor pages
   expect(filtered.items.some((p) => p.userId === c.userId)).toBe(true)
   expect(filtered.items.some((p) => p.userId === b.userId)).toBe(false)
   expect((await match.discovery(a, 'mode=TEAM&institute=does-not-exist')).items).toEqual([])
-  await a.page.goto('/search?mode=TEAM')
+  // Go is shared with other accounts in the running stack. Scope the UI search to the seeded goal.
+  const teamSearch = new URLSearchParams({ mode: 'TEAM', goalId: pd.goalIds![0] })
+  await a.page.goto(`/search?${teamSearch}`)
   await expect(a.page.getByRole('button', { name: /^Команда$/ })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -78,8 +80,20 @@ test('ranks FRIENDS and applies TEAM and shared filters with stable cursor pages
     .getByRole('group', { name: /^Теги$/ })
     .getByRole('button', { name: /^Go$/ })
     .click()
+  const applied = a.page.waitForResponse(
+    (r) => api('/discovery')(r) && new URL(r.url()).searchParams.get('tagId') === skill,
+  )
   await a.page.getByRole('button', { name: 'Применить' }).click()
   await expect(a.page).toHaveURL(new RegExp(`tagId=${skill}`))
+  const result = await applied
+  expect(result.status()).toBe(200)
+  const query = new URL(result.url()).searchParams
+  expect(query.get('mode')).toBe('TEAM')
+  expect(query.get('goalId')).toBe(pd.goalIds![0])
+  expect(query.has('cursor')).toBe(false)
+  expect((await result.json()).items.map((item: { userId: string }) => item.userId)).toEqual([
+    d.userId,
+  ])
   await expect(a.page.getByRole('heading', { name: 'Дмитрий Волков' })).toBeVisible()
 })
 
@@ -121,9 +135,16 @@ test('LIKE and DISLIKE exclude seen candidates and incoming likes can be decline
   await b.page.goto('/matches')
   await expect(b.page.getByRole('heading', { name: 'Анна Смирнова' })).toBeVisible()
   const rejected = b.page.waitForResponse(api(`/me/swipes/${a.userId}`))
-  await b.page.getByRole('button', { name: 'Отклонить' }).click()
+  const incomingCard = b.page.locator(`a[href^="/search/${a.userId}"]`).locator('..')
+  await incomingCard.getByRole('button', { name: 'Отклонить' }).click()
   expect((await rejected).status()).toBe(200)
+  const reloaded = b.page.waitForResponse(api('/me/incoming-likes'))
   await b.page.reload()
+  const incoming = await reloaded
+  expect(incoming.status()).toBe(200)
+  expect(
+    (await incoming.json()).items.map((like: { sender: { userId: string } }) => like.sender.userId),
+  ).not.toContain(a.userId)
   await expect(b.page.getByRole('heading', { name: 'Анна Смирнова' })).toHaveCount(0)
   expect((await match.swipe(1, 0, 'DISLIKE')).match).toBeNull()
 })
@@ -143,7 +164,11 @@ test('accepts a mutual match once, delivers its Kafka chat and unlocks contacts'
   await b.page.goto('/matches')
   await expect(b.page.getByRole('heading', { name: 'Анна Смирнова' })).toBeVisible()
   const accepted = b.page.waitForResponse(api(`/me/swipes/${a.userId}`))
-  await b.page.getByRole('button', { name: 'Принять' }).click()
+  await b.page
+    .locator(`a[href^="/search/${a.userId}"]`)
+    .locator('..')
+    .getByRole('button', { name: 'Принять' })
+    .click()
   const response = await accepted
   expect(response.status()).toBe(200)
   const initial = (await response.json()).match
@@ -159,14 +184,21 @@ test('accepts a mutual match once, delivers its Kafka chat and unlocks contacts'
     })
     .toBe('READY')
   const ready = await (await a.send('GET', `/matches/${initial.matchId}`)).json()
-  await expect(b.page.getByRole('link', { name: /^Открыть переписку$/ }).first()).toBeVisible()
   expect(ready.chatId).toEqual(expect.stringMatching(/^[\da-f-]{36}$/))
+  const chatLink = (page: typeof a.page) =>
+    page.locator(`a[href="/chats/${ready.chatId}"]`).filter({ hasText: /^Открыть переписку$/ })
+  await expect(chatLink(b.page)).toBeVisible()
   await testInfo.attach('kafka-transition', {
     body: JSON.stringify({ initial: initial.chatStatus, final: ready.chatStatus }),
     contentType: 'application/json',
   })
   expect(
-    (await b.send('PATCH', '/me/profile/privacy', { profileAccess: 'MATCHES_ONLY' })).status(),
+    (
+      await b.send('PATCH', '/me/profile/privacy', {
+        profileAccess: 'MATCHES_ONLY',
+        discoveryEnabled: false,
+      })
+    ).status(),
   ).toBe(200)
   expect((await match.actors[2].send('GET', `/profiles/${b.userId}`)).status()).toBe(404)
   const contacts = await a.send('GET', `/profiles/${b.userId}`)
@@ -193,9 +225,6 @@ test('accepts a mutual match once, delivers its Kafka chat and unlocks contacts'
   expect(
     (await chats.json()).items.filter((c: { matchId: string }) => c.matchId === initial.matchId),
   ).toHaveLength(1)
-  await a.page
-    .getByRole('link', { name: /^Открыть переписку$/ })
-    .last()
-    .click()
+  await chatLink(a.page).click()
   await expect(a.page).toHaveURL(new RegExp(`/chats/${ready.chatId}$`))
 })

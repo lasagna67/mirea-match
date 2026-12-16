@@ -336,10 +336,17 @@ it('searches and loads the next catalog page using its opaque cursor', async () 
     privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
   })
   const second = { ...testTag, id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94', title: 'Go RPC' }
+  const firstBatch = Array.from({ length: 11 }, (_, index) => ({
+    ...testTag,
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Go ${index}`,
+  }))
   const cursor = 'a-next-cursor'
+  let release: (() => void) | undefined
+  const pause = new Promise<void>((resolve) => (release = resolve))
   server.use(
     ...testAuthHandlers(testSession),
-    http.get('/api/v1/tags', ({ request }) => {
+    http.get('/api/v1/tags', async ({ request }) => {
       const params = new URL(request.url).searchParams
       if (params.get('type') === 'INTEREST')
         return HttpResponse.json({ items: [testInterest], nextCursor: null })
@@ -352,18 +359,61 @@ it('searches and loads the next catalog page using its opaque cursor', async () 
         return HttpResponse.json({ items: [testTag], nextCursor: null })
       }
       expect(params.get('q')).toBe('Go')
-      if (!params.has('cursor')) return HttpResponse.json({ items: [testTag], nextCursor: cursor })
+      if (!params.has('cursor')) return HttpResponse.json({ items: firstBatch, nextCursor: cursor })
       expect(params.get('cursor')).toBe(cursor)
-      return HttpResponse.json({ items: [second], nextCursor: null })
+      await pause
+      return HttpResponse.json({ items: [firstBatch[0], second], nextCursor: null })
     }),
     ...fixture.handlers,
   )
   const { user } = open('/profile/edit')
   await screen.findByRole('button', { name: /^Go$/ })
   await user.type(screen.getByLabelText('Поиск · Hard skills'), 'Go{Enter}')
-  await user.click(await screen.findByRole('button', { name: 'Ещё' }))
-  await user.click(await screen.findByRole('button', { name: 'Go RPC' }))
+  const picker = within(screen.getByRole('group', { name: 'Hard skills (0/10)' }))
+  await picker.findByRole('button', { name: 'Go 0' })
+  const refresh = picker.getByRole('button', { name: 'Следующие варианты' })
+  await user.click(refresh)
+  try {
+    await waitFor(() => expect(refresh).toBeDisabled())
+    expect(picker.getByRole('button', { name: 'Go 0' })).toBeVisible()
+    expect(picker.queryByRole('button', { name: 'Go 10' })).not.toBeInTheDocument()
+  } finally {
+    release?.()
+  }
+  expect(await picker.findByRole('button', { name: 'Go RPC' })).toBeVisible()
+  expect(picker.queryByRole('button', { name: 'Go 0' })).not.toBeInTheDocument()
+  await user.click(refresh)
+  expect(picker.getByRole('button', { name: 'Go 0' })).toBeVisible()
+  expect(picker.queryByRole('button', { name: 'Go RPC' })).not.toBeInTheDocument()
+  await user.click(refresh)
+  await user.click(picker.getByRole('button', { name: 'Go RPC' }))
   expect(screen.getByRole('button', { name: 'Убрать Go RPC' })).toBeVisible()
+})
+
+it('replaces the onboarding goal batch and keeps selected goals visible', async () => {
+  const account = { ...testSession.account, profileState: 'INCOMPLETE' } as const
+  const goals = Array.from({ length: 12 }, (_, index) => ({
+    ...testGoal,
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Цель ${index}`,
+  }))
+  server.use(
+    ...testAuthHandlers({ ...testSession, account }),
+    http.get('/api/v1/goals', () => HttpResponse.json({ items: goals, nextCursor: null })),
+    ...testOwnProfileHandlers(account.userId).handlers,
+  )
+
+  const { user } = open('/onboarding')
+  const group = within(await screen.findByRole('group', { name: /^Цели/ }))
+  await user.click(await group.findByRole('button', { name: 'Цель 0' }))
+  expect(group.getAllByRole('button', { name: /^Цель / })).toHaveLength(10)
+  await user.click(group.getByRole('button', { name: 'Следующие варианты' }))
+  expect(group.getAllByRole('button', { name: /^Цель / })).toHaveLength(1)
+  expect(group.getByRole('button', { name: 'Цель 11' })).toBeVisible()
+  expect(group.getByRole('button', { name: 'Убрать Цель 0' })).toBeVisible()
+  await user.click(group.getByRole('button', { name: 'Следующие варианты' }))
+  expect(group.getByRole('button', { name: 'Цель 1' })).toBeVisible()
+  expect(group.queryByRole('button', { name: 'Цель 11' })).not.toBeInTheDocument()
 })
 
 it('preserves partial onboarding after a 401 and uses the rotated CSRF only on manual retry', async () => {
@@ -447,7 +497,11 @@ it('keeps the create key across a lost response and rejects duplicate submits', 
       HttpResponse.json({ items: [], nextCursor: null }),
     ),
   )
-  const { user, router } = open('/events/create')
+  const { user, router, queryClient } = open('/events/create')
+  const createdKey = ['events', testSession.account.userId, 'list', { relation: 'created' }]
+  const commonKey = ['events', null, 'list', {}]
+  queryClient.setQueryData(createdKey, { pages: [] })
+  queryClient.setQueryData(commonKey, { pages: [] })
   const submit = await screen.findByRole('button', { name: 'Опубликовать мероприятие' })
   await user.click(submit)
   expect(screen.getByLabelText('Название мероприятия')).toHaveAttribute('aria-invalid', 'true')
@@ -474,6 +528,8 @@ it('keeps the create key across a lost response and rejects duplicate submits', 
   await screen.findByRole('heading', { name: eventFixture.title })
 
   expect(router.state.location.pathname).toBe(eventPath)
+  expect(queryClient.getQueryState(createdKey)?.isInvalidated).toBe(true)
+  expect(queryClient.getQueryState(commonKey)?.isInvalidated).toBe(true)
   expect(keys).toEqual([expect.stringMatching(/^[a-f0-9-]{36}$/), keys[0]])
   expect(bodies).toEqual(
     Array(2).fill({
@@ -485,6 +541,58 @@ it('keeps the create key across a lost response and rejects duplicate submits', 
     }),
   )
 })
+
+it.each(['create', 'edit'] as const)(
+  'searches event tags across the catalog and keeps selections visible in %s mode',
+  async (mode) => {
+    const tags = Array.from({ length: 22 }, (_, index) => ({
+      ...testTag,
+      id: `cbd8e3dc-22a3-4f48-a0b5-${String(index + 1).padStart(12, '0')}`,
+      title: `Тег ${index + 1}`,
+    }))
+    let release: (() => void) | undefined
+    const pause = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      ...testAuthHandlers({ ...testSession, account: { ...testSession.account, role: 'ADMIN' } }),
+      http.get('/api/v1' + eventPath, () =>
+        HttpResponse.json({ ...eventFixture, tags: [tags[21]] }),
+      ),
+      http.get('/api/v1/tags', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('q') === 'Тег 21') {
+          await pause
+          return HttpResponse.json({ items: [tags[20]], nextCursor: null })
+        }
+        return HttpResponse.json({ items: tags.slice(0, 20), nextCursor: 'next-page' })
+      }),
+    )
+
+    const { user } = open(mode === 'create' ? '/events/create' : eventPath + '/edit')
+    const picker = within(await screen.findByRole('group', { name: /Связанные теги/ }))
+    const first = await picker.findByRole('button', { name: 'Тег 1' })
+    expect(picker.getByRole('button', { name: 'Тег 10' })).toBeVisible()
+    expect(picker.queryByRole('button', { name: 'Тег 11' })).not.toBeInTheDocument()
+    if (mode === 'edit') expect(picker.getByRole('button', { name: 'Убрать Тег 22' })).toBeVisible()
+
+    await user.click(first)
+    expect(picker.getByRole('button', { name: 'Тег 11' })).toBeVisible()
+    const search = picker.getByRole('textbox', { name: 'Поиск · Связанные теги' })
+    await user.type(search, 'Тег 21{Enter}')
+    try {
+      expect(await picker.findByRole('status')).toHaveTextContent('Загрузка справочника')
+      expect(picker.getByRole('button', { name: 'Тег 2' })).toBeVisible()
+    } finally {
+      release?.()
+    }
+
+    const result = await picker.findByRole('button', { name: 'Тег 21' })
+    expect(picker.queryByRole('button', { name: 'Следующие варианты' })).not.toBeInTheDocument()
+    await user.click(result)
+    expect(picker.queryByRole('button', { name: 'Тег 2' })).not.toBeInTheDocument()
+    expect(picker.getByRole('button', { name: 'Убрать Тег 21' })).toBeVisible()
+    expect(picker.getByRole('button', { name: 'Убрать Тег 1' })).toBeVisible()
+    if (mode === 'edit') expect(picker.getByRole('button', { name: 'Убрать Тег 22' })).toBeVisible()
+  },
+)
 
 it('preserves the draft when the Gateway rejects a patch and shows the field error', async () => {
   const patch = vi.fn(async ({ request }: { request: Request }) => {
@@ -910,4 +1018,173 @@ it('returns from a real public profile with search filters and candidate preserv
       name: 'Поиск',
     }),
   ).toHaveAttribute('href', '/search?mode=TEAM&course=2')
+})
+
+it('keeps tag selections visible during requests and limits available results', async () => {
+  const interests = Array.from({ length: 22 }, (_, index) => ({
+    ...testInterest,
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Interest ${index}`,
+  }))
+  const skills = interests.map((tag, index) => ({
+    ...tag,
+    id: `cbd8e3dc-22a3-4f48-a0b6-${String(index).padStart(12, '0')}`,
+    title: `Skill ${index}`,
+    type: 'SKILL' as const,
+  }))
+  let release: (() => void) | undefined
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1/tags', async ({ request }) => {
+      const params = new URL(request.url).searchParams
+      if (!params.has('type')) {
+        await pending
+        return HttpResponse.json({ items: [...interests, ...skills], nextCursor: null })
+      }
+      const items = params.get('type') === 'INTEREST' ? interests : skills
+      if (params.get('q')) return HttpResponse.json({ items: items.slice(20), nextCursor: null })
+      if (params.get('cursor') === 'more')
+        return HttpResponse.json({ items: items.slice(20), nextCursor: null })
+      return HttpResponse.json({ items: items.slice(0, 20), nextCursor: 'more' })
+    }),
+    ...testOwnProfileHandlers(testSession.account.userId).handlers,
+  )
+  const { user } = open('/profile/edit')
+  const group = within(await screen.findByRole('group', { name: 'Интересы (0/10)' }))
+  await group.findByRole('button', { name: 'Interest 0' })
+  expect(group.getAllByRole('button', { name: /^Interest / })).toHaveLength(10)
+  expect(group.getByRole('button', { name: 'Следующие варианты' })).toBeVisible()
+  for (const label of ['Имя', 'Фамилия', 'Институт', 'Учебная группа', 'Курс']) {
+    const field = screen.getByLabelText(label)
+    expect(field).toBeDisabled()
+    await user.click(field)
+    expect(field).not.toHaveFocus()
+  }
+  await user.click(group.getByRole('button', { name: 'Interest 0' }))
+  expect(group.getByRole('button', { name: 'Убрать Interest 0' })).toBeVisible()
+  expect(group.getByRole('button', { name: 'Interest 1' })).toBeVisible()
+  for (let index = 1; index < 10; index++) {
+    await user.click(group.getByRole('button', { name: `Interest ${index}` }))
+  }
+  const skillGroup = within(screen.getByRole('group', { name: 'Hard skills (0/10)' }))
+  for (let index = 0; index < 10; index++) {
+    await user.click(skillGroup.getByRole('button', { name: `Skill ${index}` }))
+  }
+  expect(screen.getByRole('group', { name: 'Интересы (10/10)' })).toBeVisible()
+  expect(screen.getByRole('group', { name: 'Hard skills (10/10)' })).toBeVisible()
+  expect(group.getByRole('button', { name: 'Interest 10' })).toBeDisabled()
+  await user.click(group.getByRole('button', { name: 'Убрать Interest 0' }))
+  await user.type(group.getByLabelText('Поиск · Интересы'), 'Interest{Enter}')
+  await user.click(await group.findByRole('button', { name: 'Interest 21' }))
+  expect(group.getByRole('button', { name: 'Убрать Interest 21' })).toBeVisible()
+  release?.()
+})
+
+it('opens EVENTS discovery from Find participants with an event beyond the first list page', async () => {
+  const candidate = {
+    userId: '44dcef0d-4987-4a14-9cbe-74fcf3dc34bf',
+    displayName: 'Участник события',
+    avatarUrl: null,
+    institute: 'ИИТ',
+    course: 2,
+    bio: 'Участвую',
+    tags: [],
+    goals: [],
+  }
+  const requests = vi.fn()
+  server.use(
+    http.get('/api/v1' + eventPath, () => HttpResponse.json({ ...eventFixture, joined: true })),
+    http.get('/api/v1/events', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('relation')).toBe('joined')
+      return HttpResponse.json({ items: [], nextCursor: 'another-page' })
+    }),
+    http.get('/api/v1' + eventPath + '/members', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+    http.get('/api/v1/discovery', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      requests(params.get('mode'), params.get('eventId'), params.getAll('tagId'))
+      return HttpResponse.json({ items: [candidate], nextCursor: null })
+    }),
+    ...testAuthHandlers(testSession),
+  )
+  const { user, router } = open(eventPath)
+  await user.click(await screen.findByRole('button', { name: 'Найти участников' }))
+  expect(await screen.findByRole('button', { name: /^Анкета Участник события/ })).toBeVisible()
+  expect(requests).toHaveBeenCalledExactlyOnceWith('EVENTS', eventFixture.eventId, [])
+  expect(router.state.location.search).toBe(`?mode=EVENTS&eventId=${eventFixture.eventId}`)
+  expect(await screen.findByRole('option', { name: eventFixture.title })).toBeVisible()
+  expect(screen.getByLabelText('Мероприятие')).toHaveValue(eventFixture.eventId)
+})
+
+it.each([
+  ['STUDENT', 'joined'],
+  ['TEACHER', 'created'],
+  ['ADMIN', 'created'],
+] as const)(
+  'loads the %s profile events using relation=%s and pagination',
+  async (role, relation) => {
+    const second = {
+      ...eventFixture,
+      eventId: '44dcef0d-4987-4a14-9cbe-74fcf3dc34bf',
+      title: 'Второе событие',
+    }
+    server.use(
+      ...testAuthHandlers({ ...testSession, account: { ...testSession.account, role } }),
+      ...testOwnProfileHandlers(testSession.account.userId).handlers,
+      http.get('/api/v1/events', ({ request }) => {
+        const params = new URL(request.url).searchParams
+        expect(params.get('relation')).toBe(relation)
+        return HttpResponse.json(
+          params.has('cursor')
+            ? { items: [second], nextCursor: null }
+            : { items: [eventFixture], nextCursor: 'next' },
+        )
+      }),
+    )
+    const { user } = open('/profile')
+    expect(await screen.findByRole('link', { name: new RegExp(eventFixture.title) })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Ещё мероприятия' }))
+    expect(await screen.findByRole('link', { name: new RegExp(second.title) })).toBeVisible()
+  },
+)
+
+it('refreshes cached profile events after joining and leaving', async () => {
+  let joined = false
+  server.use(
+    ...testAuthHandlers(testSession),
+    ...testOwnProfileHandlers(testSession.account.userId).handlers,
+    http.get('/api/v1/events', () =>
+      HttpResponse.json({ items: joined ? [{ ...eventFixture, joined }] : [], nextCursor: null }),
+    ),
+    http.get('/api/v1' + eventPath, () => HttpResponse.json({ ...eventFixture, joined })),
+    http.get('/api/v1' + eventPath + '/members', () =>
+      HttpResponse.json({ items: [], nextCursor: null }),
+    ),
+    http.put('/api/v1' + eventPath + '/members/me', () => {
+      joined = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.delete('/api/v1' + eventPath + '/members/me', () => {
+      joined = false
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user, router } = open('/profile')
+  await screen.findByText('Пока нет мероприятий.')
+  await act(() => router.navigate(eventPath))
+  await user.click(await screen.findByRole('button', { name: 'Участвую' }))
+  await screen.findByRole('button', { name: 'Снять отметку' })
+  await act(() => router.navigate('/profile'))
+  await user.click(await screen.findByRole('link', { name: new RegExp(eventFixture.title) }))
+  await user.click(await screen.findByRole('button', { name: 'Снять отметку' }))
+  await screen.findByRole('button', { name: 'Участвую' })
+  await act(() => router.navigate('/profile'))
+  expect(await screen.findByText('Пока нет мероприятий.')).toBeVisible()
+  expect(
+    screen.queryByRole('link', { name: new RegExp(eventFixture.title) }),
+  ).not.toBeInTheDocument()
 })

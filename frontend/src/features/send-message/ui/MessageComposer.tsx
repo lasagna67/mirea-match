@@ -34,7 +34,7 @@ export function MessageComposer({
 
   const send = useSendMessage(chatId)
   const { transport } = useChatSession()
-  const { connected } = useChatConnection()
+  const connected = useChatConnection((state) => state.connected)
   const active = useRef(false)
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -154,7 +154,7 @@ export function MessageComposer({
             rows={1}
             maxLength={1000}
             value={text}
-            disabled={send.isPending}
+            readOnly={send.isPending}
             onChange={(event) => {
               setText(event.target.value)
               updateTyping(event.target.value)

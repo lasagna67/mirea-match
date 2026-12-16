@@ -138,15 +138,28 @@ test('searches catalogs and loads cursor pages through the UI and Gateway', asyn
       ),
     ).toBe(false)
   }
+  const selectedIds = (await profile.own()).tagIds ?? []
+  function isInterestPage(response: import('@playwright/test').Response, hasCursor: boolean) {
+    const params = new URL(response.url()).searchParams
+    return (
+      api('/tags')(response) &&
+      params.get('type') === 'INTEREST' &&
+      params.has('cursor') === hasCursor &&
+      params.get('limit') === '20'
+    )
+  }
+  const first = page.waitForResponse((response) => isInterestPage(response, false))
+  const more = page.waitForResponse((response) => isInterestPage(response, true))
   await page.goto('/profile/edit')
   const area = page.getByRole('group', { name: /^Интересы \(/ })
-  const more = page.waitForResponse(
-    (r) =>
-      api('/tags')(r) &&
-      Boolean(new URL(r.url()).searchParams.get('cursor')) &&
-      new URL(r.url()).searchParams.get('limit') === '20',
-  )
-  await area.getByRole('button', { name: 'Ещё' }).click()
+  const results = area.locator('[data-catalog-results]').getByRole('button')
+  await expect(results).toHaveCount(10)
+  const initialPage: { items: { id: string }[] } = await (await first).json()
+  const refresh = area.getByRole('button', { name: 'Следующие варианты' })
+  const initial = await results.allTextContents()
+  await refresh.click()
+  await expect.poll(() => results.allTextContents()).not.toEqual(initial)
+  if (initialPage.items.every(({ id }) => !selectedIds.includes(id))) await refresh.click()
   expect((await more).status()).toBe(200)
   await select(page, 'Hard skills', 'Go')
   await expect(page.getByRole('button', { name: 'Убрать Go' })).toBeVisible()
@@ -221,10 +234,20 @@ test('uploads, replaces and removes three photos and changes the first-photo ava
 test('uploads, downloads and removes a resume through MinIO', async ({ page, profile }) => {
   await page.goto('/profile/edit')
   const chooser = page.waitForEvent('filechooser')
+  const signed = page.waitForResponse(api('/me/profile/resume/upload-url', 'POST'))
   await page.getByRole('button', { name: 'Загрузить резюме' }).click()
   await (await chooser).setFiles(pdf)
+  const uploadURL = await signed
+  expect(uploadURL.status()).toBe(200)
+  const { objectKey } = await uploadURL.json()
   const document = page.getByRole('link', { name: /^Резюме$/ })
   await expect(document).toBeVisible()
+  await expect
+    .poll(async () => {
+      const href = await document.getAttribute('href')
+      return href ? decodeURIComponent(new URL(href).pathname).endsWith(`/${objectKey}`) : false
+    })
+    .toBe(true)
   const response = await profile.context.request.get((await document.getAttribute('href'))!)
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toBe('application/pdf')

@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { InfiniteData } from '@tanstack/react-query'
 
 import { realSessionRecovery, useDemoSessionStore, useSessionStore } from '@/entities/session'
 import type { Role } from '@/entities/session'
@@ -10,6 +11,7 @@ export type CatalogKind = 'tags' | 'goals'
 export type Tag = components['schemas']['Tag']
 export type TagType = Tag['type']
 export type CatalogTerm = Tag | components['schemas']['CatalogTerm']
+type CatalogPage = components['schemas']['TagPage'] | components['schemas']['CatalogTermPage']
 type CatalogQuery = NonNullable<operations['listTags']['parameters']['query']>
 type CatalogTarget = { kind: 'tags'; type?: TagType } | { kind: 'goals'; type?: never }
 
@@ -27,9 +29,19 @@ async function list(
     : (await apiClient.get<components['schemas']['CatalogTermPage']>('/goals', config)).data
 }
 
-export function useCatalog(userId: string, target: CatalogTarget, q: string, demoRole?: Role) {
+export function useCatalog(
+  userId: string,
+  target: CatalogTarget,
+  q: string,
+  demoRole?: Role,
+  keepPreviousResults = false,
+) {
   return useInfiniteQuery({
     queryKey: [...catalogKey(userId, target.kind), 'search', target.type, q],
+    placeholderData: keepPreviousResults
+      ? (previous: InfiniteData<CatalogPage, string> | undefined, query) =>
+          query?.queryKey[1] === userId ? previous : undefined
+      : undefined,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) =>
       list(
@@ -38,7 +50,8 @@ export function useCatalog(userId: string, target: CatalogTarget, q: string, dem
         signal,
         demoRole,
       ),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    getNextPageParam: (page, _pages, _cursor, cursors) =>
+      page.nextCursor && !cursors.includes(page.nextCursor) ? page.nextCursor : undefined,
   })
 }
 
@@ -68,7 +81,24 @@ export function useCatalogTitles(
   ids: string[],
   demoRole?: Role,
 ) {
-  return useQuery({
+  const cache = useQueryClient()
+  return useQuery<CatalogTerm[]>({
+    // Reuse known terms while a changed selection resolves its titles.
+    placeholderData: (previous) => {
+      const known = cache.getQueriesData<CatalogTerm[] | { pages: { items: CatalogTerm[] }[] }>({
+        queryKey: catalogKey(userId, kind),
+      })
+      const terms = new Map<string, CatalogTerm>()
+      for (const [, data] of known) {
+        for (const term of Array.isArray(data)
+          ? data
+          : (data?.pages.flatMap((page) => page.items) ?? []))
+          terms.set(term.id, term)
+      }
+      for (const term of previous ?? []) terms.set(term.id, term)
+      const selected = ids.flatMap((id) => (terms.has(id) ? [terms.get(id)!] : []))
+      return selected.length || !ids.length ? selected : undefined
+    },
     queryKey: [...catalogKey(userId, kind), 'selected', ids],
     enabled: ids.length > 0,
     queryFn: ({ signal }) => getCatalogTitles(kind, ids, signal, demoRole),

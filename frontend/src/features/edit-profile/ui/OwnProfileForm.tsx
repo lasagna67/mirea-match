@@ -7,6 +7,7 @@ import { syncSessionAccount, useSessionStore } from '@/entities/session'
 import type { Role } from '@/entities/session'
 import { useCatalogTitles } from '@/entities/catalog'
 import { ProfileMediaEditor } from '@/features/edit-avatar'
+import { CatalogPicker } from '@/features/pick-catalog-term'
 import { normalizeApiError } from '@/shared/api'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
@@ -20,7 +21,6 @@ import {
 } from '../model/own-profile-form'
 import type { ProfileFormErrors } from '../model/own-profile-form'
 import { ProfileProgress } from './ProfileProgress'
-import { CatalogPicker } from './CatalogPicker'
 
 export function OwnProfileForm({
   profile,
@@ -43,13 +43,13 @@ export function OwnProfileForm({
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState({ INTEREST: false, SKILL: false, goals: false })
   const locked = useRef(false)
-  const validation = validateProfile(values)
   const mutation = useSaveOwnProfile(userId, demoRole)
   const loggingOut = useSessionStore((state) => state.loggingOut)
   const accountRole = useSessionStore((state) => state.account?.role)
   const canCreate = demoRole ? demoRole === 'admin' : accountRole === 'ADMIN'
   const selected = useCatalogTitles(userId, 'tags', values.tagIds, demoRole)
   const tags = (selected.data ?? []).filter((term) => 'type' in term)
+  const validation = validateProfile(values, tags)
   const { fields: progress, isComplete: complete } = getProfileCompletion({
     photos: profile.photos ?? [],
     bio: validation.bio ? '' : values.bio,
@@ -158,6 +158,8 @@ export function OwnProfileForm({
                   label={label}
                   value={profile[name]?.toString() ?? ''}
                   readOnly
+                  disabled
+                  className="disabled:opacity-100"
                 />
               ))}
             </div>
@@ -226,7 +228,6 @@ export function OwnProfileForm({
                     type={type}
                     label={label}
                     limit={10}
-                    maxTotalReached={values.tagIds.length >= 10}
                     ids={ids}
                     initialIds={ids}
                     error={errors.tagIds}

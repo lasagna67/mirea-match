@@ -1,6 +1,6 @@
 import type { Role } from '@/entities/session'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -24,16 +24,24 @@ import { Button } from '@/shared/ui/button'
 
 type ChatThreadProps = {
   role: Role
-  chat: Chat
+  chat: Pick<Chat, 'chatId' | 'participant' | 'unreadCount' | 'peerLastReadMessageId' | 'readOnly'>
 }
+
+const dateFormat = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
 
 export function ChatThread({ role, chat }: ChatThreadProps) {
   const queryClient = useQueryClient()
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const followLatest = useRef(true)
 
   const { transport, userId } = useChatSession()
-  const connection = useChatConnection()
+  const connected = useChatConnection((state) => state.connected)
+  const isTyping = useChatConnection((state) => state.typing.has(chat.chatId))
 
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
 
@@ -58,7 +66,7 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
       (current) =>
         current && {
           ...current,
-          items: mergeMessages(page.items, current.items),
+          items: mergeMessages(current.items, page.items),
           nextCursor: page.nextCursor,
         },
     )
@@ -67,21 +75,22 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
     })
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = scrollRef.current
-    if (container) container.scrollTop = container.scrollHeight
-  }, [lastMessageId, history.isPending])
+    if (container && followLatest.current) container.scrollTop = container.scrollHeight
+  }, [lastMessageId])
 
   useEffect(() => {
-    if (lastMessageId && unreadCount && !history.isError && connection.connected) {
+    if (lastMessageId && unreadCount && !history.isError && connected) {
       transport.read(chat.chatId, lastMessageId)
     }
-  }, [chat.chatId, connection.connected, history.isError, lastMessageId, transport, unreadCount])
+  }, [chat.chatId, connected, history.isError, lastMessageId, transport, unreadCount])
 
   const peerReadIndex = messages.findIndex(
     (message) => message.messageId === chat.peerLastReadMessageId,
   )
   const messagesById = new Map(messages.map((message) => [message.messageId, message]))
+  const today = new Date().toDateString()
 
   function isOwnMessage(message: ChatMessage) {
     return message.senderUserId === userId
@@ -92,6 +101,9 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
       {/* История сообщений */}
       <div
         ref={scrollRef}
+        onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
+          followLatest.current = scrollHeight - scrollTop - clientHeight <= 32
+        }}
         role="region"
         aria-label="История сообщений"
         className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-surface"
@@ -137,23 +149,20 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
               const showDate =
                 !previous || date.toDateString() !== new Date(previous.sentAt).toDateString()
 
-              const dateLabel =
-                date.toDateString() === new Date().toDateString()
-                  ? 'Сегодня'
-                  : new Intl.DateTimeFormat('ru-RU', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    }).format(date)
+              const mine = isOwnMessage(message)
 
               return (
                 <div key={message.messageId} className="min-w-0 space-y-3">
-                  {showDate && <p className="py-2 text-center text-xs text-muted">{dateLabel}</p>}
+                  {showDate && (
+                    <p className="py-2 text-center text-xs text-muted">
+                      {date.toDateString() === today ? 'Сегодня' : dateFormat.format(date)}
+                    </p>
+                  )}
 
                   <MessageBubble
                     message={message}
-                    isMine={isOwnMessage(message)}
-                    read={index <= peerReadIndex}
+                    isMine={mine}
+                    read={mine && index <= peerReadIndex}
                     replyTo={reply}
                     replyAuthor={
                       reply
@@ -162,7 +171,7 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
                           : chat.participant.displayName
                         : undefined
                     }
-                    onReply={chat.readOnly ? undefined : () => setReplyTo(message)}
+                    onReply={chat.readOnly ? undefined : setReplyTo}
                   />
                 </div>
               )
@@ -179,7 +188,7 @@ export function ChatThread({ role, chat }: ChatThreadProps) {
         </div>
       </div>
 
-      {connection.typing.has(chat.chatId) && (
+      {isTyping && (
         <p role="status" className="bg-background px-4 py-1 text-xs text-muted">
           Собеседник печатает…
         </p>
