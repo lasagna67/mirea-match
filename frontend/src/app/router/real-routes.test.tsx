@@ -911,3 +911,64 @@ it('returns from a real public profile with search filters and candidate preserv
     }),
   ).toHaveAttribute('href', '/search?mode=TEAM&course=2')
 })
+
+it('keeps tag selections visible during requests and limits only the unsearched catalog', async () => {
+  const interests = Array.from({ length: 22 }, (_, index) => ({
+    ...testInterest,
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Interest ${index}`,
+  }))
+  const skills = interests.map((tag, index) => ({
+    ...tag,
+    id: `cbd8e3dc-22a3-4f48-a0b6-${String(index).padStart(12, '0')}`,
+    title: `Skill ${index}`,
+    type: 'SKILL' as const,
+  }))
+  let release: (() => void) | undefined
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    ...testAuthHandlers(testSession),
+    http.get('/api/v1/tags', async ({ request }) => {
+      const params = new URL(request.url).searchParams
+      if (!params.has('type')) {
+        await pending
+        return HttpResponse.json({ items: [...interests, ...skills], nextCursor: null })
+      }
+      const items = params.get('type') === 'INTEREST' ? interests : skills
+      if (params.get('q')) return HttpResponse.json({ items: items.slice(20), nextCursor: null })
+      return HttpResponse.json({ items: items.slice(0, 20), nextCursor: 'more' })
+    }),
+    ...testOwnProfileHandlers(testSession.account.userId).handlers,
+  )
+  const { user } = open('/profile/edit')
+  const group = within(await screen.findByRole('group', { name: 'Интересы (0/10)' }))
+  await group.findByRole('button', { name: 'Interest 0' })
+  expect(group.getAllByRole('button', { name: /^Interest / })).toHaveLength(20)
+  expect(group.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
+  for (const label of ['Имя', 'Фамилия', 'Институт', 'Учебная группа', 'Курс']) {
+    const field = screen.getByLabelText(label)
+    expect(field).toBeDisabled()
+    await user.click(field)
+    expect(field).not.toHaveFocus()
+  }
+  await user.click(group.getByRole('button', { name: 'Interest 0' }))
+  expect(group.getByRole('button', { name: 'Убрать Interest 0' })).toBeVisible()
+  expect(group.getByRole('button', { name: 'Interest 1' })).toBeVisible()
+  for (let index = 1; index < 10; index++) {
+    await user.click(group.getByRole('button', { name: `Interest ${index}` }))
+  }
+  const skillGroup = within(screen.getByRole('group', { name: 'Hard skills (0/10)' }))
+  for (let index = 0; index < 10; index++) {
+    await user.click(skillGroup.getByRole('button', { name: `Skill ${index}` }))
+  }
+  expect(screen.getByRole('group', { name: 'Интересы (10/10)' })).toBeVisible()
+  expect(screen.getByRole('group', { name: 'Hard skills (10/10)' })).toBeVisible()
+  expect(group.getByRole('button', { name: 'Interest 10' })).toBeDisabled()
+  await user.click(group.getByRole('button', { name: 'Убрать Interest 0' }))
+  await user.type(group.getByLabelText('Поиск · Интересы'), 'Interest{Enter}')
+  await user.click(await group.findByRole('button', { name: 'Interest 21' }))
+  expect(group.getByRole('button', { name: 'Убрать Interest 21' })).toBeVisible()
+  release?.()
+})

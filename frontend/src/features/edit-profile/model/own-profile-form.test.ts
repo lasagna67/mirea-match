@@ -90,3 +90,22 @@ it('clears empty form contacts with null without trimming nonempty values', () =
   })
   expect(validateProfile({ ...values, telegram: '', portfolioUrl: '' })).toEqual({})
 })
+
+it('limits interests and skills independently and preserves the goal limit', () => {
+  const tags = Array.from({ length: 21 }, (_, index) => ({
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Tag ${index}`,
+    type: index < 10 ? ('INTEREST' as const) : ('SKILL' as const),
+    scope: 'GLOBAL' as const,
+  }))
+  const values = { ...toForm(profile), tagIds: tags.slice(0, 20).map(({ id }) => id) }
+  expect(validateProfile(values, tags)).toEqual({})
+  expect(validateProfile({ ...values, tagIds: tags.slice(10).map(({ id }) => id) }, tags)).toEqual({
+    tagIds: 'Выберите не более 10 интересов и 10 навыков.',
+  })
+  expect(
+    validateProfile({ ...values, goalIds: tags.slice(0, 4).map(({ id }) => id) }, tags),
+  ).toEqual({
+    goalIds: 'Выберите не более 3 значений.',
+  })
+})

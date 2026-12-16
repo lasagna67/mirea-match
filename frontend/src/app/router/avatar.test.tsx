@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { testSession } from '@/app/mocks/handlers/auth'
 import { profileFailure, testOwnProfileHandlers } from '@/app/mocks/handlers/own-profile'
-import { AvatarEditor } from '@/features/edit-avatar'
+import { AvatarEditor, ProfileMediaEditor } from '@/features/edit-avatar'
 import { useOwnProfile } from '@/entities/profile'
 import {
   logoutSession,
@@ -66,7 +66,11 @@ async function setup(avatarUrl: string | null = currentUrl) {
   const file = new File(['abc'], 'avatar.png', { type: 'image/png' })
   expect(input).toBeEnabled()
   await view.user.upload(input, file)
-  expect(screen.getByRole('img', { name: 'Предпросмотр фотографии' })).toBeVisible()
+  const preview = screen.getByRole('img', { name: 'Предпросмотр фотографии' })
+  expect(preview).toBeVisible()
+  expect(
+    within(preview.parentElement!).getByRole('button', { name: 'Загрузить фотографию' }),
+  ).toBeVisible()
   return { ...view, fixture, file }
 }
 
@@ -269,3 +273,36 @@ it.each(['user', 'logout', 'switch'] as const)(
     }
   },
 )
+
+it('places the upload box in the photo grid', () => {
+  const profile = {
+    ...testOwnProfileHandlers(userId).profile,
+    userId,
+    state: 'INCOMPLETE' as const,
+    photos: [{ id: userId, position: 1, url: currentUrl }],
+    privacy: {
+      discoveryEnabled: true,
+      showAcademicGroup: false,
+      profileAccess: 'MATCHES_ONLY' as const,
+    },
+  }
+  renderWithProviders(<ProfileMediaEditor profile={profile} />)
+  const photos = screen.getByRole('region', { name: 'Фотографии' })
+  const input = within(photos).getByLabelText('Загрузить фото')
+  expect(input.closest('section')?.parentElement).toHaveClass('grid-cols-3')
+})
+
+it('does not offer a fourth photo upload', async () => {
+  const fixture = testOwnProfileHandlers(userId)
+  renderWithProviders(
+    <ProfileMediaEditor
+      profile={{
+        ...fixture.profile,
+        photos: [1, 2, 3].map((position) => ({ id: userId, position, url: currentUrl })),
+      }}
+    />,
+  )
+  const photos = within(screen.getByRole('region', { name: 'Фотографии' }))
+  expect(photos.getAllByRole('img')).toHaveLength(3)
+  expect(photos.queryByLabelText('Загрузить фото')).not.toBeInTheDocument()
+})

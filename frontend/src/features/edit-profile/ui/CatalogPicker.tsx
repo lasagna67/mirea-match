@@ -13,7 +13,6 @@ type Props = {
   kind: CatalogKind
   label: string
   limit: number
-  maxTotalReached?: boolean
   type?: TagType
   demoRole?: Role
   canCreate: boolean
@@ -29,7 +28,6 @@ export function CatalogPicker({
   kind,
   label,
   limit,
-  maxTotalReached,
   type,
   demoRole,
   canCreate,
@@ -47,11 +45,12 @@ export function CatalogPicker({
   const saved = useCatalogTitles(userId, kind, initialIds, demoRole)
   const create = useCreateCatalogTerm(userId, target, demoRole)
   const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
+  const visibleItems = kind === 'tags' && !search ? items.slice(0, 20) : items
   const titles = new Map(
     [...items, ...(saved.data ?? []), ...chosen].map((term) => [term.id, term.title]),
   )
   const title = input.trim()
-  const full = maxTotalReached || ids.length >= limit
+  const full = ids.length >= limit
   const tooLong = [...title].length > 80
 
   function select(term: CatalogTerm) {
@@ -166,7 +165,7 @@ export function CatalogPicker({
         <p className="text-sm text-secondary">Ничего не найдено</p>
       )}
       <div className="flex flex-wrap gap-2" data-catalog-results>
-        {items
+        {visibleItems
           .filter(({ id }) => !ids.includes(id))
           .map((term) => (
             <Button
@@ -181,7 +180,7 @@ export function CatalogPicker({
             </Button>
           ))}
       </div>
-      {catalog.hasNextPage && (
+      {catalog.hasNextPage && (kind !== 'tags' || Boolean(search)) && (
         <Button
           size="sm"
           variant="secondary"

@@ -68,7 +68,24 @@ export function useCatalogTitles(
   ids: string[],
   demoRole?: Role,
 ) {
-  return useQuery({
+  const cache = useQueryClient()
+  return useQuery<CatalogTerm[]>({
+    // Reuse known terms while a changed selection resolves its titles.
+    placeholderData: (previous) => {
+      const known = cache.getQueriesData<CatalogTerm[] | { pages: { items: CatalogTerm[] }[] }>({
+        queryKey: catalogKey(userId, kind),
+      })
+      const terms = new Map<string, CatalogTerm>()
+      for (const [, data] of known) {
+        for (const term of Array.isArray(data)
+          ? data
+          : (data?.pages.flatMap((page) => page.items) ?? []))
+          terms.set(term.id, term)
+      }
+      for (const term of previous ?? []) terms.set(term.id, term)
+      const selected = ids.flatMap((id) => (terms.has(id) ? [terms.get(id)!] : []))
+      return selected.length || !ids.length ? selected : undefined
+    },
     queryKey: [...catalogKey(userId, kind), 'selected', ids],
     enabled: ids.length > 0,
     queryFn: ({ signal }) => getCatalogTitles(kind, ids, signal, demoRole),

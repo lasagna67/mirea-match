@@ -43,13 +43,13 @@ export function OwnProfileForm({
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState({ INTEREST: false, SKILL: false, goals: false })
   const locked = useRef(false)
-  const validation = validateProfile(values)
   const mutation = useSaveOwnProfile(userId, demoRole)
   const loggingOut = useSessionStore((state) => state.loggingOut)
   const accountRole = useSessionStore((state) => state.account?.role)
   const canCreate = demoRole ? demoRole === 'admin' : accountRole === 'ADMIN'
   const selected = useCatalogTitles(userId, 'tags', values.tagIds, demoRole)
   const tags = (selected.data ?? []).filter((term) => 'type' in term)
+  const validation = validateProfile(values, tags)
   const { fields: progress, isComplete: complete } = getProfileCompletion({
     photos: profile.photos ?? [],
     bio: validation.bio ? '' : values.bio,
@@ -158,6 +158,8 @@ export function OwnProfileForm({
                   label={label}
                   value={profile[name]?.toString() ?? ''}
                   readOnly
+                  disabled
+                  className="disabled:opacity-100"
                 />
               ))}
             </div>
@@ -226,7 +228,6 @@ export function OwnProfileForm({
                     type={type}
                     label={label}
                     limit={10}
-                    maxTotalReached={values.tagIds.length >= 10}
                     ids={ids}
                     initialIds={ids}
                     error={errors.tagIds}

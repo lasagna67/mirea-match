@@ -1,3 +1,5 @@
+import type { Tag } from '@/entities/catalog'
+
 import { validateProfileContacts } from '@/entities/profile'
 import type { OwnProfile, ProfilePatch, ProfileReplace } from '@/entities/profile'
 
@@ -56,7 +58,7 @@ export function toPatch(values: FormValues, profile: OwnProfile): ProfilePatch {
   return patch
 }
 
-export function validateProfile(values: FormValues): ProfileFormErrors {
+export function validateProfile(values: FormValues, tags: readonly Tag[] = []): ProfileFormErrors {
   const errors: ProfileFormErrors = {}
   if ([...values.bio.trim()].length > profileBioLimit) errors.bio = 'Максимум 1000 символов.'
   Object.assign(
@@ -67,7 +69,7 @@ export function validateProfile(values: FormValues): ProfileFormErrors {
     }),
   )
   for (const [name, max] of [
-    ['tagIds', 10],
+    ['tagIds', 20],
     ['goalIds', 3],
   ] as const) {
     const ids = values[name]
@@ -78,6 +80,14 @@ export function validateProfile(values: FormValues): ProfileFormErrors {
     ) {
       errors[name] = 'Выберите уникальные значения из справочника.'
     }
+  }
+  if (
+    ['INTEREST', 'SKILL'].some(
+      (type) =>
+        tags.filter((tag) => values.tagIds.includes(tag.id) && tag.type === type).length > 10,
+    )
+  ) {
+    errors.tagIds = 'Выберите не более 10 интересов и 10 навыков.'
   }
   return errors
 }
