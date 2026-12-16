@@ -50,7 +50,8 @@ export function useCatalog(
         signal,
         demoRole,
       ),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    getNextPageParam: (page, _pages, _cursor, cursors) =>
+      page.nextCursor && !cursors.includes(page.nextCursor) ? page.nextCursor : undefined,
   })
 }
 

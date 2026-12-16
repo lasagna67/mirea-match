@@ -1,5 +1,5 @@
-import { Plus, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import { Plus, RefreshCw, Search, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useCatalog, useCatalogTitles, useCreateCatalogTerm } from '@/entities/catalog'
 import type { Role } from '@/entities/session'
@@ -17,14 +17,21 @@ type Props = {
   demoRole?: Role
   canCreate?: boolean
   disabled?: boolean
-  initialLimit?: number
-  keepPreviousResults?: boolean
   ids: string[]
   initialIds?: string[]
   initialTerms?: Pick<CatalogTerm, 'id' | 'title'>[]
   error?: string
   onChange: (ids: string[]) => void
   onCreating?: (creating: boolean) => void
+}
+
+const batchSize = 10
+
+function availableTerms(pages: { items: CatalogTerm[] }[], ids: string[]) {
+  const unique = new Map(
+    pages.flatMap(({ items }) => items.map((term) => [term.id, term] as const)),
+  )
+  return [...unique.values()].filter(({ id }) => !ids.includes(id))
 }
 
 export function CatalogPicker({
@@ -36,8 +43,6 @@ export function CatalogPicker({
   demoRole,
   canCreate = false,
   disabled = false,
-  initialLimit,
-  keepPreviousResults = false,
   ids,
   initialIds = [],
   initialTerms = [],
@@ -48,18 +53,58 @@ export function CatalogPicker({
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<CatalogTerm[]>([])
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set())
+  const [previousResults, setPreviousResults] = useState<CatalogTerm[]>([])
+  const [heldResults, setHeldResults] = useState<CatalogTerm[]>()
+  const refreshRequest = useRef<symbol | undefined>(undefined)
   const target = kind === 'tags' ? { kind, type } : { kind }
-  const catalog = useCatalog(userId, target, search, demoRole, keepPreviousResults)
+  const catalog = useCatalog(userId, target, search, demoRole, true)
   const saved = useCatalogTitles(userId, kind, initialIds, demoRole)
   const create = useCreateCatalogTerm(userId, target, demoRole)
-  const items = catalog.data?.pages.flatMap((page) => page.items) ?? []
-  const available = items.filter(({ id }) => !ids.includes(id))
-  const visibleItems =
-    kind === 'tags' && !search
-      ? initialLimit === undefined
-        ? items.slice(0, 20).filter(({ id }) => !ids.includes(id))
-        : available.slice(0, initialLimit)
-      : available
+  const pages = catalog.data?.pages ?? []
+  const items = pages.flatMap((page) => page.items)
+  const available = availableTerms(pages, ids)
+  const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, isPlaceholderData } =
+    catalog
+  const remaining =
+    !hasNextPage && available.length <= batchSize
+      ? available
+      : available.filter(({ id }) => !seen.has(id))
+  const visibleItems = (
+    isPlaceholderData ? previousResults : (heldResults ?? remaining.slice(0, batchSize))
+  ).filter(({ id }) => !ids.includes(id))
+
+  useEffect(
+    () => () => {
+      refreshRequest.current = undefined
+    },
+    [],
+  )
+
+  useEffect(() => {
+    // Look ahead when a short page alone does not tell us whether refresh is needed.
+    if (
+      available.length <= batchSize &&
+      hasNextPage &&
+      !isFetching &&
+      !isFetchNextPageError &&
+      !isPlaceholderData &&
+      !refreshRequest.current
+    ) {
+      void fetchNextPage({ cancelRefetch: false })
+    }
+  }, [
+    available.length,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    isPlaceholderData,
+  ])
+
+  const canRefresh = Boolean(
+    heldResults || available.length > visibleItems.length || isFetchNextPageError,
+  )
   const titles = new Map(
     [...initialTerms, ...items, ...(saved.data ?? []), ...chosen].map((term) => [
       term.id,
@@ -70,9 +115,47 @@ export function CatalogPicker({
   const full = ids.length >= limit
   const tooLong = [...title].length > 80
 
+  function changeSearch(value: string) {
+    if (value === search) return
+    refreshRequest.current = undefined
+    setHeldResults(undefined)
+    setPreviousResults(visibleItems)
+    setSeen(new Set())
+    setSearch(value)
+  }
+
+  async function refresh() {
+    if (refreshRequest.current || isFetching || isPlaceholderData) return
+    const request = Symbol()
+    const previousIds = new Set([...seen, ...visibleItems.map(({ id }) => id)])
+    let next = available.filter(({ id }) => !previousIds.has(id))
+    let more = hasNextPage
+    refreshRequest.current = request
+    setHeldResults(visibleItems)
+    try {
+      while (next.length < batchSize && more) {
+        const result = await fetchNextPage({ cancelRefetch: false })
+        if (refreshRequest.current !== request || result.isFetchNextPageError) return
+        next = availableTerms(result.data?.pages ?? [], ids).filter(
+          ({ id }) => !previousIds.has(id),
+        )
+        more = result.hasNextPage
+      }
+      setSeen(next.length ? previousIds : new Set())
+    } finally {
+      if (refreshRequest.current === request) {
+        refreshRequest.current = undefined
+        setHeldResults(undefined)
+      }
+    }
+  }
+
   function select(term: CatalogTerm) {
     setChosen((terms) => [...terms.filter(({ id }) => id !== term.id), term])
-    if (!ids.includes(term.id) && !full) onChange([...ids, term.id])
+    if (!ids.includes(term.id) && !full) {
+      setSeen((previous) => new Set([...previous, term.id]))
+      onChange([...ids, term.id])
+    }
   }
 
   async function createTerm() {
@@ -80,7 +163,7 @@ export function CatalogPicker({
     try {
       select(await create.mutateAsync(title))
       setInput('')
-      setSearch('')
+      changeSearch('')
     } catch {
       // The mutation error is rendered beside the catalog input.
     } finally {
@@ -136,7 +219,7 @@ export function CatalogPicker({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault()
-              if (!tooLong) setSearch(title)
+              if (!tooLong) changeSearch(title)
             }
           }}
           endAdornment={
@@ -145,7 +228,7 @@ export function CatalogPicker({
               aria-label="Найти"
               className="size-10 p-0 lg:h-10"
               disabled={tooLong}
-              onClick={() => setSearch(title)}
+              onClick={() => changeSearch(title)}
             >
               <Search size={18} aria-hidden="true" />
             </Button>
@@ -199,19 +282,23 @@ export function CatalogPicker({
           </Button>
         ))}
       </div>
-      {!catalog.isPlaceholderData &&
-        catalog.hasNextPage &&
-        (kind !== 'tags' || Boolean(search)) && (
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={catalog.isFetchingNextPage}
-            disabled={catalog.isFetching}
-            onClick={() => void catalog.fetchNextPage()}
-          >
-            Ещё
-          </Button>
-        )}
+      {!isPlaceholderData && canRefresh && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="size-9 p-0 lg:h-9"
+          aria-label="Следующие варианты"
+          title="Следующие варианты"
+          disabled={isFetching || Boolean(heldResults)}
+          onClick={() => void refresh()}
+        >
+          <RefreshCw
+            size={16}
+            className={heldResults ? 'animate-spin' : undefined}
+            aria-hidden="true"
+          />
+        </Button>
+      )}
     </fieldset>
   )
 }

@@ -336,10 +336,17 @@ it('searches and loads the next catalog page using its opaque cursor', async () 
     privacy: { discoveryEnabled: true, showAcademicGroup: false, profileAccess: 'MATCHES_ONLY' },
   })
   const second = { ...testTag, id: 'cbd8e3dc-22a3-4f48-a0b5-d35b8b8dfc94', title: 'Go RPC' }
+  const firstBatch = Array.from({ length: 11 }, (_, index) => ({
+    ...testTag,
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Go ${index}`,
+  }))
   const cursor = 'a-next-cursor'
+  let release: (() => void) | undefined
+  const pause = new Promise<void>((resolve) => (release = resolve))
   server.use(
     ...testAuthHandlers(testSession),
-    http.get('/api/v1/tags', ({ request }) => {
+    http.get('/api/v1/tags', async ({ request }) => {
       const params = new URL(request.url).searchParams
       if (params.get('type') === 'INTEREST')
         return HttpResponse.json({ items: [testInterest], nextCursor: null })
@@ -352,18 +359,61 @@ it('searches and loads the next catalog page using its opaque cursor', async () 
         return HttpResponse.json({ items: [testTag], nextCursor: null })
       }
       expect(params.get('q')).toBe('Go')
-      if (!params.has('cursor')) return HttpResponse.json({ items: [testTag], nextCursor: cursor })
+      if (!params.has('cursor')) return HttpResponse.json({ items: firstBatch, nextCursor: cursor })
       expect(params.get('cursor')).toBe(cursor)
-      return HttpResponse.json({ items: [second], nextCursor: null })
+      await pause
+      return HttpResponse.json({ items: [firstBatch[0], second], nextCursor: null })
     }),
     ...fixture.handlers,
   )
   const { user } = open('/profile/edit')
   await screen.findByRole('button', { name: /^Go$/ })
   await user.type(screen.getByLabelText('Поиск · Hard skills'), 'Go{Enter}')
-  await user.click(await screen.findByRole('button', { name: 'Ещё' }))
-  await user.click(await screen.findByRole('button', { name: 'Go RPC' }))
+  const picker = within(screen.getByRole('group', { name: 'Hard skills (0/10)' }))
+  await picker.findByRole('button', { name: 'Go 0' })
+  const refresh = picker.getByRole('button', { name: 'Следующие варианты' })
+  await user.click(refresh)
+  try {
+    await waitFor(() => expect(refresh).toBeDisabled())
+    expect(picker.getByRole('button', { name: 'Go 0' })).toBeVisible()
+    expect(picker.queryByRole('button', { name: 'Go 10' })).not.toBeInTheDocument()
+  } finally {
+    release?.()
+  }
+  expect(await picker.findByRole('button', { name: 'Go RPC' })).toBeVisible()
+  expect(picker.queryByRole('button', { name: 'Go 0' })).not.toBeInTheDocument()
+  await user.click(refresh)
+  expect(picker.getByRole('button', { name: 'Go 0' })).toBeVisible()
+  expect(picker.queryByRole('button', { name: 'Go RPC' })).not.toBeInTheDocument()
+  await user.click(refresh)
+  await user.click(picker.getByRole('button', { name: 'Go RPC' }))
   expect(screen.getByRole('button', { name: 'Убрать Go RPC' })).toBeVisible()
+})
+
+it('replaces the onboarding goal batch and keeps selected goals visible', async () => {
+  const account = { ...testSession.account, profileState: 'INCOMPLETE' } as const
+  const goals = Array.from({ length: 12 }, (_, index) => ({
+    ...testGoal,
+    id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
+    title: `Цель ${index}`,
+  }))
+  server.use(
+    ...testAuthHandlers({ ...testSession, account }),
+    http.get('/api/v1/goals', () => HttpResponse.json({ items: goals, nextCursor: null })),
+    ...testOwnProfileHandlers(account.userId).handlers,
+  )
+
+  const { user } = open('/onboarding')
+  const group = within(await screen.findByRole('group', { name: /^Цели/ }))
+  await user.click(await group.findByRole('button', { name: 'Цель 0' }))
+  expect(group.getAllByRole('button', { name: /^Цель / })).toHaveLength(10)
+  await user.click(group.getByRole('button', { name: 'Следующие варианты' }))
+  expect(group.getAllByRole('button', { name: /^Цель / })).toHaveLength(1)
+  expect(group.getByRole('button', { name: 'Цель 11' })).toBeVisible()
+  expect(group.getByRole('button', { name: 'Убрать Цель 0' })).toBeVisible()
+  await user.click(group.getByRole('button', { name: 'Следующие варианты' }))
+  expect(group.getByRole('button', { name: 'Цель 1' })).toBeVisible()
+  expect(group.queryByRole('button', { name: 'Цель 11' })).not.toBeInTheDocument()
 })
 
 it('preserves partial onboarding after a 401 and uses the rotated CSRF only on manual retry', async () => {
@@ -534,7 +584,9 @@ it.each(['create', 'edit'] as const)(
       release?.()
     }
 
-    await user.click(await picker.findByRole('button', { name: 'Тег 21' }))
+    const result = await picker.findByRole('button', { name: 'Тег 21' })
+    expect(picker.queryByRole('button', { name: 'Следующие варианты' })).not.toBeInTheDocument()
+    await user.click(result)
     expect(picker.queryByRole('button', { name: 'Тег 2' })).not.toBeInTheDocument()
     expect(picker.getByRole('button', { name: 'Убрать Тег 21' })).toBeVisible()
     expect(picker.getByRole('button', { name: 'Убрать Тег 1' })).toBeVisible()
@@ -968,7 +1020,7 @@ it('returns from a real public profile with search filters and candidate preserv
   ).toHaveAttribute('href', '/search?mode=TEAM&course=2')
 })
 
-it('keeps tag selections visible during requests and limits only the unsearched catalog', async () => {
+it('keeps tag selections visible during requests and limits available results', async () => {
   const interests = Array.from({ length: 22 }, (_, index) => ({
     ...testInterest,
     id: `cbd8e3dc-22a3-4f48-a0b5-${String(index).padStart(12, '0')}`,
@@ -994,6 +1046,8 @@ it('keeps tag selections visible during requests and limits only the unsearched 
       }
       const items = params.get('type') === 'INTEREST' ? interests : skills
       if (params.get('q')) return HttpResponse.json({ items: items.slice(20), nextCursor: null })
+      if (params.get('cursor') === 'more')
+        return HttpResponse.json({ items: items.slice(20), nextCursor: null })
       return HttpResponse.json({ items: items.slice(0, 20), nextCursor: 'more' })
     }),
     ...testOwnProfileHandlers(testSession.account.userId).handlers,
@@ -1001,8 +1055,8 @@ it('keeps tag selections visible during requests and limits only the unsearched 
   const { user } = open('/profile/edit')
   const group = within(await screen.findByRole('group', { name: 'Интересы (0/10)' }))
   await group.findByRole('button', { name: 'Interest 0' })
-  expect(group.getAllByRole('button', { name: /^Interest / })).toHaveLength(20)
-  expect(group.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
+  expect(group.getAllByRole('button', { name: /^Interest / })).toHaveLength(10)
+  expect(group.getByRole('button', { name: 'Следующие варианты' })).toBeVisible()
   for (const label of ['Имя', 'Фамилия', 'Институт', 'Учебная группа', 'Курс']) {
     const field = screen.getByLabelText(label)
     expect(field).toBeDisabled()

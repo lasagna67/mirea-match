@@ -181,8 +181,6 @@ export function EventForm({ role, accountId, event, onSaved }: EventFormProps) {
             kind="tags"
             label="Связанные теги"
             limit={10}
-            initialLimit={10}
-            keepPreviousResults
             demoRole={role}
             ids={draft.tagIds ?? []}
             initialTerms={event?.tags}
