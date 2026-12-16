@@ -23,7 +23,16 @@ type ChatContentProps = {
 function ChatContent({ role, chatId }: ChatContentProps) {
   const navigate = useNavigate()
 
-  const chat = useQuery(chatQueries.detail(role, chatId))
+  const chat = useQuery({
+    ...chatQueries.detail(role, chatId),
+    select: ({ chatId, participant, unreadCount, peerLastReadMessageId, readOnly }) => ({
+      chatId,
+      participant,
+      unreadCount,
+      peerLastReadMessageId,
+      readOnly,
+    }),
+  })
 
   function goBack() {
     navigate('/chats', {
@@ -102,7 +111,7 @@ function ChatContent({ role, chatId }: ChatContentProps) {
             </Button>
           </div>
         ) : chat.data ? (
-          <ChatThread key={chatId} role={role} chat={chat.data} />
+          <ChatThread role={role} chat={chat.data} />
         ) : null}
       </div>
     </section>
@@ -113,13 +122,13 @@ export function ChatPage() {
   const { chatId = '' } = useParams()
 
   const { role } = useChatSession()
-  const { deleted } = useChatConnection()
+  const deleted = useChatConnection((state) => state.deleted.has(chatId))
 
   if (!role) {
     return <Navigate to="/events" replace />
   }
 
-  if (!chatId || deleted.has(chatId)) {
+  if (!chatId || deleted) {
     return <Navigate to="/chats" replace />
   }
 

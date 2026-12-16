@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 import { Check, CheckCheck, Reply } from 'lucide-react'
 
 import { cn } from '@/shared/lib/cn'
@@ -12,10 +14,10 @@ type MessageBubbleProps = {
   replyTo?: ChatMessage
   replyAuthor?: string
 
-  onReply?: () => void
+  onReply?: (message: ChatMessage) => void
 }
 
-export function MessageBubble({
+export const MessageBubble = memo(function MessageBubble({
   message,
   isMine,
   read,
@@ -97,7 +99,7 @@ export function MessageBubble({
         <button
           type="button"
           aria-label="Ответить на сообщение"
-          onClick={onReply}
+          onClick={() => onReply(message)}
           className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Reply size={17} />
@@ -105,4 +107,4 @@ export function MessageBubble({
       )}
     </div>
   )
-}
+})

@@ -208,26 +208,80 @@ export class ChatTransport {
     pending.reject(new Error(message))
   }
 
-  private clearUnread(chatId: string) {
-    this.cache.setQueryData<Chat>(
-      chatKeys.detail(chatId),
-      (chat) => chat && { ...chat, unreadCount: 0 },
-    )
-    function update(page: ChatPage) {
-      return {
-        ...page,
-        items: page.items.map((chat) =>
-          chat.chatId === chatId ? { ...chat, unreadCount: 0 } : chat,
-        ),
+  private updateChatLists(update: (page: ChatPage) => ChatPage | undefined, reorder = false) {
+    for (const [key, data] of this.cache.getQueriesData<ChatPage | InfiniteData<ChatPage>>({
+      queryKey: chatKeys.lists(),
+    })) {
+      if (!data) continue
+      const pages = 'pages' in data ? data.pages : [data]
+      const updated = pages.map(update)
+      if (updated.every((page, index) => page === pages[index])) continue
+      if (
+        !updated.every((page): page is ChatPage => page !== undefined) ||
+        (reorder && (pages.length > 1 || this.cache.getQueryState(key)?.fetchStatus === 'fetching'))
+      ) {
+        void this.cache.invalidateQueries({ queryKey: key, exact: true })
+      } else {
+        this.cache.setQueryData(key, 'pages' in data ? { ...data, pages: updated } : updated[0])
       }
     }
-    this.cache.setQueriesData<ChatPage | InfiniteData<ChatPage>>(
-      { queryKey: chatKeys.lists() },
-      (data) => {
-        if (!data) return data
-        return 'pages' in data ? { ...data, pages: data.pages.map(update) } : update(data)
-      },
-    )
+  }
+
+  private clearUnread(chatId: string) {
+    const clear = (chat: Chat) =>
+      chat.chatId === chatId && chat.unreadCount ? { ...chat, unreadCount: 0 } : chat
+    const key = chatKeys.detail(chatId)
+    const chat = this.cache.getQueryData<Chat>(key)
+    if (chat?.unreadCount) this.cache.setQueryData(key, clear(chat))
+    this.updateChatLists((page) => {
+      const items = page.items.map(clear)
+      return items.every((chat, index) => chat === page.items[index]) ? page : { ...page, items }
+    })
+  }
+
+  private updateMessageSummary(message: ChatMessage, incoming: boolean, known: boolean) {
+    const { chatId, messageId, senderUserId, sentAt, text } = message
+    const sent = Date.parse(sentAt)
+    const lastMessage = { messageId, senderUserId, sentAt, text: [...text].slice(0, 250).join('') }
+    const activity = (chat: Chat) => Date.parse(chat.lastMessage?.sentAt ?? chat.createdAt)
+
+    function update(chat: Chat): Chat | undefined {
+      if (chat.lastMessage?.messageId === messageId) return chat
+      if (chat.lastMessage && sent <= activity(chat)) {
+        // REST resolves ordering and unread counts when the frame alone is ambiguous.
+        return known || (!incoming && sent < activity(chat)) ? chat : undefined
+      }
+      return { ...chat, lastMessage, unreadCount: (chat.unreadCount ?? 0) + Number(incoming) }
+    }
+
+    const key = chatKeys.detail(chatId)
+    const chat = this.cache.getQueryData<Chat>(key)
+    if (chat) {
+      const next = update(chat)
+      if (!next || this.cache.getQueryState(key)?.fetchStatus === 'fetching') {
+        void this.cache.invalidateQueries({ queryKey: key, exact: true })
+      } else if (next !== chat) {
+        this.cache.setQueryData(key, next)
+      }
+    }
+
+    this.updateChatLists((page) => {
+      const previous = page.items.find((item) => item.chatId === chatId)
+      // A frame cannot establish membership in a filtered list or update an opaque cursor.
+      if (!previous) return known ? page : undefined
+      const next = update(previous)
+      if (next === previous) return page
+      if (
+        !next ||
+        (page.nextCursor && page.items.at(-1) === previous) ||
+        page.items.some((item) => item !== previous && activity(item) === sent)
+      ) {
+        return undefined
+      }
+      const items = page.items.map((item) => (item === previous ? next : item))
+      items.sort((a, b) => activity(b) - activity(a))
+      return { ...page, items }
+    }, true)
   }
 
   read(chatId: string, lastReadMessageId: string) {
@@ -302,19 +356,28 @@ export class ChatTransport {
       case 'message.new':
       case 'message.ack': {
         const message = fromChatWire(event.payload)
-        this.cache.setQueryData<MessagePage>(
-          chatKeys.messages(chatId),
-          (page) => page && { ...page, items: mergeMessages(page.items, [message]) },
-        )
+        const key = chatKeys.messages(chatId)
+        const page = this.cache.getQueryData<MessagePage>(key)
+        const known = page?.items.some((item) => item.messageId === message.messageId) ?? false
+        if (page) {
+          const items = mergeMessages(page.items, [message])
+          if (
+            items.length !== page.items.length ||
+            items.some((item, index) => item !== page.items[index])
+          ) {
+            this.cache.setQueryData(key, { ...page, items })
+          }
+        }
+        this.updateMessageSummary(message, message.senderUserId !== identity.userId, known)
         this.settle(message, identity, event.type === 'message.ack' ? event.request_id : undefined)
-        void this.cache.invalidateQueries({ queryKey: chatKeys.lists() })
-        void this.cache.invalidateQueries({ queryKey: chatKeys.detail(chatId) })
         break
       }
       case 'message.read': {
         const { userId, lastReadMessageId, updatedAt } = event.payload
         if (userId === identity.userId) {
+          if (this.reads.get(chatId) === lastReadMessageId) return
           this.clearUnread(chatId)
+          void this.cache.invalidateQueries({ queryKey: chatKeys.lists() })
         } else {
           const time = Date.parse(updatedAt)
           const previous = this.receipts.get(chatId)
@@ -332,7 +395,6 @@ export class ChatTransport {
             (chat) => chat && { ...chat, peerLastReadMessageId: lastReadMessageId },
           )
         }
-        void this.cache.invalidateQueries({ queryKey: chatKeys.lists() })
         break
       }
       case 'typing.start':
