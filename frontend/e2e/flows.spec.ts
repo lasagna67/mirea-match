@@ -210,13 +210,14 @@ test('saves notification preferences through MSW', async ({ page }) => {
   await login(page)
   await page.getByRole('link', { name: 'Профиль' }).click()
   await page.getByRole('link', { name: 'Настройки' }).click()
-  const setting = page.getByRole('switch', { name: 'Новые сообщения' })
+  const setting = page.getByRole('switch', { name: 'Новые мероприятия' })
   await expect(setting).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('switch', { name: 'Новые сообщения' })).toHaveCount(0)
 
   const [response] = await Promise.all([
     page.waitForResponse(
       (response) =>
-        response.url().includes('/api/v1/me/notification-settings/') &&
+        response.url().endsWith('/api/v1/me/notification-settings/new_event') &&
         response.request().method() === 'PUT',
     ),
     setting.click(),

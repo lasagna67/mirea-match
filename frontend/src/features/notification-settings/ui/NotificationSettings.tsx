@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import { Switch } from '@/shared/ui/switch'
 
-const categories: NotificationCategoryCode[] = ['new_match', 'new_message', 'new_event', 'new_like']
+const categories: NotificationCategoryCode[] = ['new_match', 'new_event', 'new_like']
 
 export function NotificationSettings() {
   const accountId = useSessionStore((state) => state.account?.userId ?? '')

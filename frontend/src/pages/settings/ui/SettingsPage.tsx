@@ -141,6 +141,8 @@ export function SettingsPage() {
   }
 
   const privacy = profile.data?.privacy
+  const notificationItems =
+    notifications.data?.items.filter((item) => item.categoryCode !== 'new_message') ?? []
 
   const isSaving = updatePrivacy.isPending || updateNotification.isPending
 
@@ -269,9 +271,9 @@ export function SettingsPage() {
                 Повторить
               </Button>
             </div>
-          ) : notifications.data?.items.length ? (
+          ) : notificationItems.length ? (
             <div className="divide-y divide-border">
-              {notifications.data.items.map((setting) => (
+              {notificationItems.map((setting) => (
                 <SettingRow
                   key={setting.categoryCode}
                   title={setting.title}
