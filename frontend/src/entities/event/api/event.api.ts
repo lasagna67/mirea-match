@@ -68,6 +68,17 @@ export const eventApi = {
     })
   },
 
+  async rejectMember(
+    eventId: operations['rejectEventMember']['parameters']['path']['eventId'],
+    studentId: operations['rejectEventMember']['parameters']['path']['studentId'],
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await apiClient.delete<void>(
+      `/events/${encodeURIComponent(eventId)}/members/${encodeURIComponent(studentId)}`,
+      { signal, headers: demoHeaders() },
+    )
+  },
+
   async create(
     input: operations['createEvent']['requestBody']['content']['application/json'],
     role?: string,

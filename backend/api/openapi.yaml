@@ -2413,7 +2413,8 @@ paths:
       - Event
       operationId: joinEvent
       summary: Вступить в мероприятие
-      description: Создаётся не больше одной связи eventId/userId. Повтор для активного мероприятия возвращает 204.
+      description: Создаётся не больше одной связи eventId/userId. Повтор для действующего участника возвращает 204.
+        Если участие ранее отклонил автор мероприятия, повторная запись возвращает 409.
         Для завершившегося мероприятия возвращается 404.
       x-status: agreed
       security:
@@ -2456,8 +2457,8 @@ paths:
       - Event
       operationId: leaveEvent
       summary: Покинуть мероприятие
-      description: Повтор для активного мероприятия возвращает 204. Для завершившегося мероприятия возвращается
-        404.
+      description: Повтор для активного мероприятия возвращает 204. Статус REJECTED сохраняется при выходе.
+        Для завершившегося мероприятия возвращается 404.
       x-status: agreed
       security:
       - sessionCookie: []
@@ -2494,6 +2495,49 @@ paths:
           уже существует.
       x-allowed-roles:
       - STUDENT
+  /events/{eventId}/members/{studentId}:
+    delete:
+      tags:
+      - Event
+      operationId: rejectEventMember
+      summary: Исключить студента из мероприятия
+      description: Доступно преподавателю, который создал мероприятие. Участие получает статус REJECTED,
+        который запрещает студенту записаться на это же мероприятие снова.
+        Если действующего участия уже нет, запрос также возвращает 204.
+      x-status: agreed
+      x-allowed-roles:
+      - TEACHER
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      parameters:
+      - name: eventId
+        in: path
+        description: UUID мероприятия.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+      - name: studentId
+        in: path
+        description: UUID студента.
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+      responses:
+        '204':
+          description: Студент не состоит в мероприятии.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /events/{eventId}/members/{studentId}/chat:
     post:
       tags:
@@ -4437,6 +4481,9 @@ components:
           maxItems: 5
         joined:
           type: boolean
+        rejected:
+          type: boolean
+          description: Организатор отклонил заявку текущего пользователя на это мероприятие.
         tags:
           type: array
           items:

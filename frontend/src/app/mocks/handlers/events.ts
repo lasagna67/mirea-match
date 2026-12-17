@@ -12,6 +12,7 @@ import {
   mockEventCreates,
   mockEventMembers,
   mockEvents,
+  mockRejectedMembers,
 } from '../data/events'
 import { notifyMockUser } from '../data/notifications'
 import { mockPage } from '../data/page'
@@ -118,6 +119,9 @@ async function changeMembership(request: Request, id: string, joined: boolean) {
   if (!event) return notFound()
   const members = eventMembers(id)
   const student = mockProfiles.student.userId
+  if (joined && mockRejectedMembers.get(id)?.has(student)) {
+    return mockProfileError(409, 'CONFLICT', 'Организатор отклонил вашу заявку')
+  }
   if (joined && !members.has(student)) {
     members.set(student, new Date().toISOString())
   } else if (!joined) {
@@ -215,9 +219,12 @@ export const eventHandlers = [
   }),
   http.get(`${endpoint}/:eventId`, ({ request, params }) => {
     const event = findActiveEvent(String(params.eventId))
-    return event
-      ? HttpResponse.json(view(event, mockProfiles[mockDemoRole(request) ?? 'student'].userId))
-      : notFound()
+    if (!event) return notFound()
+    const viewer = mockProfiles[mockDemoRole(request) ?? 'student'].userId
+    return HttpResponse.json({
+      ...view(event, viewer),
+      rejected: mockRejectedMembers.get(event.eventId)?.has(viewer),
+    })
   }),
   http.get(`${endpoint}/:eventId/members`, ({ request, params }) => {
     const event = findActiveEvent(String(params.eventId))
@@ -257,6 +264,19 @@ export const eventHandlers = [
   http.delete(`${endpoint}/:eventId/members/me`, ({ request, params }) =>
     changeMembership(request, String(params.eventId), false),
   ),
+  http.delete(`${endpoint}/:eventId/members/:studentId`, ({ request, params }) => {
+    if (mockDemoRole(request) !== 'teacher') return forbidden()
+    const event = findActiveEvent(String(params.eventId))
+    if (!event) return notFound()
+    if (event.organizer.userId !== mockProfiles.teacher.userId) return forbidden()
+    const studentId = String(params.studentId)
+    if (eventMembers(event.eventId).delete(studentId)) {
+      const rejected = mockRejectedMembers.get(event.eventId) ?? new Set<string>()
+      rejected.add(studentId)
+      mockRejectedMembers.set(event.eventId, rejected)
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.post(endpoint, ({ request }) => saveEvent(request)),
   http.patch(`${endpoint}/:eventId`, ({ request, params }) =>
     saveEvent(request, String(params.eventId)),
@@ -269,6 +289,7 @@ export const eventHandlers = [
     if (event.organizer.userId !== mockProfiles[role].userId) return forbidden()
     mockEvents.items.splice(mockEvents.items.indexOf(event), 1)
     mockEventMembers.delete(event.eventId)
+    mockRejectedMembers.delete(event.eventId)
     syncEventTag({ ...event, isTag: false })
     return new HttpResponse(null, { status: 204 })
   }),

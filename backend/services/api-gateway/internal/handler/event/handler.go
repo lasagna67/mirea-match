@@ -16,6 +16,7 @@ type Backend interface {
 	ListEventMembers(ctx context.Context, userID, eventID string, pagination httpinput.Pagination) (MemberPage, error)
 	JoinEvent(ctx context.Context, userID, eventID string) error
 	LeaveEvent(ctx context.Context, userID, eventID string) error
+	RejectEventMember(ctx context.Context, authorID, eventID, studentID string) error
 }
 
 type MemberChatBackend interface {
@@ -42,5 +43,6 @@ func (h Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/events/{eventId}/members", h.listMembers)
 	mux.HandleFunc("PUT /api/v1/events/{eventId}/members/me", middleware.RequireCSRF(h.join))
 	mux.HandleFunc("DELETE /api/v1/events/{eventId}/members/me", middleware.RequireCSRF(h.leave))
+	mux.HandleFunc("DELETE /api/v1/events/{eventId}/members/{studentId}", middleware.RequireCSRF(h.rejectMember))
 	mux.HandleFunc("POST /api/v1/events/{eventId}/members/{studentId}/chat", requireOrganizer(middleware.RequireCSRF(h.openMemberChat)))
 }

@@ -26,6 +26,7 @@ func TestEventError(t *testing.T) {
 		{domain.ErrIdentityRequired, codes.Unauthenticated, "verified user ID is required", ""},
 		{domain.ErrInvalidRequest, codes.InvalidArgument, "invalid event request", ""},
 		{domain.ErrEventNotFound, codes.NotFound, "event not found", ""},
+		{domain.ErrMemberRejected, codes.FailedPrecondition, "event participation was rejected", ""},
 		{domain.ErrForbidden, codes.PermissionDenied, "event operation forbidden", ""},
 		{domain.ErrIdempotencyConflict, codes.AlreadyExists, "idempotency key already used for a different payload", ""},
 		{domain.ErrTagFilteringUnsupported, codes.InvalidArgument, "event tag filtering is unavailable", "tagId"},

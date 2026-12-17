@@ -506,15 +506,35 @@ export interface paths {
         get?: never;
         /**
          * Вступить в мероприятие
-         * @description Создаётся не больше одной связи eventId/userId. Повтор для активного мероприятия возвращает 204. Для завершившегося мероприятия возвращается 404.
+         * @description Создаётся не больше одной связи eventId/userId. Повтор для действующего участника возвращает 204. Если участие ранее отклонил автор мероприятия, повторная запись возвращает 409. Для завершившегося мероприятия возвращается 404.
          */
         put: operations["joinEvent"];
         post?: never;
         /**
          * Покинуть мероприятие
-         * @description Повтор для активного мероприятия возвращает 204. Для завершившегося мероприятия возвращается 404.
+         * @description Повтор для активного мероприятия возвращает 204. Статус REJECTED сохраняется при выходе. Для завершившегося мероприятия возвращается 404.
          */
         delete: operations["leaveEvent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{eventId}/members/{studentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Исключить студента из мероприятия
+         * @description Доступно преподавателю, который создал мероприятие. Участие получает статус REJECTED, который запрещает студенту записаться на это же мероприятие снова. Если действующего участия уже нет, запрос также возвращает 204.
+         */
+        delete: operations["rejectEventMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1189,6 +1209,8 @@ export interface components {
             memberCount: number;
             memberPreviews?: components["schemas"]["PublicUserPreview"][];
             joined: boolean;
+            /** @description Организатор отклонил заявку текущего пользователя на это мероприятие. */
+            rejected?: boolean;
             tags?: components["schemas"]["Tag"][];
             description: string;
             /** @description Создаёт/синхронизирует событийный тег в Profile. */
@@ -3388,6 +3410,35 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    rejectEventMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID мероприятия. */
+                eventId: components["schemas"]["Id"];
+                /** @description UUID студента. */
+                studentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Студент не состоит в мероприятии. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };

@@ -40,7 +40,7 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const { accountId, demoRole, canManage, canJoin } = useEventViewer(real)
+  const { accountId, demoRole, canManage, canJoin, isTeacher } = useEventViewer(real)
 
   const cache = useQueryClient()
   const removal = useMutation({
@@ -223,10 +223,12 @@ export function EventDetailsPage({ real = false }: { real?: boolean }) {
                 </div>
 
                 <EventMembers
+                  key={event.data.eventId}
                   eventId={event.data.eventId}
                   accountId={accountId}
                   demoRole={demoRole}
                   canOpenChat={canEdit}
+                  canReject={canEdit && isTeacher}
                 />
               </Card>
             </aside>

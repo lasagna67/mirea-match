@@ -47,6 +47,7 @@ type Tag struct {
 type Detail struct {
 	Card
 	Description string `json:"description"`
+	Rejected    bool   `json:"rejected,omitempty"`
 }
 
 type MemberPage struct {

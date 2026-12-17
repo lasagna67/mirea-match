@@ -8,6 +8,7 @@ export function useEventViewer(real: boolean) {
   return {
     accountId: activeAccount?.userId,
     demoRole: real ? undefined : (demoRole ?? undefined),
+    isTeacher: real ? activeAccount?.role === 'TEACHER' : demoRole === 'teacher',
     canManage: real
       ? activeAccount?.role === 'TEACHER' || activeAccount?.role === 'ADMIN'
       : demoRole === 'admin' || demoRole === 'teacher',

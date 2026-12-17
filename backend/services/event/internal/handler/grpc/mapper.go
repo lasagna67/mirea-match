@@ -35,7 +35,9 @@ func toEventList(page service.EventPage) *eventv1.ListEventsResponse {
 }
 
 func toEventDetail(detail domain.EventDetail) *eventv1.EventDetail {
-	return &eventv1.EventDetail{Card: toEventCard(detail.EventCard), Description: detail.Description}
+	return &eventv1.EventDetail{
+		Card: toEventCard(detail.EventCard), Description: detail.Description, Rejected: detail.Rejected,
+	}
 }
 
 func toEventCard(item domain.EventCard) *eventv1.EventCard {

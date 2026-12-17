@@ -21,6 +21,14 @@ func (organizerStub) OrganizerName(context.Context, string) (string, error) {
 	return "Organizer", nil
 }
 
+func (organizerStub) ResolveTags(_ context.Context, _, _ string, ids []string) ([]domain.Tag, error) {
+	tags := make([]domain.Tag, 0, len(ids))
+	for _, id := range ids {
+		tags = append(tags, domain.Tag{ID: id, Title: "Test tag", Scope: "SYSTEM"})
+	}
+	return tags, nil
+}
+
 func TestEventLifecycleWithPostgres(t *testing.T) {
 	dsn := os.Getenv("EVENT_TEST_POSTGRES_DSN")
 	if dsn == "" {
@@ -237,9 +245,64 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 		}
 	}
 	detail, err := events.GetEvent(ctx, member, id)
-	if err != nil || detail.Joined || detail.MemberCount != 0 {
+	if err != nil || detail.Joined || detail.Rejected || detail.MemberCount != 0 {
 		t.Fatalf("after leaving: %+v, %v", detail, err)
 	}
+
+	t.Run("only the teacher who owns the event can reject a member", func(t *testing.T) {
+		student := domain.Actor{ID: member, Roles: []string{"STUDENT"}}
+		if err := events.JoinEvent(ctx, student, id); err != nil {
+			t.Fatal(err)
+		}
+		for _, denied := range []domain.Actor{
+			{ID: member, Roles: []string{"TEACHER"}},
+			{ID: owner, Roles: []string{"ADMIN"}},
+		} {
+			if err := events.RejectEventMember(ctx, denied, id, member); !errors.Is(err, domain.ErrForbidden) {
+				t.Fatalf("expected forbidden for %+v, got %v", denied, err)
+			}
+		}
+		if joined, err := events.CheckMembership(ctx, member, id); err != nil || !joined {
+			t.Fatalf("membership after forbidden attempts: joined=%t, err=%v", joined, err)
+		}
+		for range 2 {
+			if err := events.RejectEventMember(ctx, actor, id, member); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := events.JoinEvent(ctx, student, id); !errors.Is(err, domain.ErrMemberRejected) {
+			t.Fatalf("reapply after rejection: %v", err)
+		}
+		if err := events.LeaveEvent(ctx, student, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := events.JoinEvent(ctx, student, id); !errors.Is(err, domain.ErrMemberRejected) {
+			t.Fatalf("reapply after leaving: %v", err)
+		}
+		var status string
+		err := pool.QueryRow(ctx, "SELECT status FROM event_members WHERE event_id=$1::text::uuid AND user_id=$2::text::uuid", id, member).Scan(&status)
+		if err != nil || status != "REJECTED" {
+			t.Fatalf("stored membership status: %q, err=%v", status, err)
+		}
+		if joined, err := events.CheckMembership(ctx, member, id); err != nil || joined {
+			t.Fatalf("membership after rejection: joined=%t, err=%v", joined, err)
+		}
+		if err := events.CheckMemberChat(ctx, actor, id, member); !errors.Is(err, domain.ErrEventNotFound) {
+			t.Fatalf("chat with rejected member: %v", err)
+		}
+		if members, err := store.ListMemberships(ctx, id, service.MemberQuery{Limit: 2}); err != nil || len(members) != 0 {
+			t.Fatalf("members after rejection: %+v, %v", members, err)
+		}
+		if detail, err := events.GetEvent(ctx, member, id); err != nil || detail.Joined || !detail.Rejected || detail.MemberCount != 0 {
+			t.Fatalf("event after rejection: %+v, %v", detail, err)
+		}
+		if detail, err := events.GetEvent(ctx, owner, id); err != nil || detail.Rejected {
+			t.Fatalf("organizer view after rejection: %+v, %v", detail, err)
+		}
+		if joined, err := events.ListEvents(ctx, service.ListRequest{UserID: member, Relation: service.RelationJoined}); err != nil || len(joined.Items) != 0 {
+			t.Fatalf("joined events after rejection: %+v, %v", joined, err)
+		}
+	})
 
 	if _, err := store.UpdateEvent(ctx, owner, id, domain.EventChanges{TagIDs: []string{member}}); err != nil {
 		t.Fatal(err)
@@ -256,6 +319,9 @@ func TestEventLifecycleWithPostgres(t *testing.T) {
 	}
 	if _, err := events.GetEvent(ctx, owner, id); !errors.Is(err, domain.ErrEventNotFound) {
 		t.Fatalf("deleted event: %v", err)
+	}
+	if err := events.RejectEventMember(ctx, actor, id, member); !errors.Is(err, domain.ErrEventNotFound) {
+		t.Fatalf("reject member of deleted event: %v", err)
 	}
 	if err := events.DeleteEvent(ctx, actor, id); !errors.Is(err, domain.ErrEventNotFound) {
 		t.Fatalf("repeat delete: %v", err)

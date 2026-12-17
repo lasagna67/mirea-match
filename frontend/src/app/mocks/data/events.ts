@@ -42,6 +42,7 @@ export const mockEvents: {
 }
 
 export const mockEventMembers = new Map<string, Map<string, string>>()
+export const mockRejectedMembers = new Map<string, Set<string>>()
 export const mockAutomaticEventTags = new Map<string, string>()
 export const mockEventCreates = new Map<string, { body: string; event: EventDetail }>()
 

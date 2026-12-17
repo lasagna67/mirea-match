@@ -27,8 +27,10 @@ import (
 )
 
 const (
-	eventActorID = "d48b72dd-f191-4d2a-abb8-13213955e996"
-	testEventID  = "692eb923-518b-4b6a-9c44-71ac6727497e"
+	eventActorID    = "d48b72dd-f191-4d2a-abb8-13213955e996"
+	testEventID     = "692eb923-518b-4b6a-9c44-71ac6727497e"
+	eventStudentID  = "78823658-a9dd-4f75-b38a-a4309ec0116a"
+	rejectedEventID = "9a205fc7-8150-45a3-bcda-ef5ae0a402d0"
 )
 
 func TestEventRoutesOverGRPC(t *testing.T) {
@@ -98,13 +100,18 @@ func TestEventRoutesOverGRPC(t *testing.T) {
 		content, location  string
 	}{
 		{http.MethodGet, eventPath, "", 200, `"description":"Собираемся после пар."`, ""},
+		{http.MethodGet, "/api/v1/events/" + rejectedEventID, "", 200, `"rejected":true`, ""},
 		{http.MethodPost, "/api/v1/events", `{"title":"Хакатон","description":"Собираемся после пар.","date":"2027-01-20"}`, 201, testEventID, eventPath},
 		{http.MethodPatch, eventPath, `{"title":"Очистка тегов","tagIds":[]}`, 200, testEventID, ""},
 		{http.MethodPatch, eventPath, `{"title":"Хакатон"}`, 200, testEventID, ""},
 		{http.MethodPatch, eventPath, `{"title":"Чужой хакатон"}`, 403, "FORBIDDEN", ""},
 		{http.MethodGet, eventPath + "/members?cursor=a%2Bb&limit=5", "", 200, `"joinedAt":"2027-01-01T10:00:00Z"`, ""},
 		{http.MethodPut, eventPath + "/members/me", "", 204, "", ""},
+		{http.MethodPut, "/api/v1/events/" + rejectedEventID + "/members/me", "", 409, "CONFLICT", ""},
 		{http.MethodDelete, eventPath + "/members/me", "", 204, "", ""},
+		{http.MethodDelete, eventPath + "/members/" + eventStudentID, "", 204, "", ""},
+		{http.MethodDelete, eventPath + "/members/" + eventActorID, "", 403, "FORBIDDEN", ""},
+		{http.MethodDelete, eventPath + "/members/invalid", "", 400, "", ""},
 	} {
 		t.Run(tt.method+" "+tt.path+tt.body, func(t *testing.T) {
 			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
@@ -156,6 +163,12 @@ func (s *testEventServer) ListEvents(ctx context.Context, req *eventv1.ListEvent
 }
 
 func (s *testEventServer) GetEvent(_ context.Context, req *eventv1.GetEventRequest) (*eventv1.GetEventResponse, error) {
+	if req.UserId == eventActorID && req.EventId == rejectedEventID {
+		detail := eventDetail()
+		detail.Card.EventId = rejectedEventID
+		detail.Rejected = true
+		return &eventv1.GetEventResponse{Event: detail}, nil
+	}
 	if req.UserId != eventActorID || req.EventId != testEventID {
 		return nil, status.Error(codes.NotFound, "unexpected caller or resource")
 	}
@@ -201,6 +214,9 @@ func (s *testEventServer) ListEventMembers(_ context.Context, req *eventv1.ListE
 }
 
 func (s *testEventServer) JoinEvent(_ context.Context, req *eventv1.JoinEventRequest) (*eventv1.JoinEventResponse, error) {
+	if req.UserId == eventActorID && req.EventId == rejectedEventID {
+		return nil, status.Error(codes.FailedPrecondition, "event participation was rejected")
+	}
 	if req.UserId != eventActorID || req.EventId != testEventID {
 		return nil, status.Error(codes.NotFound, "unexpected caller or resource")
 	}
@@ -212,6 +228,21 @@ func (s *testEventServer) LeaveEvent(_ context.Context, req *eventv1.LeaveEventR
 		return nil, status.Error(codes.NotFound, "unexpected caller or resource")
 	}
 	return &eventv1.LeaveEventResponse{}, nil
+}
+
+func (s *testEventServer) RejectEventMember(_ context.Context, req *eventv1.RejectEventMemberRequest) (*eventv1.RejectEventMemberResponse, error) {
+	if req.AuthorId != eventActorID || req.EventId != testEventID ||
+		len(req.AuthorRoles) != 1 || req.AuthorRoles[0] != "TEACHER" {
+		return nil, status.Error(codes.InvalidArgument, "unexpected reject request")
+	}
+	switch req.StudentId {
+	case eventStudentID:
+		return &eventv1.RejectEventMemberResponse{}, nil
+	case eventActorID:
+		return nil, status.Error(codes.PermissionDenied, "simulated ownership failure")
+	default:
+		return nil, status.Error(codes.InvalidArgument, "unexpected student ID")
+	}
 }
 
 func eventDetail() *eventv1.EventDetail {
