@@ -7,7 +7,7 @@ import { useSessionStore } from '@/entities/session'
 import { setCsrfToken } from '@/shared/api'
 import { NotificationSettings } from './NotificationSettings'
 
-it('loads four categories without demo headers and persists changes', async () => {
+it('hides message settings and persists changes without demo headers', async () => {
   useSessionStore.setState({
     status: 'authenticated',
     account: {
@@ -37,7 +37,8 @@ it('loads four categories without demo headers and persists changes', async () =
   )
   const { user } = renderWithProviders(<NotificationSettings />)
   const toggle = await screen.findByRole('switch', { name: 'new_event' })
-  expect(screen.getAllByRole('switch')).toHaveLength(4)
+  expect(screen.getAllByRole('switch')).toHaveLength(3)
+  expect(screen.queryByText('new_message')).not.toBeInTheDocument()
   expect(screen.queryByText('future_category')).not.toBeInTheDocument()
   await user.click(toggle)
   await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
