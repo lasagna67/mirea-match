@@ -92,8 +92,19 @@ func (b grpcBackend) LeaveEvent(ctx context.Context, userID, eventID string) err
 	return err
 }
 
+func (b grpcBackend) RejectEventMember(ctx context.Context, authorID, eventID, studentID string) error {
+	ctx, cancel := context.WithTimeout(ctx, eventRPCTimeout)
+	defer cancel()
+	_, err := b.client.RejectEventMember(ctx, &eventv1.RejectEventMemberRequest{
+		AuthorId: authorID, EventId: eventID, StudentId: studentID, AuthorRoles: middleware.Roles(ctx),
+	})
+	return err
+}
+
 func fromGRPCDetail(detail *eventv1.EventDetail) Detail {
-	return Detail{Card: fromGRPCCard(detail.GetCard()), Description: detail.GetDescription()}
+	return Detail{
+		Card: fromGRPCCard(detail.GetCard()), Description: detail.GetDescription(), Rejected: detail.GetRejected(),
+	}
 }
 
 func (b grpcBackend) DeleteEvent(ctx context.Context, authorID, eventID string) error {

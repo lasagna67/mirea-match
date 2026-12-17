@@ -43,6 +43,19 @@ func (s *Service) LeaveEvent(ctx context.Context, actor domain.Actor, eventID st
 	return s.events.LeaveEvent(ctx, userID, eventID)
 }
 
+func (s *Service) RejectEventMember(ctx context.Context, actor domain.Actor, eventID, studentID string) error {
+	if !domain.ValidID(actor.ID) {
+		return domain.ErrIdentityRequired
+	}
+	if !slices.Contains(actor.Roles, "TEACHER") {
+		return domain.ErrForbidden
+	}
+	if !domain.ValidID(eventID) || !domain.ValidID(studentID) {
+		return domain.ErrInvalidRequest
+	}
+	return s.events.RejectEventMember(ctx, actor.ID, eventID, studentID)
+}
+
 func validateEventIDs(userID, eventID string) error {
 	if !domain.ValidID(userID) {
 		return domain.ErrIdentityRequired

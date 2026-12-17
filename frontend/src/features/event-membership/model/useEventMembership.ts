@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { discoveryKeys } from '@/entities/discovery'
 import { eventApi, eventKeys } from '@/entities/event'
 import type { EventDetail } from '@/entities/event'
+import { normalizeApiError } from '@/shared/api'
 
 export function useEventMembership(eventId: string, accountId?: string) {
   const queryClient = useQueryClient()
@@ -13,6 +14,12 @@ export function useEventMembership(eventId: string, accountId?: string) {
       joined ? eventApi.join(eventId, signal) : eventApi.leave(eventId, signal),
 
     retry: false,
+
+    onError: (error, { joined, signal }) => {
+      if (joined && !signal?.aborted && normalizeApiError(error).status === 409) {
+        return queryClient.invalidateQueries({ queryKey: detail })
+      }
+    },
 
     onSuccess: async (_, { joined, signal }) => {
       await queryClient.cancelQueries({ queryKey: detail })

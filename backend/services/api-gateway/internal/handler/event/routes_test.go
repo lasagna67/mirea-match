@@ -166,3 +166,22 @@ func TestDeleteEvent(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectEventMemberRequiresTeacherAndCSRF(t *testing.T) {
+	const studentID = "78823658-a9dd-4f75-b38a-a4309ec0116a"
+	for _, tt := range []struct {
+		role, csrf string
+		want       int
+	}{
+		{"STUDENT", "csrf", http.StatusForbidden},
+		{"ADMIN", "csrf", http.StatusForbidden},
+		{"TEACHER", "", http.StatusForbidden},
+		{"TEACHER", "csrf", http.StatusServiceUnavailable},
+	} {
+		req := httptest.NewRequest(http.MethodDelete, "/api/v1/events/"+eventID+"/members/"+studentID, nil)
+		req.Header.Set("X-CSRF-Token", tt.csrf)
+		if resp := callEventRoute(event.Handler{}, req, tt.role); resp.Code != tt.want {
+			t.Errorf("%+v: got %d %s", tt, resp.Code, resp.Body)
+		}
+	}
+}

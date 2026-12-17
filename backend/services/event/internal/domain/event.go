@@ -24,6 +24,7 @@ type EventCard struct {
 type EventDetail struct {
 	EventCard
 	Description string
+	Rejected    bool
 }
 
 type EventDraft struct {

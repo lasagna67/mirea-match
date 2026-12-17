@@ -21,6 +21,14 @@ func (s *Handler) LeaveEvent(ctx context.Context, req *eventv1.LeaveEventRequest
 	return &eventv1.LeaveEventResponse{}, nil
 }
 
+func (s *Handler) RejectEventMember(ctx context.Context, req *eventv1.RejectEventMemberRequest) (*eventv1.RejectEventMemberResponse, error) {
+	actor := domain.Actor{ID: req.GetAuthorId(), Roles: req.GetAuthorRoles()}
+	if err := s.events.RejectEventMember(ctx, actor, req.GetEventId(), req.GetStudentId()); err != nil {
+		return nil, s.eventError(ctx, "reject event member", err)
+	}
+	return &eventv1.RejectEventMemberResponse{}, nil
+}
+
 func (s *Handler) ListEventMembers(ctx context.Context, req *eventv1.ListEventMembersRequest) (*eventv1.ListEventMembersResponse, error) {
 	page, err := s.events.ListEventMembers(ctx, req.GetUserId(), req.GetEventId(), req.GetCursor(), int(req.GetLimit()))
 	if err != nil {

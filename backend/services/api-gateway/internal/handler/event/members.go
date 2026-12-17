@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpinput"
 	"github.com/lasagna67/mirea-match/backend/services/api-gateway/internal/httpresponse"
@@ -58,6 +59,28 @@ func (h Handler) join(w http.ResponseWriter, r *http.Request) {
 
 func (h Handler) leave(w http.ResponseWriter, r *http.Request) {
 	h.changeMembership(w, r, Backend.LeaveEvent)
+}
+
+func (h Handler) rejectMember(w http.ResponseWriter, r *http.Request) {
+	if !slices.Contains(middleware.Roles(r.Context()), "TEACHER") {
+		httpresponse.Forbidden(w, r)
+		return
+	}
+	eventID, studentID := r.PathValue("eventId"), r.PathValue("studentId")
+	if !httpinput.IsUUID(eventID) || !httpinput.IsUUID(studentID) {
+		httpresponse.BadRequest(w, r, "eventId и studentId должны быть UUID.")
+		return
+	}
+	if h.Backend == nil {
+		httpresponse.Unavailable(w, r)
+		return
+	}
+	if err := h.Backend.RejectEventMember(r.Context(), middleware.UserID(r.Context()), eventID, studentID); err != nil {
+		httpresponse.RPCError(w, r, err, http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h Handler) changeMembership(w http.ResponseWriter, r *http.Request, change func(Backend, context.Context, string, string) error) {

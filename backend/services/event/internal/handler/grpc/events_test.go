@@ -101,6 +101,25 @@ func TestEventServiceOverGRPC(t *testing.T) {
 	if _, err := client.GetEvent(ctx, &eventv1.GetEventRequest{UserId: actorID, EventId: eventID}); status.Code(err) != codes.NotFound {
 		t.Fatalf("missing event: %v", err)
 	}
+
+	for _, tt := range []struct {
+		authorID, role, targetID string
+		want                     codes.Code
+	}{
+		{actorID, "TEACHER", studentID, codes.OK},
+		{actorID, "TEACHER", "invalid", codes.InvalidArgument},
+		{actorID, "STUDENT", studentID, codes.PermissionDenied},
+		{actorID, "ADMIN", studentID, codes.PermissionDenied},
+		{"", "TEACHER", studentID, codes.Unauthenticated},
+		{studentID, "TEACHER", actorID, codes.PermissionDenied},
+	} {
+		_, err := client.RejectEventMember(ctx, &eventv1.RejectEventMemberRequest{
+			AuthorId: tt.authorID, EventId: eventID, StudentId: tt.targetID, AuthorRoles: []string{tt.role},
+		})
+		if status.Code(err) != tt.want {
+			t.Errorf("reject event member %+v: %v", tt, err)
+		}
+	}
 }
 
 type organizerStub struct {
@@ -116,6 +135,18 @@ func (p organizerStub) OrganizerName(_ context.Context, userID string) (string, 
 }
 
 type eventRepo struct{ service.Repository }
+
+const studentID = "78823658-a9dd-4f75-b38a-a4309ec0116a"
+
+func (eventRepo) RejectEventMember(_ context.Context, author, event, student string) error {
+	if author != actorID {
+		return domain.ErrForbidden
+	}
+	if event != eventID || student != studentID {
+		return errors.New("unexpected event or student ID")
+	}
+	return nil
+}
 
 func (eventRepo) CreateEvent(_ context.Context, params service.CreateParams) (domain.EventDetail, error) {
 	if params.AuthorID != actorID {

@@ -31,7 +31,7 @@ const eventMembership = `
 CROSS JOIN LATERAL (
     SELECT count(*)::integer AS member_count, coalesce(bool_or(user_id = $1::text::uuid), false) AS joined
     FROM event_members
-    WHERE event_id = e.id
+    WHERE event_id = e.id AND status = 'JOINED'
 ) m
 `
 
@@ -44,7 +44,7 @@ WITH page AS (
       AND e.date < coalesce(nullif($4, '')::date, 'infinity'::date)
       AND ($2 <> 'created' OR e.author_id = $1::text::uuid)
       AND ($2 <> 'joined' OR EXISTS (
-          SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = $1::text::uuid
+          SELECT 1 FROM event_members m WHERE m.event_id = e.id AND m.user_id = $1::text::uuid AND m.status = 'JOINED'
       ))
       AND (coalesce(cardinality($8::text[]), 0) = 0 OR EXISTS (SELECT 1 FROM event_tags t WHERE t.event_id = e.id AND t.tag_id = ANY($8::text[]::uuid[])))
       AND ($5 = '' OR (e.date, e.id) > (nullif($5, '')::date, nullif($6, '')::uuid))
@@ -58,7 +58,10 @@ ORDER BY e.date, e.id
 `
 
 const getEvent = `
-SELECT ` + cardColumns + `, e.description
+SELECT ` + cardColumns + `, e.description, EXISTS (
+    SELECT 1 FROM event_members m
+    WHERE m.event_id = e.id AND m.user_id = $1::text::uuid AND m.status = 'REJECTED'
+)
 FROM events e
 ` + eventMembership + `
 WHERE e.id = $2::text::uuid AND ` + activeEvent + `
@@ -91,7 +94,7 @@ func (r *Events) GetEvent(ctx context.Context, userID, eventID string) (domain.E
 
 func scanEventDetail(row pgx.Row) (domain.EventDetail, error) {
 	var result domain.EventDetail
-	err := row.Scan(append(cardFields(&result.EventCard), &result.Description)...)
+	err := row.Scan(append(cardFields(&result.EventCard), &result.Description, &result.Rejected)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.EventDetail{}, domain.ErrEventNotFound
 	}

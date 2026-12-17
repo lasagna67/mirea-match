@@ -88,6 +88,50 @@ test('student cannot open the management page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Доступ запрещён' })).toBeVisible()
 })
 
+test('teacher confirms a rejection and the student cannot rejoin', async ({ page }) => {
+  const cohort = randomUUID()
+  await login(page, 'teacher', cohort)
+  const path = await publish(page, 'Встреча с записью')
+  await logout(page)
+  await login(page, 'student', cohort)
+  await page.goto(path)
+  await page.getByRole('button', { name: 'Участвую', exact: true }).click()
+  await expect(page.getByText('Участников: 1')).toBeVisible()
+  await logout(page)
+  await login(page, 'teacher', cohort)
+  await page.goto(path)
+  const cross = page.getByRole('button', { name: 'Отклонить заявку студента Студент' })
+  await cross.click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Вы уверены, что хотите отклонить заявку студента?',
+  })
+  await dialog.getByRole('button', { name: 'Нет' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(cross).toBeVisible()
+  await cross.click()
+  const rejection = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' && response.url().includes(`${path}/members/`),
+  )
+  await dialog.getByRole('button', { name: 'Да, отклонить' }).click()
+  expect((await rejection).status()).toBe(204)
+  await expect(page.getByText('Участников: 0')).toBeVisible()
+  await expect(cross).toHaveCount(0)
+  await logout(page)
+  await login(page, 'student', cohort)
+  await page.goto(path)
+  await expect(page.getByText('Организатор отклонил вашу заявку.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Участвую', exact: true })).toHaveCount(0)
+  const session = await page.request.get('/api/v1/me')
+  const rejoin = await page.request.put(`/api/v1${path}/members/me`, {
+    headers: {
+      Origin: new URL(page.url()).origin,
+      'X-CSRF-Token': (await session.json()).csrfToken,
+    },
+  })
+  expect(rejoin.status()).toBe(409)
+})
+
 test('account switch isolates membership and checks ownership even for admins', async ({
   page,
 }) => {

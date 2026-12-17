@@ -18,6 +18,7 @@ service EventService {
   rpc CheckEventMembership(CheckEventMembershipRequest) returns (CheckEventMembershipResponse);
   rpc ListEventCandidates(ListEventCandidatesRequest) returns (ListEventCandidatesResponse);
   rpc CheckEventMemberChat(CheckEventMemberChatRequest) returns (CheckEventMemberChatResponse);
+  rpc RejectEventMember(RejectEventMemberRequest) returns (RejectEventMemberResponse);
 }
 
 enum EventRelation {
@@ -159,6 +160,8 @@ message EventMember {
 message EventDetail {
   EventCard card = 1;
   string description = 2;
+  // Whether the organizer rejected the requesting user's participation.
+  bool rejected = 3;
 }
 
 message EventCard {
@@ -196,3 +199,12 @@ message DeleteEventRequest {
 }
 
 message DeleteEventResponse {}
+
+message RejectEventMemberRequest {
+  string author_id = 1;
+  string event_id = 2;
+  string student_id = 3;
+  repeated string author_roles = 4;
+}
+
+message RejectEventMemberResponse {}

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { CheckCircle2, UsersRound } from 'lucide-react'
+import { CheckCircle2, CircleX, UsersRound } from 'lucide-react'
 
 import { useNavigate } from 'react-router'
 
@@ -24,6 +24,15 @@ export function EventMembership({ event, accountId }: EventMembershipProps) {
 
   const membership = useEventMembership(event.eventId, accountId)
   const submitting = useRef(false)
+
+  if (event.rejected) {
+    return (
+      <Card role="status" className="flex items-start gap-3">
+        <CircleX size={20} aria-hidden="true" className="shrink-0 text-error" />
+        <p className="text-sm font-semibold text-foreground">Организатор отклонил вашу заявку.</p>
+      </Card>
+    )
+  }
 
   function findParticipants() {
     navigate(

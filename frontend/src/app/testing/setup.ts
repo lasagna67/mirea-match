@@ -11,6 +11,7 @@ import {
   mockEventCreates,
   mockEventMembers,
   mockEvents,
+  mockRejectedMembers,
 } from '@/app/mocks/data/events'
 import { mockNotificationReads, mockGeneratedNotifications } from '@/app/mocks/data/notifications'
 import { mockProfiles } from '@/app/mocks/data/profiles'
@@ -48,6 +49,7 @@ const restoreFixtures = [
   restoreMap(mockChats),
   restoreMap(mockChatOwners),
   restoreMap(mockEventMembers),
+  restoreMap(mockRejectedMembers),
   restoreMap(mockEventCreates),
   restoreMap(mockAutomaticEventTags),
   restoreMap(mockMessages),

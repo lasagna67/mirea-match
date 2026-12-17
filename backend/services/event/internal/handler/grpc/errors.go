@@ -33,6 +33,8 @@ func (s *Handler) eventError(ctx context.Context, operation string, err error) e
 		return status.Error(codes.NotFound, "event not found")
 	case errors.Is(err, domain.ErrForbidden):
 		return status.Error(codes.PermissionDenied, "event operation forbidden")
+	case errors.Is(err, domain.ErrMemberRejected):
+		return status.Error(codes.FailedPrecondition, domain.ErrMemberRejected.Error())
 	case errors.Is(err, domain.ErrIdempotencyConflict):
 		return status.Error(codes.AlreadyExists, "idempotency key already used for a different payload")
 	case errors.Is(err, domain.ErrTagFilteringUnsupported):

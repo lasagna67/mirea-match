@@ -8,6 +8,7 @@ export async function handleEvents(request, response, context) {
   const { pathname, searchParams, account, profiles, tags, parseBody, send, failure } = context
   const { method, headers } = request
   const chatMatch = /^\/api\/v1\/events\/([^/]+)\/members\/([^/]+)\/chat$/.exec(pathname)
+  const rejectMatch = /^\/api\/v1\/events\/([^/]+)\/members\/([a-f0-9-]{36})$/i.exec(pathname)
   const match = /^\/api\/v1\/events(?:\/([^/]+)(\/members(?:\/me)?)?)?$/.exec(pathname)
   if (method === 'GET' && /^\/api\/v1\/chats(?:\/[^/]+(?:\/messages)?)?$/.test(pathname)) {
     const [, , , , chatId, resource] = pathname.split('/')
@@ -36,9 +37,9 @@ export async function handleEvents(request, response, context) {
     }
     return true
   }
-  if (!match && !chatMatch) return false
+  if (!match && !chatMatch && !rejectMatch) return false
 
-  const [, id, suffix] = match ?? chatMatch
+  const [, id, suffix] = match ?? chatMatch ?? rejectMatch
   const { userId, role, email } = account
   const cohort = email.replace(/^events-(teacher|student|admin)-/, '')
   const canManage = role === 'TEACHER' || role === 'ADMIN'
@@ -153,6 +154,7 @@ export async function handleEvents(request, response, context) {
       },
       cohort,
       members: new Map(),
+      rejected: new Set(),
     }
     events.set(eventId, created)
     const result = detail(created)
@@ -161,7 +163,7 @@ export async function handleEvents(request, response, context) {
   } else if (!active || event.cohort !== cohort) {
     failure(response, 404, 'NOT_FOUND')
   } else if (!suffix && method === 'GET') {
-    send(response, 200, detail(event))
+    send(response, 200, { ...detail(event), rejected: event.rejected.has(userId) })
   } else if (!suffix && method === 'DELETE') {
     if (!canManage || event.data.organizer.userId !== userId) failure(response, 403, 'FORBIDDEN')
     else {
@@ -191,6 +193,10 @@ export async function handleEvents(request, response, context) {
       failure(response, 403, 'FORBIDDEN')
       return true
     }
+    if (event.rejected.has(userId)) {
+      failure(response, 409, 'CONFLICT')
+      return true
+    }
     if (!event.members.has(userId)) event.members.set(userId, new Date().toISOString())
     send(response, 204)
   } else if (suffix === '/members/me' && method === 'DELETE') {
@@ -200,6 +206,13 @@ export async function handleEvents(request, response, context) {
     }
     event.members.delete(userId)
     send(response, 204)
+  } else if (rejectMatch && method === 'DELETE') {
+    if (role !== 'TEACHER' || event.data.organizer.userId !== userId)
+      failure(response, 403, 'FORBIDDEN')
+    else {
+      if (event.members.delete(suffix)) event.rejected.add(suffix)
+      send(response, 204)
+    }
   } else if (suffix === '/members' && method === 'GET') {
     const items = [...event.members].flatMap(([memberId, joinedAt]) => {
       const profile = profiles.get(memberId)

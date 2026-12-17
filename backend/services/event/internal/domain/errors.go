@@ -5,6 +5,7 @@ import "errors"
 var (
 	ErrIdentityRequired        = errors.New("verified user ID is required")
 	ErrEventNotFound           = errors.New("event not found")
+	ErrMemberRejected          = errors.New("event participation was rejected")
 	ErrForbidden               = errors.New("operation forbidden")
 	ErrIdempotencyConflict     = errors.New("idempotency key already used for a different payload")
 	ErrInvalidRequest          = errors.New("invalid event request")
